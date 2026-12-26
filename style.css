@@ -1,0 +1,104 @@
+/* 鲸语 — 深海主题。面板走宿主主题变量，舞台是固定深海配色（游戏美术）。 */
+.jy { box-sizing: border-box; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--hatch-widget-text, #1c2733); max-width: 560px; margin: 0 auto; padding: 10px; }
+.jy * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.jy button { font: inherit; cursor: pointer; border: 1px solid var(--hatch-widget-border, #d5dde5);
+  background: var(--hatch-widget-surface, #fff); color: var(--hatch-widget-text, #1c2733);
+  border-radius: 10px; padding: 7px 12px; }
+.jy button:active { transform: scale(.97); }
+.jy button:disabled { opacity: .45; cursor: default; transform: none; }
+.jy .title { text-align: center; margin: 4px 0 2px; font-size: 26px; letter-spacing: 6px; font-weight: 700; }
+.jy .subtitle { text-align: center; color: var(--hatch-widget-muted, #6b7a89); font-size: 13px; margin-bottom: 12px; }
+.jy .classes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jy .cls-card { text-align: left; padding: 14px; border-radius: 14px; border-top: 4px solid; }
+.jy .cls-card h3 { margin: 0 0 4px; font-size: 19px; }
+.jy .cls-card p { margin: 2px 0; font-size: 12.5px; color: var(--hatch-widget-muted, #6b7a89); line-height: 1.5; }
+.jy .cls-card .skills { margin-top: 8px; font-size: 12px; }
+.jy .topbar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; flex-wrap: wrap; }
+.jy .topbar .who { font-weight: 700; font-size: 15px; }
+.jy .expbar { flex: 1; min-width: 90px; height: 8px; border-radius: 99px; overflow: hidden;
+  background: var(--hatch-widget-surface-muted, #e6edf3); }
+.jy .expbar i { display: block; height: 100%; background: #2ea6c8; transition: width .4s; }
+.jy .gold { color: #c98a1b; font-weight: 700; }
+.jy .arena { position: relative; border-radius: 16px; overflow: hidden; height: 218px;
+  background: linear-gradient(180deg, #0d3a5c 0%, #0a2c47 55%, #071f33 100%); color: #eaf6ff; }
+.jy .arena .zone { position: absolute; top: 8px; left: 12px; font-size: 12px; opacity: .85; }
+.jy .arena .stagectl { position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.jy .arena .stagectl button { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); padding: 2px 9px; }
+.jy .fighter { position: absolute; bottom: 44px; width: 104px; text-align: center; transition: transform .16s; }
+.jy .fighter.hero { left: 7%; } .jy .fighter.mon { right: 7%; }
+.jy .fighter.lunge-r { transform: translateX(26px); } .jy .fighter.lunge-l { transform: translateX(-26px); }
+.jy .fighter.hurt { filter: brightness(1.9) saturate(.4); }
+.jy .fighter .fname { font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.jy .hpbar { height: 9px; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; margin-top: 3px; }
+.jy .hpbar i { display: block; height: 100%; background: #43d17c; transition: width .25s; }
+.jy .fighter.mon .hpbar i { background: #e8574d; }
+.jy .hpnum { font-size: 11px; opacity: .9; }
+.jy .shieldtag { font-size: 11px; color: #9fd8ff; min-height: 14px; }
+.jy .floater { position: absolute; font-weight: 800; font-size: 17px; color: #fff; pointer-events: none;
+  text-shadow: 0 2px 4px rgba(0,0,0,.65); animation: jy-float .85s ease-out forwards; }
+.jy .floater.crit { color: #ffd23e; font-size: 22px; }
+.jy .floater.heal { color: #6dffa8; } .jy .floater.hurt { color: #ff8a7a; } .jy .floater.dodge { color: #bcd9ea; font-size: 13px; }
+@keyframes jy-float { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-52px); opacity: 0; } }
+.jy .bubble { position: absolute; border-radius: 50%; background: rgba(255,255,255,.16); animation: jy-rise linear infinite; }
+@keyframes jy-rise { 0% { transform: translateY(0); } 100% { transform: translateY(-240px); } }
+.jy .log { min-height: 20px; font-size: 13px; text-align: center; padding: 6px 4px 0;
+  color: var(--hatch-widget-muted, #6b7a89); }
+.jy .skills { display: flex; gap: 8px; margin-top: 8px; }
+.jy .skill { flex: 1; position: relative; overflow: hidden; padding: 9px 4px; border-radius: 12px; }
+.jy .skill b { display: block; font-size: 15px; }
+.jy .skill span { font-size: 11px; color: var(--hatch-widget-muted, #6b7a89); }
+.jy .skill .cdmask { position: absolute; left: 0; bottom: 0; width: 100%; background: rgba(20,40,60,.35); pointer-events: none; }
+.jy .skill.ready { border-color: #2ea6c8; box-shadow: 0 0 0 1px #2ea6c8 inset; }
+.jy .energy { height: 7px; border-radius: 99px; background: var(--hatch-widget-surface-muted, #e6edf3); overflow: hidden; margin-top: 8px; }
+.jy .energy i { display: block; height: 100%; background: #f2b93c; transition: width .2s; }
+.jy .controls { display: flex; gap: 8px; margin-top: 8px; align-items: center; font-size: 13px; }
+.jy .controls .spacer { flex: 1; }
+.jy .controls button.on { background: #2ea6c8; color: #fff; border-color: #2ea6c8; }
+.jy .panel { margin-top: 12px; border: 1px solid var(--hatch-widget-border, #d5dde5); border-radius: 14px;
+  padding: 10px 12px; background: var(--hatch-widget-surface, #fff); }
+.jy .panel h4 { margin: 0 0 8px; font-size: 14px; }
+.jy .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 12.5px; text-align: center; }
+.jy .stats div { background: var(--hatch-widget-surface-muted, #eef3f7); border-radius: 9px; padding: 6px 2px; }
+.jy .stats b { display: block; font-size: 15px; }
+.jy .gear-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.jy .slot { border: 1.5px solid var(--hatch-widget-border, #d5dde5); border-radius: 11px; padding: 7px 3px;
+  text-align: center; font-size: 11.5px; min-height: 64px; background: none; width: 100%; }
+.jy .slot .sname { color: var(--hatch-widget-muted, #6b7a89); display: block; }
+.jy .slot .gname { font-weight: 700; display: block; margin-top: 3px; font-size: 12.5px; }
+.jy .slot .gscore { display: block; margin-top: 2px; }
+.jy .bag { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
+.jy .item { display: flex; align-items: center; gap: 8px; font-size: 13px; border: 1px solid var(--hatch-widget-border, #d5dde5);
+  border-radius: 11px; padding: 7px 9px; }
+.jy .item .grow { flex: 1; min-width: 0; }
+.jy .item .iname { font-weight: 700; }
+.jy .item .istats { color: var(--hatch-widget-muted, #6b7a89); font-size: 12px; }
+.jy .item button { padding: 4px 10px; font-size: 12.5px; }
+.jy .empty { color: var(--hatch-widget-muted, #6b7a89); font-size: 13px; text-align: center; padding: 8px; }
+.jy .lootpop { margin-top: 10px; border: 2px solid #f2b93c; border-radius: 14px; padding: 10px 12px;
+  background: var(--hatch-widget-surface, #fff); animation: jy-pop .25s ease-out; }
+@keyframes jy-pop { 0% { transform: scale(.94); } 100% { transform: scale(1); } }
+.jy .lootpop .row { display: flex; gap: 8px; margin-top: 8px; }
+.jy .lootpop .row button { flex: 1; }
+.jy .primary { background: #2ea6c8 !important; color: #fff !important; border-color: #2ea6c8 !important; font-weight: 700; }
+.jy .foot { text-align: center; margin-top: 12px; }
+.jy .foot button { font-size: 12px; color: var(--hatch-widget-muted, #6b7a89); border: none; background: none; }
+
+/* Q版美术素材 */
+.jy .sprite { display: block; margin: 0 auto; pointer-events: none; user-select: none; }
+.jy .cls-img { height: 118px; width: auto; filter: drop-shadow(0 6px 8px rgba(20,60,90,.25)); }
+.jy .arena { height: 252px; }
+.jy .arena-bg { position: absolute; inset: 0; background-size: cover; background-position: center 62%; transition: filter .6s; }
+.jy .arena .zone, .jy .arena .stagectl { z-index: 3; }
+.jy .zone { background: rgba(6,40,64,.45); padding: 2px 9px; border-radius: 99px; }
+.jy .fighter { z-index: 2; width: 132px; bottom: 40px; }
+.jy .fighter.hero { left: 4%; } .jy .fighter.mon { right: 4%; }
+.jy .hero-img { height: 132px; width: auto; filter: drop-shadow(0 8px 7px rgba(0,30,50,.35)); animation: jy-bob 2.2s ease-in-out infinite; }
+.jy .mon-img { height: 112px; width: auto; filter: drop-shadow(0 8px 7px rgba(0,30,50,.35)); animation: jy-bob 1.9s ease-in-out infinite reverse; }
+.jy .mon-img.boss { height: 142px; }
+@keyframes jy-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.jy .fname { background: rgba(6,40,64,.45); display: inline-block; padding: 1px 10px; border-radius: 99px; }
+.jy .slot-img { height: 42px; width: auto; }
+.jy .slot { min-height: 96px; }
+.jy .item-img { height: 44px; width: auto; flex: none; }
+.jy .loot-head { display: flex; gap: 10px; align-items: center; }

@@ -1,0 +1,28 @@
+# AGENTS.md — 鲸语维护手册
+
+给接手维护的 AI（未来的我）：先读本文件 + ROADMAP.md + CHANGELOG.md，
+即可恢复全部上下文，不必通读代码。
+
+## 架构
+
+- `js/data.js` — 全部游戏数据表（职业/技能/区域/怪物/装备/词条）。加内容只改这里。
+- `js/engine.js` — 纯逻辑（属性/伤害/掉落/经验），无 DOM，Node 可测。
+- `js/ui.js` — 界面与战斗循环；存档适配 hatchWidget 状态桥 / localStorage。
+- `style.css` — 面板用宿主主题变量（--hatch-widget-*，带 fallback），舞台固定深海配色。
+- `tools/build-widget.mjs` — 拼单文件卡片原型 `prototype.html`（生成物，不手改）。
+
+## 铁律
+
+1. 零依赖、零构建；美术素材只放压缩 WebP（`assets/`，单张 < 80KB），仓库体积 < 2MB。
+   美术管线：AI 生成精灵表放 `art-src/`（不入仓库）→ `python3 tools/slice-assets.py` 切图抠图 → `assets/`（本地原图）→ `node tools/build-assets-data.mjs` 编码为 `js/assets-data.js`（纯文本，随代码入 GitHub 仓库；连接器快照推送不支持二进制）。
+   当前画风：Q 版卡通（主人 2026-12-26 选定，否决了代码画的占位小人）。
+2. 改 engine 必须同步加/改 `tests/engine.test.mjs`，`node --test` 全绿才提交。
+3. 存档结构变更必须 bump `defaultSave().v` 并写迁移，禁止让老存档崩。
+4. 单文件尽量 < 600 行；数值平衡改动在 CHANGELOG 里记一句理由。
+5. 本地 git 自由提交；推送 GitHub 需主人审批，攒批推送（一个版本一次）。
+
+## 发布流程
+
+1. 本地开发 + 测试 + commit。
+2. 更新 Muse 空间（主人游玩入口），无需审批。
+3. 攒批同步 GitHub 公开仓库跑 CI（需主人点一次审批）。
