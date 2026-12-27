@@ -202,3 +202,25 @@
 .jy .ver { font-size: 11.5px; font-weight: 700; color: #2e7fb8; border: 1px solid currentColor;
   border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
 .jy .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* v1.3 伙伴/悬赏 */
+.jy .topbar .pearls { color: #c98a1b; font-weight: 700; }
+.jy .pet-fighter { position: absolute; left: 30%; bottom: 12%; z-index: 2; text-align: center;
+  transition: transform .17s ease; }
+.jy .pet-fighter.lunge-r { transform: translateX(26px); }
+.jy .pet-arena-img { width: 54px; height: 54px; object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.45)); animation: jybob 1.6s ease-in-out infinite; }
+@keyframes jybob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.jy .pet-name { font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.jy .floater.pet { color: #7ee2a8; font-size: 14px; }
+.jy .pets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.jy .pet { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center;
+  border: 1.5px solid var(--hatch-widget-border, #d5dde5); border-radius: 12px; padding: 8px 4px; font-size: 12px; }
+.jy .pet.active { border-color: #f2b93c; box-shadow: 0 0 0 2px rgba(242,185,60,.35); }
+.jy .pet.locked { opacity: .7; }
+.jy .pet-img { width: 52px; height: 52px; object-fit: contain; }
+.jy .pet-btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.jy .quests { display: flex; flex-direction: column; gap: 6px; }
+.jy .quest { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.jy .quest .grow { flex: 1; display: flex; flex-direction: column; }
+.jy .quest span { opacity: .8; font-size: 12px; }

@@ -99,6 +99,75 @@
     }
   };
 
+  // 伙伴面板：选择/升级（珍珠+金币）
+  JY.Panels.renderPet = function (el, ctx, spriteImg) {
+    var save = ctx.save;
+    var html = '<h4>🐾 伙伴（珍珠 ' + (save.pearls || 0) + '）</h4><div class="pets">';
+    JY.PETS.forEach(function (pet) {
+      var unlocked = E.petUnlocked(save, pet);
+      var lv = Math.max(1, (save.pet.lv || {})[pet.id] || 1);
+      var active = save.pet.id === pet.id;
+      html += '<div class="pet' + (active ? ' active' : '') + (unlocked ? '' : ' locked') + '">' +
+        (unlocked ? spriteImg(pet.sprite, 'pet-img') : '<span class="dex-q">?</span>') +
+        '<b>' + (unlocked ? pet.name + ' · ' + pet.species : '???') + '</b>' +
+        '<span>' + (unlocked ? 'Lv' + lv + ' ' + pet.desc : '到达第 ' + pet.unlockStage + ' 关解锁') + '</span>' +
+        (unlocked ? '<span class="pet-btns">' +
+          (active ? '<button disabled>出战中</button>' : '<button data-pet="' + pet.id + '">出战</button>') +
+          (lv >= JY.PET_MAX_LV ? '<button disabled>满级</button>'
+            : '<button data-petup="' + pet.id + '">升级 ' + E.petUpgradeCost(lv).pearls + '珍珠</button>') +
+          '</span>' : '') + '</div>';
+    });
+    el.innerHTML = html + '</div><div class="dex-tip">伙伴每 2.8 秒自动攻击（主人攻击的 25%+3%/级）；珍珠来自 Boss、黄金怪与每日悬赏</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-pet]'), function (btn) {
+      btn.addEventListener('click', function () {
+        save.pet.id = btn.getAttribute('data-pet');
+        ctx.log('伙伴出战！'); ctx.persist(); ctx.refresh();
+        if (ctx.onPetChange) ctx.onPetChange();
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-petup]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-petup');
+        var lv = Math.max(1, (save.pet.lv || {})[id] || 1);
+        var cost = E.petUpgradeCost(lv);
+        if (save.pearls < cost.pearls || save.gold < cost.gold) {
+          ctx.log('升级材料不足：需 ' + cost.pearls + ' 珍珠 + ' + cost.gold + ' 金币'); return;
+        }
+        save.pearls -= cost.pearls; save.gold -= cost.gold;
+        save.pet.lv[id] = lv + 1;
+        ctx.log('伙伴升到 Lv' + (lv + 1) + '！');
+        ctx.persist(); ctx.refresh();
+      });
+    });
+  };
+
+  // 每日悬赏面板
+  JY.Panels.renderDaily = function (el, ctx) {
+    var save = ctx.save;
+    var today = ctx.today();
+    var d = E.ensureDaily(save, today);
+    var quests = E.dailyQuests(today);
+    var html = '<h4>📜 每日悬赏</h4><div class="quests">';
+    quests.forEach(function (q) {
+      var prog = Math.min(q.need, d.prog[q.id] || 0);
+      var claimed = d.claimed[q.id], done = prog >= q.need;
+      html += '<div class="quest"><div class="grow"><b>' + q.name + '</b><span>' + q.desc +
+        '（' + prog + '/' + q.need + '）奖励 珍珠+' + q.pearls + '</span></div>' +
+        (claimed ? '<button disabled>已领取</button>'
+          : '<button data-quest="' + q.id + '"' + (done ? '' : ' disabled') + '>领取</button>') + '</div>';
+    });
+    el.innerHTML = html + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-quest]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var q = null;
+        quests.forEach(function (x) { if (x.id === btn.getAttribute('data-quest')) q = x; });
+        var r = q && E.claimDaily(save, q, today);
+        if (r) ctx.log('悬赏完成：珍珠+' + r.pearls + ' 金币+' + r.gold + ' 强化石+' + r.stones);
+        ctx.persist(); ctx.refresh();
+      });
+    });
+  };
+
   // 海洋生物图鉴：48 种，打过解锁，点开看科普；未解锁显示剪影
   JY.Panels.renderDex = function (el, ctx, spriteImg) {
     var save = ctx.save;

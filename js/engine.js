@@ -55,6 +55,8 @@
     var adv = E.advancement(save);
     if (adv) add(adv.mods, 1);
     if (save.buff && save.buff.killsLeft > 0) add(save.buff.mods, 1);
+    var pet = E.activePet(save);
+    if (pet) add(pet.def.passive, pet.lv);
     var dexN = Object.keys(save.dex || {}).length;
     if (dexN) add({ atkPct: dexN * 0.25, hpPct: dexN * 0.25 }, 1); // 图鉴收集加成
     var counts = E.setCounts(save);
@@ -416,6 +418,46 @@
     }
   };
 
+  // ---- 伙伴 ----
+  E.petUnlocked = function (save, pet) { return save.maxStage >= pet.unlockStage; };
+  E.activePet = function (save) {
+    if (!save.pet || !save.pet.id) return null;
+    var def = null;
+    JY.PETS.forEach(function (p) { if (p.id === save.pet.id) def = p; });
+    if (!def || !E.petUnlocked(save, def)) return null;
+    return { def: def, lv: Math.max(1, (save.pet.lv || {})[def.id] || 1) };
+  };
+  E.petUpgradeCost = function (lv) { return { pearls: 2 + lv, gold: Math.round(200 * Math.pow(1.35, lv)) }; };
+  E.petDamageMult = function (lv) { return 0.25 + lv * 0.03; };
+
+  // ---- 每日悬赏 ----
+  E.dailyQuests = function (dateStr) {
+    var seed = 0;
+    for (var i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) >>> 0;
+    var pool = JY.QUESTS.slice(), out = [];
+    while (out.length < 3 && pool.length) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      out.push(pool.splice(seed % pool.length, 1)[0]);
+    }
+    return out;
+  };
+  E.ensureDaily = function (save, dateStr) {
+    if (!save.daily || save.daily.date !== dateStr) {
+      save.daily = { date: dateStr, prog: {}, claimed: {} };
+    }
+    return save.daily;
+  };
+  E.claimDaily = function (save, quest, dateStr) {
+    var d = E.ensureDaily(save, dateStr);
+    if (d.claimed[quest.id] || (d.prog[quest.id] || 0) < quest.need) return null;
+    d.claimed[quest.id] = 1;
+    var gold = Math.round((30 + save.stage * 6) * Math.pow(1.04, save.stage));
+    var stones = 5 + Math.floor(save.stage / 5);
+    save.pearls = (save.pearls || 0) + quest.pearls;
+    save.gold += gold; save.stones += stones;
+    return { pearls: quest.pearls, gold: gold, stones: stones };
+  };
+
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -447,24 +489,25 @@
 
   E.defaultSave = function () {
     return {
-      v: 4, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 5, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
       adv: null, talents: {}, achievements: {},
       stats: { maxEnh: 0, legendaries: 0, decomposed: 0, events: 0 },
-      buff: null, eventIn: 12, dex: {},
+      buff: null, eventIn: 12, dex: {}, pearls: 0,
+      pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
 
-  // 存档迁移：v1→v2（60关）→v3（奇遇）→v4（图鉴），字段补全。
+  // 存档迁移：v1→v2（60关）→v3（奇遇）→v4（图鉴）→v5（伙伴/悬赏），字段补全。
   E.migrateSave = function (raw) {
     var save = E.defaultSave();
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 4;
+    save.v = 5;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -481,6 +524,10 @@
     if (!save.buff || typeof save.buff !== 'object' || !(save.buff.killsLeft > 0)) save.buff = null;
     if (!(save.eventIn > 0)) save.eventIn = 12;
     if (!save.dex || typeof save.dex !== 'object') save.dex = {};
+    save.pearls = save.pearls || 0;
+    if (!save.pet || typeof save.pet !== 'object') save.pet = { id: null, lv: {} };
+    if (!save.pet.lv || typeof save.pet.lv !== 'object') save.pet.lv = {};
+    if (!save.daily || typeof save.daily !== 'object') save.daily = { date: '', prog: {}, claimed: {} };
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

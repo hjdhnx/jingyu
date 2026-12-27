@@ -5,8 +5,8 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.2.3';
-  JY.EDITION = '海洋图鉴';
+  JY.VERSION = '1.3.0';
+  JY.EDITION = '伙伴与悬赏';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
     monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
@@ -280,6 +280,35 @@
     { id: 'dex48', name: '深海全知者', desc: '图鉴集齐 48 种生物', metric: 'dex', need: 48, gold: 50000, stones: 300 }
   ];
 
+
+
+  // 伙伴：推关解锁，陪打+被动加成，用珍珠升级（Boss/黄金怪/悬赏产出）
+  JY.PETS = [
+    { id: 'clown', name: '泡泡', species: '小丑鱼', sprite: 'mon-clownfish', unlockStage: 5,
+      passive: { expGoldPct: 0.5 }, desc: '经验/金币+0.5%/级' },
+    { id: 'seahorse', name: '岚岚', species: '海马', sprite: 'mon-seahorse', unlockStage: 15,
+      passive: { crit: 0.4 }, desc: '暴击+0.4%/级' },
+    { id: 'star', name: '派星', species: '海星', sprite: 'mon-starfish', unlockStage: 25,
+      passive: { hpPct: 0.8 }, desc: '生命+0.8%/级' },
+    { id: 'octo', name: '墨墨', species: '小章鱼', sprite: 'mon-octopus', unlockStage: 35,
+      passive: { atkPct: 0.8 }, desc: '攻击+0.8%/级' },
+    { id: 'turtle', name: '慢慢', species: '小海龟', sprite: 'mon-turtle', unlockStage: 45,
+      passive: { dodge: 0.3, defPct: 1 }, desc: '闪避+0.3%/级 防御+1%/级' },
+    { id: 'dolphin', name: '跳跳', species: '小海豚', sprite: 'mon-dolphin', unlockStage: 55,
+      passive: { lifesteal: 0.3 }, desc: '吸血+0.3%/级' }
+  ];
+  JY.PET_MAX_LV = 20;
+
+  // 每日悬赏池：每天随机 3 个，奖励珍珠/金币/强化石
+  JY.QUESTS = [
+    { id: 'kills', name: '清剿海怪', desc: '击杀 60 只怪物', need: 60, pearls: 4 },
+    { id: 'boss', name: '挑战强敌', desc: '击败 2 只精英或 Boss', need: 2, pearls: 5 },
+    { id: 'enhance', name: '锻造装备', desc: '强化装备 3 次', need: 3, pearls: 3 },
+    { id: 'decompose', name: '回收利用', desc: '分解 8 件装备', need: 8, pearls: 3 },
+    { id: 'event', name: '深海探险', desc: '触发 2 次深海奇遇', need: 2, pearls: 4 },
+    { id: 'dex', name: '图鉴收集', desc: '新点亮 1 种图鉴', need: 1, pearls: 6 },
+    { id: 'golden', name: '黄金猎手', desc: '击败 1 只黄金怪', need: 1, pearls: 8 }
+  ];
 
   // 深海奇遇：每约 12 杀触发一次选择事件，给放置战斗加决策与惊喜。
   // 效果结算在 Engine.applyEvent，奖励/花费随关卡缩放。
