@@ -29,6 +29,8 @@
 
 ## 发布流程
 
+0. 升版本号时同步三处：`module/module.json`、`js/data.js` 的 `JY.VERSION`（资料片名 `JY.EDITION` 随大版本更新）、CHANGELOG/MARKET.md。界面顶栏显示版本号。
+
 1. 本地开发 + 测试 + commit。
 2. 更新 Muse 空间（主人游玩入口），无需审批。
 3. 用专用 PAT 同步 GitHub 公开仓库跑 CI 发版（无需审批），再同步鲸落市场条目

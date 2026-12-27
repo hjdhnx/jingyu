@@ -199,3 +199,6 @@
 .jy .controls .dexbtn { font-weight: 700; color: #c98a1b; border-color: #f2b93c; }
 .jy .panel.flash { animation: jyflash 1.2s ease; }
 @keyframes jyflash { 0%, 60% { box-shadow: 0 0 0 3px #f2b93c; } 100% { box-shadow: none; } }
+.jy .ver { font-size: 11.5px; font-weight: 700; color: #2e7fb8; border: 1px solid currentColor;
+  border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+.jy .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

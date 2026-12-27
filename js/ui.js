@@ -119,7 +119,8 @@
   function renderGame() {
     B = newBattle();
     el.wrap.innerHTML =
-      '<div class="topbar"><span class="who" id="jy-who"></span><span id="jy-lv"></span>' +
+      '<div class="topbar"><span class="who" id="jy-who"></span>' +
+      '<span class="ver">v' + JY.VERSION + ' · ' + JY.EDITION + '</span><span id="jy-lv"></span>' +
       '<div class="expbar"><i id="jy-exp"></i></div><span class="gold" id="jy-gold"></span>' +
       '<span class="stones" id="jy-stones"></span></div>' +
       '<div class="arena" id="jy-arena"></div>' +
@@ -142,7 +143,8 @@
       '<div class="panel" id="jy-growth"></div>' +
       '<div class="panel" id="jy-dex"></div>' +
       '<div class="panel" id="jy-ach"></div>' +
-      '<div class="foot"><button id="jy-reset">重置存档</button></div>' +
+      '<div class="foot"><span class="ver">鲸语 v' + JY.VERSION + ' · ' + JY.EDITION + '</span>' +
+      '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
      'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'growth', 'dex', 'ach', 'reset', 'modal',

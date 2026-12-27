@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：1.2.1（versionCode 7）
+- 版本：1.2.2（versionCode 8）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.2.1/jingyu-v1.2.1-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.2.2/jingyu-v1.2.2-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v1.2.2：界面顶栏/页脚显示版本号与资料片名（如 v1.2.2 · 海洋图鉴）。
 v1.2.1：控制栏新增「📖图鉴 n/48」入口按钮，点按滚动定位图鉴面板。
 v1.2.0 海洋图鉴：怪物扩到48种真实海洋生物（每区8种，无尽深渊全图鉴）；打死点亮图鉴每种永久攻击/生命+0.25%，未解锁只显示问号，点开看科普；黄金怪3%出现奖励5倍必掉史诗以上；Boss换帝王蟹/大白鲨/螳螂虾/虎鲸。
 v1.1.0 深海奇遇：每约12杀触发选择事件（宝箱/小鲸/祭坛/商人/漩涡）得临时增益；装备洗练词条；连击叠层加伤；属性面板显示总战力。

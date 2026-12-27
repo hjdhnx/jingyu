@@ -4,6 +4,9 @@
   var JY = g.JY = g.JY || {};
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
+  // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
+  JY.VERSION = '1.2.2';
+  JY.EDITION = '海洋图鉴';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
     monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
