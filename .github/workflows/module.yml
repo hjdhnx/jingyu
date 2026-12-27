@@ -29,6 +29,7 @@ jobs:
             esac
             base64 -d "$f" > "$out"
           done
+          mkdir -p module/src/main/assets
           base64 -d module/icon.png.b64 > module/src/main/assets/module-icon.png
           ls -lh vodplus-sdk/dist vodplus-sdk/tools
       - name: 生成游戏单文件页
