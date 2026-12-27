@@ -24,7 +24,7 @@ jobs:
             name=$(basename "$f" .b64)
             case "$name" in
               gradle-wrapper.jar) out=vodplus-sdk/dist/wrapper/$name ;;
-              module-*.jar) out=vodplus-sdk/tools/$name ;;
+              module-check.jar|module-pack.jar) out=vodplus-sdk/tools/$name ;;
               *) out=vodplus-sdk/dist/$name ;;
             esac
             base64 -d "$f" > "$out"
