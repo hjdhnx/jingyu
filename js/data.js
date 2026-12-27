@@ -5,7 +5,7 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.2.2';
+  JY.VERSION = '1.2.3';
   JY.EDITION = '海洋图鉴';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
@@ -162,28 +162,28 @@
       bossStory: ['章鱼女王戴着王冠，八条腕足卷着碎片与财宝。',
         '「想要鲸语？先问问我的腕足答不答应！」'] },
     { name: '沉船墓场', filter: 'sepia(.55) hue-rotate(-18deg) brightness(.82)', setName: '沉船', boss: { name: '沉船船长·大白鲨', sprite: 'mon-greatwhite' }, monsters: [
-      { name: '沉船蟹', sprite: 'mon-crab' }, { name: '幽灵水母', sprite: 'mon-jelly' }, { name: '宝箱刺豚', sprite: 'mon-puffer' }, { name: '骸骨鲨', sprite: 'mon-shark' },
-      { name: '石头鱼', sprite: 'mon-stonefish' }, { name: '沉船寄居蟹', sprite: 'mon-hermit' }, { name: '鲎', sprite: 'mon-horseshoe' }, { name: '菊石', sprite: 'mon-ammonite' } ],
+      { name: '沉船海参', sprite: 'mon-seacucumber' }, { name: '裸海蝶', sprite: 'mon-seaangel' }, { name: '沉船翻车鱼', sprite: 'mon-sunfish' }, { name: '骸骨鲨', sprite: 'mon-shark' },
+      { name: '石头鱼', sprite: 'mon-stonefish' }, { name: '沉船鹦鹉螺', sprite: 'mon-nautilus' }, { name: '鲎', sprite: 'mon-horseshoe' }, { name: '菊石', sprite: 'mon-ammonite' } ],
       story: ['无数沉船躺在海底，宝藏与诅咒一起沉睡。',
         '碎片的光在船舱深处闪烁，亡者的低语在耳边徘徊。'],
       bossStory: ['大白鲨从旗舰残骸中冲出，齿间卡着第三枚碎片。',
         '船长的诅咒：夺宝者，永沉海底！'] },
     { name: '深渊', filter: 'brightness(.52) hue-rotate(28deg) saturate(1.1)', setName: '深渊', boss: { name: '深渊灯笼王', sprite: 'mon-angler' }, monsters: [
-      { name: '灯笼鱼', sprite: 'mon-angler' }, { name: '深海鱿', sprite: 'mon-squid' }, { name: '暗流鲨', sprite: 'mon-shark' }, { name: '骨甲龟', sprite: 'mon-turtle' },
+      { name: '灯笼鱼', sprite: 'mon-angler' }, { name: '深海鱿', sprite: 'mon-squid' }, { name: '深渊皇带鱼', sprite: 'mon-oarfish' }, { name: '深渊抹香鲸', sprite: 'mon-spermwhale' },
       { name: '斧头鱼', sprite: 'mon-hatchet' }, { name: '吸血乌贼', sprite: 'mon-vampire' }, { name: '巨型等足虫', sprite: 'mon-isopod' }, { name: '巨型乌贼', sprite: 'mon-giantsquid' } ],
       story: ['光在这里被黑暗吞没，只剩灯笼鱼的诱饵在闪烁。',
         '第四枚碎片的光，是深渊里唯一不属于猎食者的光。'],
       bossStory: ['深渊灯笼王的巨口张开，碎片就挂在它的灯笼上。',
         '黑暗中，只有一战能夺回光明。'] },
     { name: '熔岩海沟', filter: 'hue-rotate(-62deg) saturate(1.5) brightness(.9)', setName: '熔核', boss: { name: '熔核螳螂虾', sprite: 'mon-mantis' }, monsters: [
-      { name: '熔岩蟹', sprite: 'mon-crab' }, { name: '火水母', sprite: 'mon-jelly' }, { name: '熔核刺豚', sprite: 'mon-puffer' }, { name: '熔岩龙虾', sprite: 'mon-lobster' },
+      { name: '熔岩锤头鲨', sprite: 'mon-hammerhead' }, { name: '火水母', sprite: 'mon-jelly' }, { name: '熔核刺豚', sprite: 'mon-puffer' }, { name: '熔岩龙虾', sprite: 'mon-lobster' },
       { name: '海胆', sprite: 'mon-urchin' }, { name: '电鳗', sprite: 'mon-eel' }, { name: '裸胸鳝', sprite: 'mon-moray' }, { name: '僧帽水母', sprite: 'mon-manowar' } ],
       story: ['海沟正在喷发，熔岩与海水相撞，蒸汽冲天。',
         '第五枚碎片被熔核螳螂虾拖进了滚烫的巢穴。'],
       bossStory: ['熔核螳螂虾的铁拳裹着熔岩，碎片在它头顶发光。',
         '海水在沸腾——速战速决！'] },
     { name: '鲸落圣殿', filter: 'brightness(1.12) hue-rotate(18deg) saturate(.85)', setName: '鲸落', boss: { name: '虎鲸守望者', sprite: 'mon-orca' }, monsters: [
-      { name: '圣殿龟', sprite: 'mon-turtle' }, { name: '星辉水母', sprite: 'mon-jelly' }, { name: '圣鱿', sprite: 'mon-squid' }, { name: '守殿鲨', sprite: 'mon-shark' },
+      { name: '圣殿龟', sprite: 'mon-turtle' }, { name: '星辉水母', sprite: 'mon-jelly' }, { name: '圣殿独角鲸', sprite: 'mon-narwhal' }, { name: '守殿鲨', sprite: 'mon-shark' },
       { name: '蝠鲼', sprite: 'mon-manta' }, { name: '剑鱼', sprite: 'mon-swordfish' }, { name: '金枪鱼', sprite: 'mon-tuna' }, { name: '海豚', sprite: 'mon-dolphin' } ],
       story: ['巨鲸的骸骨化作圣殿，最后一枚碎片供奉在鲸骨之心。',
         '守望者不会轻易交出碎片——它要确认来者配得上鲸语。'],
