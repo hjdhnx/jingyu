@@ -114,7 +114,7 @@
         (unlocked ? '<span class="pet-btns">' +
           (active ? '<button disabled>出战中</button>' : '<button data-pet="' + pet.id + '">出战</button>') +
           (lv >= JY.PET_MAX_LV ? '<button disabled>满级</button>'
-            : '<button data-petup="' + pet.id + '">升级 ' + E.petUpgradeCost(lv).pearls + '珍珠</button>') +
+            : '<button data-petup="' + pet.id + '">升级 ' + E.petUpgradeCost(lv).pearls + '珍珠+' + E.petUpgradeCost(lv).gold + '金币</button>') +
           '</span>' : '') + '</div>';
     });
     el.innerHTML = html + '</div><div class="dex-tip">伙伴每 2.8 秒自动攻击（主人攻击的 25%+3%/级）；珍珠来自 Boss、黄金怪与每日悬赏</div>';
@@ -147,6 +147,12 @@
     var today = ctx.today();
     var d = E.ensureDaily(save, today);
     var quests = E.dailyQuests(today);
+    // 图鉴集齐后不再抽图鉴任务，换成清剿海怪
+    if (Object.keys(save.dex || {}).length >= Object.keys(JY.SPECIES).length) {
+      quests = quests.map(function (q) {
+        return q.id === 'dex' ? JY.QUESTS[0] : q;
+      });
+    }
     var html = '<h4>📜 每日悬赏</h4><div class="quests">';
     quests.forEach(function (q) {
       var prog = Math.min(q.need, d.prog[q.id] || 0);
