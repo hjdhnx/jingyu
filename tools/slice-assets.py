@@ -19,6 +19,21 @@ SHEETS = [
     ("monsters.webp", 4, 2,
      ["mon-crab", "mon-jelly", "mon-puffer", "mon-shark",
       "mon-squid", "mon-turtle", "mon-angler", "mon-octopus"], 320),
+    ("monsters2.webp", 4, 2,
+     ["mon-eel", "mon-seahorse", "mon-lobster", "mon-starfish",
+      "mon-manta", "mon-urchin", "mon-swordfish", "mon-hermit"], 320),
+    ("monsters3.webp", 4, 2,
+     ["mon-seasnake", "mon-clam", "mon-anemone", "mon-orca",
+      "mon-mantis", "mon-stonefish", "mon-hatchet", "mon-vampire"], 320),
+    ("monsters4.webp", 4, 2,
+     ["mon-dolphin", "mon-narwhal", "mon-bluewhale", "mon-spermwhale",
+      "mon-whaleshark", "mon-greatwhite", "mon-hammerhead", "mon-giantsquid"], 256),
+    ("monsters5.webp", 4, 2,
+     ["mon-clownfish", "mon-tang", "mon-sunfish", "mon-oarfish",
+      "mon-flyingfish", "mon-tuna", "mon-moray", "mon-nautilus"], 256),
+    ("monsters6.webp", 4, 2,
+     ["mon-kingcrab", "mon-horseshoe", "mon-seacucumber", "mon-moonjelly",
+      "mon-manowar", "mon-seaangel", "mon-isopod", "mon-ammonite"], 256),
     ("icons.webp", 3, 2,
      ["icon-weapon", "icon-helm", "icon-armor",
       "icon-boots", "icon-charm", "icon-potion"], 160),
@@ -56,7 +71,7 @@ def main():
             sprite = cutout(sheet.crop((x, y, x + cw, y + ch)))
             sprite.thumbnail((max_side, max_side), Image.LANCZOS)
             path = os.path.join(OUT, name + ".webp")
-            sprite.save(path, "WEBP", quality=85, method=6)
+            sprite.save(path, "WEBP", quality=80, method=6)
             total += os.path.getsize(path)
             print(name, sprite.size, os.path.getsize(path) // 1024, "KB")
     bg = Image.open(os.path.join(SRC, "bg.webp")).convert("RGB")

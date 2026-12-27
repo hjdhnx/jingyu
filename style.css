@@ -181,3 +181,18 @@
 .jy .modal button { display: block; }
 .jy .modal button + button { margin-top: 8px; }
 .jy .modal button:disabled { opacity: .45; }
+
+/* v1.2 黄金怪/精英/图鉴 */
+.jy .mon-img.elite { transform: scale(1.18); }
+.jy .mon-img.golden { transform: scale(1.28);
+  filter: sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(1.18) drop-shadow(0 0 14px rgba(255,196,0,.95)); }
+.jy .dex { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
+.jy .dex-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 2px 4px; font-size: 11px; }
+.jy .dex-cell i { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 10px; opacity: .65; }
+.jy .dex-img { width: 44px; height: 44px; object-fit: contain; }
+.jy .dex-cell.locked .dex-img { filter: brightness(0); opacity: .28; }
+.jy .dex-tip { font-size: 12.5px; line-height: 1.5; opacity: .9; }
+.jy .dex-q { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  font-size: 30px; font-weight: 800; opacity: .45; }
+.jy .dex-cell.locked { opacity: .75; }

@@ -46,6 +46,7 @@
   function stats() { return E.totalStats(save); }
   function spawnMonster() {
     B.monster = E.monsterFor(save.stage);
+    if (B.monster.golden) log('✨ 黄金怪出现：' + B.monster.name + '！打倒它奖励 5 倍！');
     B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
     renderArena(); renderMonster(); maybeStory();
   }
@@ -138,11 +139,12 @@
       '<option value="1">优秀及以下</option><option value="2">稀有及以下</option></select></label></div>' +
       '<div class="bag" id="jy-bag"></div></div>' +
       '<div class="panel" id="jy-growth"></div>' +
+      '<div class="panel" id="jy-dex"></div>' +
       '<div class="panel" id="jy-ach"></div>' +
       '<div class="foot"><button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'growth', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -246,13 +248,14 @@
     var m = B.monster;
     var aff = m.affixes.map(function (k) { return JY.MON_AFFIXES[k].name; }).join('·');
     document.getElementById('jy-zone').textContent =
-      m.zone + (m.boss ? ' · BOSS' : m.elite ? ' · 精英' : '') + (aff ? ' · ' + aff : '');
+      m.zone + (m.boss ? ' · BOSS' : m.golden ? ' · ✨黄金怪' : m.elite ? ' · 精英' : '') + (aff ? ' · ' + aff : '');
     var bgEl = document.getElementById('jy-arenabg');
     if (bgEl) bgEl.style.filter = m.filter || '';
     document.getElementById('jy-stage').textContent =
       m.endless ? '深渊' + save.stage + '层' : '第' + save.stage + '关';
     el.mon = document.getElementById('jy-mon');
-    el.mon.innerHTML = '<div>' + spriteImg(m.sprite, m.boss ? 'mon-img boss' : 'mon-img') + '</div>' +
+    el.mon.innerHTML = '<div>' + spriteImg(m.sprite,
+      'mon-img' + (m.boss ? ' boss' : '') + (m.elite && !m.boss ? ' elite' : '') + (m.golden ? ' golden' : '')) + '</div>' +
       '<div class="fname">' + m.name + '</div>' +
       '<div class="shieldtag">' + (aff ? '词缀：' + aff : '') + '</div>' +
       '<div class="hpbar"><i id="jy-monhp"></i></div><div class="hpnum" id="jy-monnum"></div>';
@@ -385,6 +388,7 @@
     });
     JY.Panels.renderGrowth(el.growth, panelCtx);
     JY.Panels.renderAchievements(el.ach, panelCtx);
+    if (el.dex) JY.Panels.renderDex(el.dex, panelCtx, spriteImg);
   }
   // 装备区专属提示：常驻在装备格下方，不会被战斗日志刷掉。
   function gearTip(html, kind) {
@@ -626,9 +630,19 @@
     var expGain = Math.round(m.exp * (1 + mods.expGoldPct / 100));
     var goldGain = Math.round(m.gold * (1 + mods.expGoldPct / 100));
     save.kills++;
+    var dexMsg = '';
+    var sp = JY.SPECIES[m.sprite];
+    if (sp) {
+      if (!save.dex[m.sprite]) {
+        save.dex[m.sprite] = 1;
+        dexMsg = ' 📖图鉴点亮「' + sp[0] + '」攻击/生命永久+0.25%！';
+        gearTip('📖 图鉴点亮「' + sp[0] + '」：' + sp[1] + '（攻击/生命永久+0.25%）', 'ok');
+        if (el.dex) JY.Panels.renderDex(el.dex, panelCtx, spriteImg);
+      } else save.dex[m.sprite]++;
+    }
     save.gold += goldGain;
     var ups = E.gainExp(save, expGain);
-    var msg = '击败 ' + m.name + '，经验+' + expGain + ' 金币+' + goldGain;
+    var msg = '击败 ' + m.name + '，经验+' + expGain + ' 金币+' + goldGain + dexMsg;
     if (ups > 0) {
       msg += '，升到 Lv' + save.lv + '！天赋点+1';
       B.heroHp = stats().hp;

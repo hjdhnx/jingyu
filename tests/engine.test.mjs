@@ -29,7 +29,7 @@ test('6 区域 × 10 关 = 60 关，剧情与套装齐全', () => {
   assert.equal(JY.BALANCE.maxStage, 60);
   for (const z of JY.ZONES) {
     assert.ok(z.story.length >= 2 && z.bossStory.length >= 2);
-    assert.equal(z.monsters.length, 4);
+    assert.equal(z.monsters.length, 8);
   }
   assert.equal(JY.SETS.length, 6);
   assert.ok(JY.ENDING.length >= 2);
@@ -95,7 +95,7 @@ test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底�
 
 test('深海奇遇：选项/结算/增益进 mods，存档 v3 迁移', () => {
   const save = E.migrateSave({ v: 2, cls: 'warrior', lv: 41, stage: 52, maxStage: 52, gold: 99999 });
-  assert.equal(save.v, 3);
+  assert.equal(save.v, 4);
   assert.ok(save.eventIn > 0 && save.buff === null && save.stats.events === 0);
   for (const ev of JY.EVENTS) {
     const opts = E.eventOptions(save, ev);
@@ -124,6 +124,29 @@ test('装备洗练保留主属性与强化，战力为正', () => {
   assert.ok(E.rerollCost(item).stones > 0);
   save.gear[item.slot] = item;
   assert.ok(E.powerScore(save) > 0);
+});
+
+test('图鉴 48 种：每区 8 种、无尽全图鉴、点亮加属性、黄金怪', () => {
+  assert.equal(Object.keys(JY.SPECIES).length, 48);
+  for (const z of JY.ZONES) {
+    assert.equal(z.monsters.length, 8);
+    for (const m of z.monsters) assert.ok(JY.SPECIES[m.sprite], m.sprite);
+    assert.ok(JY.SPECIES[z.boss.sprite]);
+  }
+  const seen = new Set();
+  for (let i = 0; i < 800; i++) seen.add(E.monsterFor(71, seeded(i + 1)).sprite);
+  assert.ok(seen.size >= 40);
+  const save = E.defaultSave(); save.cls = 'warrior';
+  const before = E.mods(save).atkPct;
+  save.dex = { 'mon-crab': 3, 'mon-orca': 1 };
+  assert.equal(E.mods(save).atkPct, before + 0.5);
+  assert.equal(E.achievementValue(save, 'dex'), 2);
+  let golden = null;
+  for (let i = 0; i < 500 && !golden; i++) {
+    const m = E.monsterFor(35, seeded(i + 100));
+    if (m.golden) golden = m;
+  }
+  assert.ok(golden && golden.name.startsWith('黄金·'));
 });
 
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
@@ -207,8 +230,8 @@ test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
   assert.equal(rCap.hours, 12);
 });
 
-test('成就 20 个：解锁发奖、不重复发放', () => {
-  assert.equal(JY.ACHIEVEMENTS.length, 20);
+test('成就 23 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 23);
   const save = E.defaultSave(); save.cls = 'warrior';
   save.kills = 100; save.lv = 10;
   const goldBefore = save.gold, stonesBefore = save.stones;
@@ -221,7 +244,7 @@ test('成就 20 个：解锁发奖、不重复发放', () => {
   assert.ok(fresh2.includes('s60') && fresh2.includes('end75'));
 });
 
-test('存档迁移 v1 → v3：字段补全、老装备推断套装、不崩', () => {
+test('存档迁移 v1 → v4：字段补全、老装备推断套装、不崩', () => {
   const old = {
     v: 1, cls: 'mage', lv: 8, exp: 30, gold: 500, stage: 12, maxStage: 13,
     gear: {
@@ -232,7 +255,7 @@ test('存档迁移 v1 → v3：字段补全、老装备推断套装、不崩', (
     auto: true, speed: 2, kills: 321
   };
   const save = E.migrateSave(old);
-  assert.equal(save.v, 3);
+  assert.equal(save.v, 4);
   assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
   assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
   assert.equal(save.bag[0].set, 0);
@@ -244,7 +267,7 @@ test('存档迁移 v1 → v3：字段补全、老装备推断套装、不崩', (
   const st = E.totalStats(save);
   assert.ok(st.atk > 0 && st.hp > 0);
   // 空/坏存档不崩
-  assert.equal(E.migrateSave(null).v, 3);
+  assert.equal(E.migrateSave(null).v, 4);
   assert.equal(E.migrateSave('junk').cls, null);
   assert.equal(E.migrateSave({}).bag.length, 0);
 });

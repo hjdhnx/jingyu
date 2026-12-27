@@ -99,6 +99,32 @@
     }
   };
 
+  // 海洋生物图鉴：48 种，打过解锁，点开看科普；未解锁显示剪影
+  JY.Panels.renderDex = function (el, ctx, spriteImg) {
+    var save = ctx.save;
+    var keys = Object.keys(JY.SPECIES);
+    var got = keys.filter(function (k) { return save.dex && save.dex[k]; }).length;
+    var html = '<h4>📖 海洋生物图鉴（' + got + ' / ' + keys.length + '）</h4>' +
+      '<div class="dex-tip" id="jy-dex-tip">打死怪物点亮图鉴，每种永久攻击/生命+0.25%（当前 +' +
+      (got * 0.25) + '%，集齐 +12%）。点已点亮生物看科普</div><div class="dex">';
+    keys.forEach(function (k) {
+      var seen = save.dex && save.dex[k];
+      html += seen
+        ? '<button class="dex-cell" data-dex="' + k + '">' + spriteImg(k, 'dex-img') +
+          '<span>' + JY.SPECIES[k][0] + '</span><i>×' + save.dex[k] + '</i></button>'
+        : '<button class="dex-cell locked" data-dex="' + k + '"><span class="dex-q">?</span><span>???</span></button>';
+    });
+    el.innerHTML = html + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-dex]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var k = btn.getAttribute('data-dex');
+        var tip = el.querySelector('#jy-dex-tip');
+        if (save.dex && save.dex[k]) tip.textContent = '「' + JY.SPECIES[k][0] + '」' + JY.SPECIES[k][1];
+        else tip.textContent = '？？？打死它才能点亮图鉴——去更深的海域找找吧（无尽深渊有全部 48 种）';
+      });
+    });
+  };
+
   // 剧情/离线弹窗队列：打开时战斗暂停（ui tick 查 isModalOpen）
   var modalQueue = [], modalOpen = false, modalEl = null;
   function pumpModal() {

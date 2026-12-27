@@ -55,6 +55,8 @@
     var adv = E.advancement(save);
     if (adv) add(adv.mods, 1);
     if (save.buff && save.buff.killsLeft > 0) add(save.buff.mods, 1);
+    var dexN = Object.keys(save.dex || {}).length;
+    if (dexN) add({ atkPct: dexN * 0.25, hpPct: dexN * 0.25 }, 1); // 图鉴收集加成
     var counts = E.setCounts(save);
     counts.forEach(function (n, i) {
       if (n >= 2) add(JY.SETS[i].two, 1);
@@ -114,11 +116,19 @@
     var zone = JY.ZONES[zoneIdx];
     var boss = E.isBossStage(stage), elite = E.isEliteStage(stage);
     var endless = stage > bal.maxStage;
-    var picked = boss ? zone.boss : zone.monsters[Math.floor(rng() * zone.monsters.length)];
+    var picked;
+    if (boss) picked = zone.boss;
+    else if (endless) { // 无尽深渊：全图鉴 48 种随机出没
+      var spKeys = Object.keys(JY.SPECIES);
+      var sp = spKeys[Math.floor(rng() * spKeys.length)];
+      picked = { name: JY.SPECIES[sp][0], sprite: sp };
+    } else picked = zone.monsters[Math.floor(rng() * zone.monsters.length)];
+    // 黄金怪（捕鱼达人式）：3% 概率，金色大体型，血厚攻高，奖励 5 倍必掉好装备
+    var golden = !boss && rng() < 0.03;
     var hp = (bal.monHpBase + Math.pow(stage, bal.monHpPow) * bal.monHpPerStage) *
-      Math.pow(bal.monHpGrowth, stage - 1) * (boss ? bal.bossHp : elite ? bal.eliteHp : 1);
+      Math.pow(bal.monHpGrowth, stage - 1) * (boss ? bal.bossHp : elite ? bal.eliteHp : 1) * (golden ? 3 : 1);
     var atk = (bal.monAtkBase + Math.pow(stage, bal.monAtkPow) * bal.monAtkPerStage) *
-      Math.pow(bal.monAtkGrowth, stage - 1) * (boss ? bal.bossAtk : elite ? bal.eliteAtk : 1);
+      Math.pow(bal.monAtkGrowth, stage - 1) * (boss ? bal.bossAtk : elite ? bal.eliteAtk : 1) * (golden ? 1.25 : 1);
     var affixes = [];
     if (elite || boss) {
       var keys = Object.keys(JY.MON_AFFIXES);
@@ -131,14 +141,14 @@
     var spd = boss ? 0.8 : elite ? 0.95 : 0.9 + rng() * 0.3;
     if (affixes.indexOf('frenzy') >= 0) spd *= 1.4;
     var exp = ((bal.expBase + bal.expPerStage * stage) * Math.pow(bal.expGrowth, stage)) *
-      (boss ? 5 : elite ? 2.5 : 1);
+      (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1);
     var gold = ((bal.goldBase + bal.goldPerStage * stage) * Math.pow(bal.goldGrowth, stage)) *
-      (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1);
+      (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1);
     return {
-      name: (elite ? '精英·' : '') + picked.name, sprite: picked.sprite,
+      name: (golden ? '黄金·' : '') + (elite ? '精英·' : '') + picked.name, sprite: picked.sprite,
       zone: endless ? '无尽深渊' : zone.name,
       filter: endless ? 'brightness(.42) hue-rotate(40deg) saturate(1.2)' : zone.filter,
-      boss: boss, elite: elite, endless: endless, stage: stage, affixes: affixes,
+      boss: boss, elite: elite, golden: golden, endless: endless, stage: stage, affixes: affixes,
       hp: Math.round(hp), atk: Math.round(atk),
       def: Math.round((stage * 0.16 * (boss ? 1.5 : elite ? 1.25 : 1)) * 10) / 10,
       exp: Math.round(exp), gold: Math.round(gold), spd: spd,
@@ -417,6 +427,7 @@
       case 'decomposed': return save.stats.decomposed;
       case 'adv': return save.adv ? 1 : 0;
       case 'endless': return save.endlessBest;
+      case 'dex': return Object.keys(save.dex || {}).length;
       default: return 0;
     }
   };
@@ -436,24 +447,24 @@
 
   E.defaultSave = function () {
     return {
-      v: 3, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 4, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
       adv: null, talents: {}, achievements: {},
       stats: { maxEnh: 0, legendaries: 0, decomposed: 0, events: 0 },
-      buff: null, eventIn: 12,
+      buff: null, eventIn: 12, dex: {},
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
 
-  // 存档迁移：v1→v2（60 关）→v3（奇遇/增益），字段补全，老装备推断套装归属。
+  // 存档迁移：v1→v2（60关）→v3（奇遇）→v4（图鉴），字段补全。
   E.migrateSave = function (raw) {
     var save = E.defaultSave();
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 3;
+    save.v = 4;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -469,6 +480,7 @@
     };
     if (!save.buff || typeof save.buff !== 'object' || !(save.buff.killsLeft > 0)) save.buff = null;
     if (!(save.eventIn > 0)) save.eventIn = 12;
+    if (!save.dex || typeof save.dex !== 'object') save.dex = {};
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

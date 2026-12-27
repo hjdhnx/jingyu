@@ -89,49 +89,102 @@
     }
   };
 
-  // 6 区域 × 10 关。素材复用 8 种怪物精灵，靠滤镜与名字区分区域。
+
+  // 海洋生物图鉴：48 种真实物种（sprite -> 名称/科普），打过即解锁
+  JY.SPECIES = {
+    'mon-crab': ['螃蟹', '十足目甲壳动物，横着走路，钳子能夹碎贝壳。'],
+    'mon-jelly': ['水母', '身体 95% 是水，没有大脑和心脏，靠触手毒刺捕食。'],
+    'mon-puffer': ['河豚', '受惊时吸水膨胀成刺球，体内含剧毒河豚毒素。'],
+    'mon-shark': ['鲨鱼', '软骨鱼类，牙齿一生不断更换，嗅觉极其灵敏。'],
+    'mon-squid': ['鱿鱼', '十条腕足，会喷墨逃跑，眼睛结构与人类惊人相似。'],
+    'mon-turtle': ['海龟', '在地球上生活了上亿年，雌龟会回到出生地沙滩产卵。'],
+    'mon-angler': ['鮟鱇鱼', '深海鱼，头顶的发光诱饵用来吸引猎物自投罗网。'],
+    'mon-octopus': ['章鱼', '有三个心脏、蓝色血液，智商高，会开瓶盖和伪装。'],
+    'mon-eel': ['电鳗', '能放出最高约 860 伏电压，足以电晕一匹马。'],
+    'mon-seahorse': ['海马', '雄性海马负责怀孕生子，尾巴能卷住海草固定身体。'],
+    'mon-lobster': ['龙虾', '寿命可达上百年，靠触须和腿上的味觉感受器找食物。'],
+    'mon-starfish': ['海星', '没有大脑，断掉的腕足能再生，靠管足缓慢爬行。'],
+    'mon-manta': ['蝠鲼', '翼展可达 7 米，性情温顺，以浮游生物为食。'],
+    'mon-urchin': ['海胆', '浑身长刺保护自己，口器在身体下方，叫亚里士多德提灯。'],
+    'mon-swordfish': ['剑鱼', '上颌如长剑，游泳速度可达每小时 100 公里。'],
+    'mon-hermit': ['寄居蟹', '腹部柔软，要借住空贝壳，换壳是它一生大事。'],
+    'mon-seasnake': ['海蛇', '用肺呼吸却能在水下憋气数小时，毒性比陆地蛇更强。'],
+    'mon-clam': ['砗磲贝', '最大的双壳贝类可达 1 米多，体内能孕育珍珠。'],
+    'mon-anemone': ['海葵', '看似花朵其实是动物，触手有毒刺，与小丑鱼共生。'],
+    'mon-orca': ['虎鲸', '海豚科最大成员，智商高，家族群居，是海洋顶级猎手。'],
+    'mon-mantis': ['螳螂虾', '出拳速度如子弹，能击碎贝壳和水族箱玻璃。'],
+    'mon-stonefish': ['石头鱼', '伪装成礁石，背鳍毒刺是世界上最毒的鱼毒之一。'],
+    'mon-hatchet': ['斧头鱼', '深海鱼，腹部的发光器用来消除影子、躲避天敌。'],
+    'mon-vampire': ['吸血乌贼', '名字吓人，其实吃海洋雪，眼睛在深海中发蓝光。'],
+    'mon-dolphin': ['海豚', '用回声定位探路，睡觉时大脑一半休息一半清醒。'],
+    'mon-narwhal': ['独角鲸', '长牙其实是螺旋状的犬齿，可长达 3 米。'],
+    'mon-bluewhale': ['蓝鲸', '地球史上最大动物，心脏有一辆小汽车那么大。'],
+    'mon-spermwhale': ['抹香鲸', '潜水可达 2000 米深，与巨型乌贼在深海搏斗。'],
+    'mon-whaleshark': ['鲸鲨', '最大的鱼，性情温顺，张大嘴过滤浮游生物。'],
+    'mon-greatwhite': ['大白鲨', '顶级猎手，跃出水面捕食海豹的画面十分震撼。'],
+    'mon-hammerhead': ['锤头鲨', '锤形头让眼睛视野更广，还能感应猎物的电场。'],
+    'mon-giantsquid': ['巨型乌贼', '深海巨兽，眼睛直径可达 30 厘米，是已知最大。'],
+    'mon-clownfish': ['小丑鱼', '与海葵共生，群体里最大的那条会变成雌性。'],
+    'mon-tang': ['蓝倒吊', '尾柄有锋利的棘刺，受惊时会竖起来自卫。'],
+    'mon-sunfish': ['翻车鱼', '最重的硬骨鱼，常侧躺在海面晒太阳。'],
+    'mon-oarfish': ['皇带鱼', '最长的硬骨鱼可达 11 米，古人以为它是海龙。'],
+    'mon-flyingfish': ['飞鱼', '用大胸鳍滑翔出水面，能飞数百米躲避天敌。'],
+    'mon-tuna': ['金枪鱼', '一生不停游泳，速度极快，体温高于海水。'],
+    'mon-moray': ['裸胸鳝', '躲在礁洞里，喉咙里还有第二副咽颌帮忙吞食。'],
+    'mon-nautilus': ['鹦鹉螺', '活化石，螺旋壳内有许多气室调节浮力。'],
+    'mon-kingcrab': ['帝王蟹', '其实不是真螃蟹，只有六条步足，栖息在冷水海底。'],
+    'mon-horseshoe': ['鲎', '4 亿年前的活化石，蓝色血液能检测细菌毒素。'],
+    'mon-seacucumber': ['海参', '受惊时会吐出内脏迷惑天敌，之后还能再生。'],
+    'mon-moonjelly': ['海月水母', '伞盖上有四个马蹄形生殖腺，毒性很弱。'],
+    'mon-manowar': ['僧帽水母', '其实是许多个体的群落，触手可长达 10 米。'],
+    'mon-seaangel': ['裸海蝶', '海天使，半透明的小海螺，靠翅膀在水中飞翔。'],
+    'mon-isopod': ['巨型等足虫', '深海大号潮虫，可长到 50 厘米，能几年不吃东西。'],
+    'mon-ammonite': ['菊石', '已灭绝的头足类，螺旋壳化石是古海洋的见证。']
+  };
+
+  // 6 区域 × 10 关，每区 8 种怪物（48 种物种图鉴），无尽深渊抽全图鉴。
   JY.ZONES = [
-    { name: '浅滩', filter: '', setName: '潮汐', boss: { name: '浅滩巨钳蟹', sprite: 'mon-crab' }, monsters: [
-      { name: '礁石蟹', sprite: 'mon-crab' }, { name: '浪花水母', sprite: 'mon-jelly' },
-      { name: '刺豚', sprite: 'mon-puffer' }, { name: '礁鲨', sprite: 'mon-shark' } ],
+    { name: '浅滩', filter: '', setName: '潮汐', boss: { name: '浅滩帝王蟹', sprite: 'mon-kingcrab' }, monsters: [
+      { name: '礁石蟹', sprite: 'mon-crab' }, { name: '浪花水母', sprite: 'mon-jelly' }, { name: '刺豚', sprite: 'mon-puffer' }, { name: '寄居蟹', sprite: 'mon-hermit' },
+      { name: '海星', sprite: 'mon-starfish' }, { name: '小丑鱼', sprite: 'mon-clownfish' }, { name: '蓝倒吊', sprite: 'mon-tang' }, { name: '飞鱼', sprite: 'mon-flyingfish' } ],
       story: ['鲸语——巨鲸与大海对话的歌——在一夜之间失落了，潮汐变得狂暴。',
         '鲸鱼娘睁开眼睛，浅滩的海怪全都红了眼。她握紧武器：先把浅滩夺回来。'],
-      bossStory: ['巨钳蟹堵在浅滩出口，钳子里夹着一枚发光的碎片。',
+      bossStory: ['帝王蟹堵在浅滩出口，巨钳里夹着一枚发光的碎片。',
         '那是鲸语的碎片！打败它，夺回第一块碎片。'] },
     { name: '珊瑚林', filter: 'hue-rotate(-38deg) saturate(1.25)', setName: '珊瑚', boss: { name: '章鱼女王', sprite: 'mon-octopus' }, monsters: [
-      { name: '珊瑚鱿', sprite: 'mon-squid' }, { name: '毒水母', sprite: 'mon-jelly' },
-      { name: '珊瑚龟', sprite: 'mon-turtle' }, { name: '礁鲨', sprite: 'mon-shark' } ],
+      { name: '珊瑚鱿', sprite: 'mon-squid' }, { name: '毒水母', sprite: 'mon-jelly' }, { name: '珊瑚龟', sprite: 'mon-turtle' }, { name: '海葵', sprite: 'mon-anemone' },
+      { name: '珍珠贝', sprite: 'mon-clam' }, { name: '海马骑士', sprite: 'mon-seahorse' }, { name: '海蛇', sprite: 'mon-seasnake' }, { name: '海月水母', sprite: 'mon-moonjelly' } ],
       story: ['珊瑚林深处传来女王的笑声，她扣押了第二枚鲸语碎片。',
         '毒水母的触须在暗处摇曳，鲸鱼娘深吸一口气，游了进去。'],
       bossStory: ['章鱼女王戴着王冠，八条腕足卷着碎片与财宝。',
         '「想要鲸语？先问问我的腕足答不答应！」'] },
-    { name: '沉船墓场', filter: 'sepia(.55) hue-rotate(-18deg) brightness(.82)', setName: '沉船', boss: { name: '沉船船长·骸骨鲨', sprite: 'mon-shark' }, monsters: [
-      { name: '沉船蟹', sprite: 'mon-crab' }, { name: '幽灵水母', sprite: 'mon-jelly' },
-      { name: '宝箱刺豚', sprite: 'mon-puffer' }, { name: '骸骨鲨', sprite: 'mon-shark' } ],
+    { name: '沉船墓场', filter: 'sepia(.55) hue-rotate(-18deg) brightness(.82)', setName: '沉船', boss: { name: '沉船船长·大白鲨', sprite: 'mon-greatwhite' }, monsters: [
+      { name: '沉船蟹', sprite: 'mon-crab' }, { name: '幽灵水母', sprite: 'mon-jelly' }, { name: '宝箱刺豚', sprite: 'mon-puffer' }, { name: '骸骨鲨', sprite: 'mon-shark' },
+      { name: '石头鱼', sprite: 'mon-stonefish' }, { name: '沉船寄居蟹', sprite: 'mon-hermit' }, { name: '鲎', sprite: 'mon-horseshoe' }, { name: '菊石', sprite: 'mon-ammonite' } ],
       story: ['无数沉船躺在海底，宝藏与诅咒一起沉睡。',
         '碎片的光在船舱深处闪烁，亡者的低语在耳边徘徊。'],
-      bossStory: ['骸骨鲨从旗舰残骸中冲出，肋骨间卡着第三枚碎片。',
+      bossStory: ['大白鲨从旗舰残骸中冲出，齿间卡着第三枚碎片。',
         '船长的诅咒：夺宝者，永沉海底！'] },
     { name: '深渊', filter: 'brightness(.52) hue-rotate(28deg) saturate(1.1)', setName: '深渊', boss: { name: '深渊灯笼王', sprite: 'mon-angler' }, monsters: [
-      { name: '灯笼鱼', sprite: 'mon-angler' }, { name: '深海鱿', sprite: 'mon-squid' },
-      { name: '暗流鲨', sprite: 'mon-shark' }, { name: '骨甲龟', sprite: 'mon-turtle' } ],
+      { name: '灯笼鱼', sprite: 'mon-angler' }, { name: '深海鱿', sprite: 'mon-squid' }, { name: '暗流鲨', sprite: 'mon-shark' }, { name: '骨甲龟', sprite: 'mon-turtle' },
+      { name: '斧头鱼', sprite: 'mon-hatchet' }, { name: '吸血乌贼', sprite: 'mon-vampire' }, { name: '巨型等足虫', sprite: 'mon-isopod' }, { name: '巨型乌贼', sprite: 'mon-giantsquid' } ],
       story: ['光在这里被黑暗吞没，只剩灯笼鱼的诱饵在闪烁。',
         '第四枚碎片的光，是深渊里唯一不属于猎食者的光。'],
       bossStory: ['深渊灯笼王的巨口张开，碎片就挂在它的灯笼上。',
         '黑暗中，只有一战能夺回光明。'] },
-    { name: '熔岩海沟', filter: 'hue-rotate(-62deg) saturate(1.5) brightness(.9)', setName: '熔核', boss: { name: '熔核章鱼', sprite: 'mon-octopus' }, monsters: [
-      { name: '熔岩蟹', sprite: 'mon-crab' }, { name: '火水母', sprite: 'mon-jelly' },
-      { name: '熔核刺豚', sprite: 'mon-puffer' }, { name: '熔岩鲨', sprite: 'mon-shark' } ],
+    { name: '熔岩海沟', filter: 'hue-rotate(-62deg) saturate(1.5) brightness(.9)', setName: '熔核', boss: { name: '熔核螳螂虾', sprite: 'mon-mantis' }, monsters: [
+      { name: '熔岩蟹', sprite: 'mon-crab' }, { name: '火水母', sprite: 'mon-jelly' }, { name: '熔核刺豚', sprite: 'mon-puffer' }, { name: '熔岩龙虾', sprite: 'mon-lobster' },
+      { name: '海胆', sprite: 'mon-urchin' }, { name: '电鳗', sprite: 'mon-eel' }, { name: '裸胸鳝', sprite: 'mon-moray' }, { name: '僧帽水母', sprite: 'mon-manowar' } ],
       story: ['海沟正在喷发，熔岩与海水相撞，蒸汽冲天。',
-        '第五枚碎片被熔核章鱼吞进了滚烫的巢穴。'],
-      bossStory: ['熔核章鱼浑身流淌着熔岩，碎片在它头顶发光。',
+        '第五枚碎片被熔核螳螂虾拖进了滚烫的巢穴。'],
+      bossStory: ['熔核螳螂虾的铁拳裹着熔岩，碎片在它头顶发光。',
         '海水在沸腾——速战速决！'] },
-    { name: '鲸落圣殿', filter: 'brightness(1.12) hue-rotate(18deg) saturate(.85)', setName: '鲸落', boss: { name: '鲸落守望者', sprite: 'mon-turtle' }, monsters: [
-      { name: '圣殿龟', sprite: 'mon-turtle' }, { name: '星辉水母', sprite: 'mon-jelly' },
-      { name: '圣鱿', sprite: 'mon-squid' }, { name: '守殿鲨', sprite: 'mon-shark' } ],
+    { name: '鲸落圣殿', filter: 'brightness(1.12) hue-rotate(18deg) saturate(.85)', setName: '鲸落', boss: { name: '虎鲸守望者', sprite: 'mon-orca' }, monsters: [
+      { name: '圣殿龟', sprite: 'mon-turtle' }, { name: '星辉水母', sprite: 'mon-jelly' }, { name: '圣鱿', sprite: 'mon-squid' }, { name: '守殿鲨', sprite: 'mon-shark' },
+      { name: '蝠鲼', sprite: 'mon-manta' }, { name: '剑鱼', sprite: 'mon-swordfish' }, { name: '金枪鱼', sprite: 'mon-tuna' }, { name: '海豚', sprite: 'mon-dolphin' } ],
       story: ['巨鲸的骸骨化作圣殿，最后一枚碎片供奉在鲸骨之心。',
         '守望者不会轻易交出碎片——它要确认来者配得上鲸语。'],
-      bossStory: ['鲸落守望者缓缓睁眼，整座圣殿都在震动。',
+      bossStory: ['虎鲸守望者缓缓睁眼，整座圣殿都在震动。',
         '「集齐碎片者，证明你听得懂大海的歌。」'] }
   ];
   JY.STAGES_PER_ZONE = 10;
@@ -197,7 +250,7 @@
     { key: 'spd', name: '攻速', min: 0.03, max: 0.09, perLv: 0.003 }
   ];
 
-  // 成就 20 个：metric 对应 Engine.achievementValue
+  // 成就 23 个：metric 对应 Engine.achievementValue
   JY.ACHIEVEMENTS = [
     { id: 'k100', name: '初露锋芒', desc: '击杀 100 只海怪', metric: 'kills', need: 100, gold: 300, stones: 5 },
     { id: 'k1000', name: '海怪猎手', desc: '击杀 1000 只海怪', metric: 'kills', need: 1000, gold: 3000, stones: 30 },
@@ -218,7 +271,10 @@
     { id: 'leg1', name: '传说降临', desc: '获得 1 件传说装备', metric: 'legendaries', need: 1, gold: 2000, stones: 25 },
     { id: 'dec50', name: '分解达人', desc: '分解 50 件装备', metric: 'decomposed', need: 50, gold: 1000, stones: 8 },
     { id: 'adv1', name: '转职新生', desc: '完成转职', metric: 'adv', need: 1, gold: 1500, stones: 15 },
-    { id: 'end75', name: '无尽探索者', desc: '无尽深渊到达 75 层', metric: 'endless', need: 75, gold: 30000, stones: 150 }
+    { id: 'end75', name: '无尽探索者', desc: '无尽深渊到达 75 层', metric: 'endless', need: 75, gold: 30000, stones: 150 },
+    { id: 'dex12', name: '海洋观察员', desc: '图鉴解锁 12 种生物', metric: 'dex', need: 12, gold: 2000, stones: 30 },
+    { id: 'dex24', name: '海洋博物家', desc: '图鉴解锁 24 种生物', metric: 'dex', need: 24, gold: 8000, stones: 80 },
+    { id: 'dex48', name: '深海全知者', desc: '图鉴集齐 48 种生物', metric: 'dex', need: 48, gold: 50000, stones: 300 }
   ];
 
 
