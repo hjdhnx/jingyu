@@ -1,0 +1,15 @@
+{
+  "id": "io.github.hjdhnx.jingyu",
+  "name": "鲸语",
+  "description": "深海打宝小游戏：四职业、60关主线、转职天赋、套装强化、离线收益。存档保存在本机。",
+  "developer": "hjdhnx",
+  "version": "1.0.0",
+  "versionCode": 1,
+  "sdk": 12,
+  "minSdk": 26,
+  "kind": "ui",
+  "category": ["tool"],
+  "entry": "io.github.hjdhnx.jingyu.JingyuModule",
+  "icon": "assets/module-icon.png",
+  "desktopRoute": "game"
+}
