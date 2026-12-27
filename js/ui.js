@@ -130,6 +130,7 @@
       '<button id="jy-sound"></button><button id="jy-lock"></button><span class="spacer"></span><span id="jy-kills"></span></div>' +
       '<div class="panel"><h4>属性</h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +
+      '<div class="enh-tip empty-tip" id="jy-enhance">点上方已穿戴的装备，这里会显示强化所需材料</div>' +
       '<div class="bagctl"><button id="jy-decomp-low">一键分解普通/优秀</button>' +
       '<label>自动出售 <select id="jy-autosell">' +
       '<option value="-1">关</option><option value="0">普通及以下</option>' +
@@ -140,7 +141,7 @@
       '<div class="foot"><button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'kills', 'stats', 'gear', 'bag', 'growth', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'kills', 'stats', 'gear', 'enhance', 'bag', 'growth', 'ach', 'reset', 'modal',
      'decomp-low', 'autosell']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -194,6 +195,17 @@
     el.gold.textContent = '金币 ' + save.gold;
     el.stones.textContent = '强化石 ' + save.stones;
     el.kills.textContent = '击杀 ' + save.kills;
+    // 强化面板开着时材料攒够了（或花掉了），刷新按钮可用状态
+    if (enhArmed && el.enhance) {
+      var armedItem = null;
+      Object.keys(save.gear).forEach(function (slot) {
+        if (save.gear[slot] && save.gear[slot].id === enhArmed) armedItem = save.gear[slot];
+      });
+      if (armedItem && armedItem.enh < E.MAX_ENH) {
+        var lack = save.gold < E.enhanceCost(armedItem) || save.stones < E.enhanceStoneCost(armedItem);
+        if (lack !== enhLack) showEnhance(armedItem, enhResult, enhResultKind);
+      }
+    }
   }
   function renderControls() {
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
@@ -289,12 +301,14 @@
     el.skills.innerHTML = '';
     c.skills.forEach(function (sk, i) {
       var locked = save.lv < sk.unlock;
-      var btn = h('<button class="skill' + (sk.ult ? ' ult' : '') + '"><b>' + sk.name + '</b><span>' +
+      var btn = h('<button class="skill' + (sk.ult ? ' ult' : '') + '"><i class="charge"></i><b>' + sk.name + '</b><span>' +
         (locked ? sk.unlock + '级解锁' : sk.desc + ' · 能量' + sk.cost) + '</span><i class="cdmask"></i></button>');
       btn.disabled = locked;
       btn.addEventListener('click', function () { castSkill(i); });
       el.skills.appendChild(btn);
       sk._btn = btn; sk._mask = btn.querySelector('.cdmask');
+      sk._charge = btn.querySelector('.charge'); sk._desc = btn.querySelector('span');
+      sk._descText = '';
     });
   }
   function renderSkillState() {
@@ -302,9 +316,19 @@
     c.skills.forEach(function (sk) {
       if (!sk._btn) return;
       var cd = B.cds[sk.id] || 0;
+      var locked = save.lv < sk.unlock;
       sk._mask.style.height = (cd > 0 ? cd / sk.cd * 100 : 0) + '%';
-      var ready = cd <= 0 && B.energy >= sk.cost && save.lv >= sk.unlock;
+      // 充能填充：冷却中显示冷却恢复进度，否则显示能量攒到释放门槛的进度，
+      // 大招（金色填充）在深色背景下也能一眼看出攒了多少。
+      var prog = locked ? 0 : (cd > 0 ? 1 - cd / sk.cd : Math.min(1, B.energy / sk.cost));
+      sk._charge.style.height = Math.round(prog * 100) + '%';
+      var ready = cd <= 0 && B.energy >= sk.cost && !locked;
       sk._btn.classList.toggle('ready', ready);
+      if (!locked) {
+        var txt = sk.desc + ' · 能量' + Math.min(sk.cost, Math.floor(B.energy)) + '/' + sk.cost +
+          (ready ? ' 可释放' : cd > 0 ? ' 冷却中' : '');
+        if (txt !== sk._descText) { sk._descText = txt; sk._desc.textContent = txt; }
+      }
     });
     el.energy.style.width = B.energy + '%';
   }
@@ -348,50 +372,86 @@
     JY.Panels.renderGrowth(el.growth, panelCtx);
     JY.Panels.renderAchievements(el.ach, panelCtx);
   }
+  // 装备区专属提示：常驻在装备格下方，不会被战斗日志刷掉。
+  function gearTip(html, kind) {
+    if (!el.enhance) return;
+    el.enhance.className = 'enh-tip' + (kind ? ' ' + kind : '');
+    el.enhance.innerHTML = html;
+  }
   function decompose(item) {
+    enhArmed = null; enhResult = null;
     save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
     var stones = E.decomposeStones(item);
     save.stones += stones; save.stats.decomposed++;
-    log('分解 ' + item.name + '，强化石 +' + stones);
+    gearTip('分解 ' + item.name + '，强化石 +' + stones + '（现有 ' + save.stones + '）', 'ok');
     persist(); renderTop(); renderPanels(); checkAchievements();
   }
   function decomposeLow() {
     var low = save.bag.filter(function (x) { return x.rarity <= 1; });
-    if (!low.length) { log('背包里没有普通/优秀装备'); return; }
+    if (!low.length) { gearTip('背包里没有普通/优秀装备可分解', 'warn'); return; }
+    enhArmed = null; enhResult = null;
     var stones = 0;
     low.forEach(function (x) { stones += E.decomposeStones(x); });
     save.bag = save.bag.filter(function (x) { return x.rarity > 1; });
     save.stones += stones; save.stats.decomposed += low.length;
-    log('一键分解 ' + low.length + ' 件装备，强化石 +' + stones);
+    gearTip('一键分解 ' + low.length + ' 件装备，强化石 +' + stones + '（现有 ' + save.stones + '）', 'ok');
     persist(); renderTop(); renderPanels(); checkAchievements();
   }
-  var enhArmed = null;
-  function enhance(item) {
-    if (item.enh >= E.MAX_ENH) { log(item.name + ' 已强化到 +' + E.MAX_ENH + ' 满级'); return; }
-    var cost = E.enhanceCost(item), stones = E.enhanceStoneCost(item);
-    var rate = Math.round(E.enhanceRate(item) * 100);
-    if (enhArmed !== item.id) {
-      enhArmed = item.id;
-      log('强化 ' + item.name + ' +' + (item.enh + 1) + ' 需 ' + cost + ' 金币+' + stones +
-        ' 强化石，成功率 ' + rate + '%，再点一次确认');
-      setTimeout(function () { enhArmed = null; }, 3000);
+  var enhArmed = null, enhLack = false, enhResult = null, enhResultKind = '';
+  // 在装备下方展示强化材料/成功率并等确认；result 为上一次强化结果（可空）。
+  function showEnhance(item, result, resultKind) {
+    if (item.enh >= E.MAX_ENH) {
+      enhArmed = null;
+      gearTip((result ? '<b>' + result + '</b><br>' : '') + item.name + ' 已强化到 +' + E.MAX_ENH + ' 满级', resultKind || 'ok');
       return;
     }
-    enhArmed = null;
-    if (save.gold < cost) { log('金币不足，强化需要 ' + cost); return; }
-    if (save.stones < stones) { log('强化石不足（需 ' + stones + '），分解装备可获得'); return; }
+    var cost = E.enhanceCost(item), stones = E.enhanceStoneCost(item);
+    var rate = Math.round(E.enhanceRate(item) * 100);
+    var lackGold = save.gold < cost, lackStones = save.stones < stones;
+    enhArmed = item.id; enhLack = lackGold || lackStones;
+    enhResult = result || null; enhResultKind = resultKind || '';
+    gearTip(
+      (result ? '<b class="enh-result">' + result + '</b>' : '') +
+      '<b>强化 ' + item.name + ' +' + item.enh + ' → +' + (item.enh + 1) + '</b>' +
+      '<span class="enh-cost">需 <b class="' + (lackGold ? 'lack' : '') + '">金币 ' + cost + '</b>（现有 ' + save.gold + '）' +
+      ' · <b class="' + (lackStones ? 'lack' : '') + '">强化石 ' + stones + '</b>（现有 ' + save.stones + '）' +
+      ' · 成功率 <b>' + rate + '%</b>' + (lackStones ? '，分解装备可得强化石' : '') + '</span>' +
+      '<span class="enh-row"><button class="primary" data-enh="ok"' + (lackGold || lackStones ? ' disabled' : '') + '>' +
+      (lackGold || lackStones ? '材料不足' : '确认强化') + '</button>' +
+      '<button data-enh="cancel">取消</button></span>',
+      resultKind || '');
+    var okBtn = el.enhance.querySelector('[data-enh="ok"]');
+    var cancelBtn = el.enhance.querySelector('[data-enh="cancel"]');
+    if (okBtn) okBtn.addEventListener('click', function () { doEnhance(item); });
+    if (cancelBtn) cancelBtn.addEventListener('click', function () {
+      enhArmed = null; enhResult = null;
+      gearTip('已取消强化。点上方已穿戴的装备，这里会显示强化所需材料', 'empty-tip');
+    });
+  }
+  function enhance(item) {
+    // 再次点同一件装备 = 确认（与下方「确认强化」按钮等效）
+    if (enhArmed === item.id && item.enh < E.MAX_ENH) { doEnhance(item); return; }
+    showEnhance(item);
+  }
+  function doEnhance(item) {
+    var cost = E.enhanceCost(item), stones = E.enhanceStoneCost(item);
+    if (save.gold < cost || save.stones < stones) { showEnhance(item, '材料不足，强化未进行', 'warn'); return; }
     save.gold -= cost; save.stones -= stones;
+    var result, kind;
     if (E.tryEnhance(item)) {
       save.stats.maxEnh = Math.max(save.stats.maxEnh, item.enh);
-      log('✨ ' + item.name + ' 强化到 +' + item.enh + '！');
+      result = '✨ ' + item.name + ' 强化到 +' + item.enh + '！'; kind = 'ok';
       if (JY.Sound) JY.Sound.enhanceOk();
     } else {
-      log('强化失败，材料已消耗（装备完好）');
+      result = '强化失败，材料已消耗（装备完好）'; kind = 'warn';
       if (JY.Sound) JY.Sound.enhanceFail();
     }
     persist(); renderTop(); renderPanels(); renderHeroHp(); checkAchievements();
+    // 结果和下一级材料一起留在装备下方，可直接连点继续强化
+    showEnhance(item, result, kind);
   }
   function equip(item) {
+    enhArmed = null; enhResult = null;
     var old = save.gear[item.slot];
     save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
     if (old) save.bag.push(old);
@@ -399,7 +459,7 @@
     var st = stats();
     if (B.heroHp > st.hp) B.heroHp = st.hp;
     persist(); renderPanels(); renderHeroHp();
-    log('穿上 ' + item.name);
+    gearTip('穿上 ' + item.name + (item.enh ? ' +' + item.enh : '') + '。点上方装备可查看强化材料', 'ok');
   }
 
   function floater(side, text, cls) { JY.Panels.floater(el.arena, side, text, cls); }

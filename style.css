@@ -46,10 +46,15 @@
   color: var(--hatch-widget-muted, #6b7a89); }
 .jy .skills { display: flex; gap: 8px; margin-top: 8px; }
 .jy .skill { flex: 1; position: relative; overflow: hidden; padding: 9px 4px; border-radius: 12px; }
-.jy .skill b { display: block; font-size: 15px; }
-.jy .skill span { font-size: 11px; color: var(--hatch-widget-muted, #6b7a89); }
-.jy .skill .cdmask { position: absolute; left: 0; bottom: 0; width: 100%; background: rgba(20,40,60,.35); pointer-events: none; }
-.jy .skill.ready { border-color: #2ea6c8; box-shadow: 0 0 0 1px #2ea6c8 inset; }
+.jy .skill b { display: block; font-size: 15px; position: relative; z-index: 1; }
+.jy .skill span { font-size: 11px; color: var(--hatch-widget-muted, #6b7a89); position: relative; z-index: 1; }
+/* 充能填充：从底部涨起，深/浅背景下都看得见攒了多少 */
+.jy .skill .charge { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(46,166,200,.18), rgba(46,166,200,.42));
+  border-top: 2px solid rgba(46,166,200,.85); transition: height .2s linear; }
+.jy .skill .cdmask { position: absolute; left: 0; top: 0; width: 100%; background: rgba(8,24,40,.38);
+  border-bottom: 2px solid rgba(120,190,225,.9); pointer-events: none; z-index: 2; }
+.jy .skill.ready { border-color: #2ea6c8; box-shadow: 0 0 0 1px #2ea6c8 inset, 0 0 10px rgba(46,166,200,.45); }
 .jy .energy { height: 7px; border-radius: 99px; background: var(--hatch-widget-surface-muted, #e6edf3); overflow: hidden; margin-top: 8px; }
 .jy .energy i { display: block; height: 100%; background: #f2b93c; transition: width .2s; }
 .jy .controls { display: flex; gap: 8px; margin-top: 8px; align-items: center; font-size: 13px; }
@@ -105,8 +110,31 @@
 
 /* v1.0: 弹窗/成长/成就/套装 */
 .jy .stones { color: #7a5fd0; font-weight: 700; }
-.jy .skill.ult { border-color: #f2b93c; background: linear-gradient(180deg, rgba(242,185,60,.16), transparent); }
-.jy .skill.ult b { color: #c98a1b; }
+/* 大招：金框 + 金色充能填充（旧版淡金渐变在深色背景下几乎看不见） */
+.jy .skill.ult { border: 2px solid #f2b93c; }
+.jy .skill.ult b { color: #e8a91c; }
+.jy .skill.ult .charge { background: linear-gradient(180deg, rgba(255,210,62,.38), rgba(242,160,28,.72));
+  border-top: 2px solid #ffd23e; }
+.jy .skill.ult.ready { background: linear-gradient(180deg, #ffd23e, #f2a01c); border-color: #ffd23e;
+  animation: jy-ult-pulse 1s ease-in-out infinite; }
+.jy .skill.ult.ready b { color: #6b4200; }
+.jy .skill.ult.ready span { color: #7a5200; font-weight: 700; }
+@keyframes jy-ult-pulse {
+  0%,100% { box-shadow: 0 0 0 1px #ffd23e inset, 0 0 8px rgba(255,210,62,.55); }
+  50% { box-shadow: 0 0 0 1px #ffd23e inset, 0 0 18px rgba(255,210,62,.95); } }
+/* 装备下方强化提示：常驻，不被战斗日志刷掉 */
+.jy .enh-tip { margin-top: 8px; border: 1.5px solid #f2b93c; border-radius: 11px; padding: 9px 11px;
+  background: rgba(242,185,60,.13); font-size: 13.5px; line-height: 1.55; }
+.jy .enh-tip.empty-tip { border-style: dashed; border-color: var(--hatch-widget-border, #d5dde5);
+  background: none; color: var(--hatch-widget-muted, #6b7a89); text-align: center; font-size: 12.5px; }
+.jy .enh-tip.ok { border-color: #43d17c; background: rgba(67,209,124,.12); }
+.jy .enh-tip.warn { border-color: #e8574d; background: rgba(232,87,77,.10); }
+.jy .enh-tip .enh-result { display: block; margin-bottom: 3px; }
+.jy .enh-tip .enh-cost { display: block; margin-top: 2px; }
+.jy .enh-tip .lack { color: #e8574d; }
+.jy .enh-tip .enh-row { display: flex; gap: 8px; margin-top: 8px; }
+.jy .enh-tip .enh-row button { flex: 1; padding: 8px; font-size: 14px; }
+.jy .enh-tip .enh-row button:disabled { opacity: .55; }
 .jy .modal-mask { position: fixed; inset: 0; background: rgba(4,24,40,.62); z-index: 50;
   display: flex; align-items: center; justify-content: center; padding: 18px; }
 .jy .modal { background: var(--hatch-widget-surface, #fff); color: var(--hatch-widget-text, #1c2733);
