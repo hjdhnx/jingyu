@@ -22,10 +22,14 @@
 2. 改 engine 必须同步加/改 `tests/engine.test.mjs`，`node --test` 全绿才提交。
 3. 存档结构变更必须 bump `defaultSave().v` 并写迁移，禁止让老存档崩。
 4. 单文件尽量 < 600 行；数值平衡改动在 CHANGELOG 里记一句理由。
-5. 本地 git 自由提交；推送 GitHub 需主人审批，攒批推送（一个版本一次）。
+5. 本地 git 自由提交；推送 GitHub 用仓库专用细粒度 PAT（custom.github-jingyu，
+   2026-12-27 主人提供，只覆盖 hjdhnx/jingyu），走 Git Data API 无需主人审批。
+   主人已把《鲸语》全权交给 Muse 开发维护；鲸落市场（JLPlay-market）条目更新
+   仍走 Muse GitHub 连接器，需主人点一次审批。
 
 ## 发布流程
 
 1. 本地开发 + 测试 + commit。
 2. 更新 Muse 空间（主人游玩入口），无需审批。
-3. 攒批同步 GitHub 公开仓库跑 CI（需主人点一次审批）。
+3. 用专用 PAT 同步 GitHub 公开仓库跑 CI 发版（无需审批），再同步鲸落市场条目
+   version/url/size/sha256（连接器推送需主人点一次审批）。
