@@ -102,3 +102,44 @@
 .jy .slot { min-height: 96px; }
 .jy .item-img { height: 44px; width: auto; flex: none; }
 .jy .loot-head { display: flex; gap: 10px; align-items: center; }
+
+/* v1.0: 弹窗/成长/成就/套装 */
+.jy .stones { color: #7a5fd0; font-weight: 700; }
+.jy .skill.ult { border-color: #f2b93c; background: linear-gradient(180deg, rgba(242,185,60,.16), transparent); }
+.jy .skill.ult b { color: #c98a1b; }
+.jy .modal-mask { position: fixed; inset: 0; background: rgba(4,24,40,.62); z-index: 50;
+  display: flex; align-items: center; justify-content: center; padding: 18px; }
+.jy .modal { background: var(--hatch-widget-surface, #fff); color: var(--hatch-widget-text, #1c2733);
+  border-radius: 16px; padding: 20px; max-width: 420px; width: 100%; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+.jy .modal h3 { margin: 0 0 10px; font-size: 19px; text-align: center; }
+.jy .modal p { margin: 8px 0; line-height: 1.65; font-size: 14.5px; }
+.jy .modal button { width: 100%; margin-top: 14px; padding: 11px; font-size: 15px; }
+.jy .bagctl { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; flex-wrap: wrap; }
+.jy .bagctl select { font: inherit; padding: 5px; border-radius: 8px;
+  border: 1px solid var(--hatch-widget-border, #d5dde5);
+  background: var(--hatch-widget-surface, #fff); color: var(--hatch-widget-text, #1c2733); }
+.jy .adv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.jy .adv-card { text-align: left; padding: 12px; border-radius: 12px; border-top: 4px solid #f2b93c; }
+.jy .adv-card b { display: block; font-size: 16px; margin-bottom: 4px; }
+.jy .adv-card span, .jy .adv-cur span { font-size: 12.5px; color: var(--hatch-widget-muted, #6b7a89); line-height: 1.5; }
+.jy .adv-cur { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.jy .adv-cur b { font-size: 16px; color: #c98a1b; }
+.jy .talents { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.jy .talent { padding: 8px 4px; border-radius: 11px; text-align: center; }
+.jy .talent b { display: block; font-size: 14px; }
+.jy .talent span { display: block; font-size: 11px; color: var(--hatch-widget-muted, #6b7a89); margin-top: 2px; }
+.jy .talent .pips i { display: inline-block; width: 12px; height: 5px; border-radius: 3px; margin: 0 1px;
+  background: var(--hatch-widget-surface-muted, #e6edf3); }
+.jy .talent .pips i.on { background: #2ea6c8; }
+.jy .mini { font-size: 12px; padding: 3px 9px; }
+.jy .setline { font-size: 12.5px; padding: 6px 0; border-top: 1px dashed var(--hatch-widget-border, #d5dde5); }
+.jy .setline b { margin-right: 8px; }
+.jy .setline span { display: block; color: var(--hatch-widget-muted, #6b7a89); opacity: .65; }
+.jy .setline span.on { color: #3f9e5f; opacity: 1; }
+.jy .achs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.jy .ach { border: 1px solid var(--hatch-widget-border, #d5dde5); border-radius: 11px; padding: 8px 10px; opacity: .72; }
+.jy .ach.got { opacity: 1; border-color: #f2b93c; background: rgba(242,185,60,.08); }
+.jy .ach b { display: block; font-size: 13.5px; }
+.jy .ach span { display: block; font-size: 11.5px; color: var(--hatch-widget-muted, #6b7a89); margin-top: 2px; }
+.jy .ach .reward { color: #c98a1b; }
+@media (max-width: 430px) { .jy .talents { grid-template-columns: repeat(2, 1fr); } .jy .achs { grid-template-columns: 1fr; } }

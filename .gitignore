@@ -1,3 +1,8 @@
 prototype.html
 art-concepts/
 art-src/
+module/.keys/
+module/build/
+vodplus-sdk/dist/*.jar
+vodplus-sdk/tools/*.jar
+vodplus-sdk/dist/wrapper/*.jar

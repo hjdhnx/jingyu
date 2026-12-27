@@ -7,15 +7,17 @@
   var inWidget = typeof window !== 'undefined' && window.hatchWidget &&
     typeof window.hatchWidget.getState === 'function';
 
-  var save, lastSavedJson = '';
+  var save, lastSavedJson = '', offlinePending = null;
   if (inWidget) {
-    save = window.hatchWidget.getState(E.defaultSave());
-    if (!save || typeof save !== 'object' || !save.gear) save = E.defaultSave();
+    save = E.migrateSave(window.hatchWidget.getState(E.defaultSave()));
   } /* [standalone-only] */ else {
-    try { save = JSON.parse(localStorage.getItem('jingyu-save')) || E.defaultSave(); }
+    try { save = E.migrateSave(JSON.parse(localStorage.getItem('jingyu-save'))); }
     catch (e) { save = E.defaultSave(); }
   } /* [/standalone-only] */
+  // 离线收益在首次 persist 前按旧 lastSeen 结算
+  if (save.cls && save.lastSeen) offlinePending = E.offlineRewards(save, Date.now() - save.lastSeen);
   function persist() {
+    if (Date.now() - save.lastSeen > 30000) save.lastSeen = Date.now(); // 节流，避免每杀都写存档
     var json = JSON.stringify(save);
     if (json === lastSavedJson) return;
     lastSavedJson = json;
@@ -25,9 +27,11 @@
   if (inWidget && window.addEventListener) {
     window.addEventListener('hatch-widget-state', function (ev) {
       var s = ev.detail && ev.detail.state;
-      if (s && JSON.stringify(s) !== lastSavedJson && s.gear) { save = s; boot(); }
+      if (s && JSON.stringify(s) !== lastSavedJson && s.gear) { save = E.migrateSave(s); boot(); }
     });
   }
+  if (JY.Sound) JY.Sound.setEnabled(save.sound !== false);
+  document.addEventListener('pointerdown', function () { if (JY.Sound) JY.Sound.unlock(); });
 
   // ---------- 战斗瞬时状态（不进存档） ----------
   var B = null;
@@ -35,15 +39,28 @@
     var st = E.totalStats(save);
     return {
       heroHp: st.hp, shield: 0, energy: 30, monster: null, monHp: 0,
-      heroTimer: 0, monTimer: 0, cds: {}, stun: 0, pendingLoot: null, over: false
+      heroTimer: 0, monTimer: 0, cds: {}, stun: 0, pendingLoot: null,
+      over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0
     };
   }
+  function stats() { return E.totalStats(save); }
   function spawnMonster() {
     B.monster = E.monsterFor(save.stage);
-    B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0;
-    renderArena(); renderMonster();
+    B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
+    renderArena(); renderMonster(); maybeStory();
   }
-  function stats() { return E.totalStats(save); }
+  function maybeStory() {
+    var zi = E.zoneIndex(save.stage);
+    if (save.stage === zi * JY.STAGES_PER_ZONE + 1 && !save.seenStory['zone' + zi]) {
+      save.seenStory['zone' + zi] = 1;
+      JY.Panels.queueModal(JY.ZONES[zi].name, JY.ZONES[zi].story);
+    }
+    if (E.isBossStage(save.stage) && save.stage <= JY.BALANCE.maxStage && !save.seenStory['boss' + zi]) {
+      save.seenStory['boss' + zi] = 1;
+      JY.Panels.queueModal(JY.ZONES[zi].boss.name, JY.ZONES[zi].bossStory);
+    }
+    persist();
+  }
 
   // ---------- 美术素材（Q版卡通，assets/ 下压缩 WebP） ----------
   function asset(name) {
@@ -66,8 +83,8 @@
     var r = JY.RARITIES[item.rarity];
     return '<span class="iname" style="color:' + r.color + '">' + item.name +
       (item.enh ? ' +' + item.enh : '') + '</span> <span class="istats">' + r.name +
-      ' · ' + JY.SLOTS[item.slot].name + ' Lv' + item.lv + ' · 战力' + E.gearScore(item) +
-      '<br>' + fmtStats(item) + '</span>';
+      ' · ' + JY.SLOTS[item.slot].name + ' Lv' + item.lv + ' · ' + JY.SETS[item.set].name +
+      ' · 战力' + E.gearScore(item) + '<br>' + fmtStats(item) + '</span>';
   }
 
   function boot() {
@@ -85,7 +102,8 @@
       html += '<button class="cls-card" data-cls="' + key + '" style="border-top-color:' + c.color + '">' +
         '<div>' + spriteImg(c.sprite, 'cls-img') + '</div><h3 style="color:' + c.color + '">' + c.name + '</h3>' +
         '<p>' + c.desc + '</p><p>生命 ' + c.base.hp + ' · 攻击 ' + c.base.atk + ' · 防御 ' + c.base.def + '</p>' +
-        '<p class="skills">' + c.skills.map(function (s) { return s.name + '（' + s.unlock + '级）'; }).join(' / ') + '</p></button>';
+        '<p class="skills">' + c.skills.map(function (s) { return s.name + '（' + s.unlock + '级）'; }).join(' / ') + '</p>' +
+        '<p class="skills">转职：' + c.adv.map(function (a) { return a.name; }).join(' / ') + '</p></button>';
     });
     html += '</div>';
     el.wrap.innerHTML = html;
@@ -101,46 +119,90 @@
     B = newBattle();
     el.wrap.innerHTML =
       '<div class="topbar"><span class="who" id="jy-who"></span><span id="jy-lv"></span>' +
-      '<div class="expbar"><i id="jy-exp"></i></div><span class="gold" id="jy-gold"></span></div>' +
+      '<div class="expbar"><i id="jy-exp"></i></div><span class="gold" id="jy-gold"></span>' +
+      '<span class="stones" id="jy-stones"></span></div>' +
       '<div class="arena" id="jy-arena"></div>' +
       '<div class="log" id="jy-log">战斗开始</div>' +
       '<div id="jy-loot"></div>' +
       '<div class="energy"><i id="jy-energy"></i></div>' +
       '<div class="skills" id="jy-skills"></div>' +
       '<div class="controls"><button id="jy-auto"></button><button id="jy-speed"></button>' +
-      '<span class="spacer"></span><span id="jy-kills"></span></div>' +
+      '<button id="jy-sound"></button><button id="jy-lock"></button><span class="spacer"></span><span id="jy-kills"></span></div>' +
       '<div class="panel"><h4>属性</h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +
+      '<div class="bagctl"><button id="jy-decomp-low">一键分解普通/优秀</button>' +
+      '<label>自动出售 <select id="jy-autosell">' +
+      '<option value="-1">关</option><option value="0">普通及以下</option>' +
+      '<option value="1">优秀及以下</option><option value="2">稀有及以下</option></select></label></div>' +
       '<div class="bag" id="jy-bag"></div></div>' +
-      '<div class="foot"><button id="jy-reset">重置存档</button></div>';
-    ['who', 'lv', 'exp', 'gold', 'arena', 'log', 'loot', 'energy', 'skills', 'auto', 'speed', 'kills', 'stats', 'gear', 'bag', 'reset']
+      '<div class="panel" id="jy-growth"></div>' +
+      '<div class="panel" id="jy-ach"></div>' +
+      '<div class="foot"><button id="jy-reset">重置存档</button></div>' +
+      '<div id="jy-modal"></div>';
+    ['who', 'lv', 'exp', 'gold', 'stones', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
+     'speed', 'sound', 'lock', 'kills', 'stats', 'gear', 'bag', 'growth', 'ach', 'reset', 'modal',
+     'decomp-low', 'autosell']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
     el.auto.addEventListener('click', function () { save.auto = !save.auto; persist(); renderControls(); });
     el.speed.addEventListener('click', function () { save.speed = save.speed === 1 ? 2 : 1; persist(); renderControls(); });
+    el.sound.addEventListener('click', function () {
+      save.sound = !save.sound;
+      if (JY.Sound) { JY.Sound.setEnabled(save.sound); if (save.sound) JY.Sound.unlock(); }
+      persist(); renderControls();
+    });
+    el.lock.addEventListener('click', function () {
+      save.lockStage = !save.lockStage; persist(); renderControls();
+      log(save.lockStage ? '已锁定当前关卡刷怪（胜利不前进）' : '已解锁关卡推进');
+    });
+    el.autosell.value = String(save.autoSell);
+    el.autosell.addEventListener('change', function () {
+      save.autoSell = parseInt(el.autosell.value, 10); persist();
+      log(save.autoSell < 0 ? '自动出售已关闭' : '自动出售：' + JY.RARITIES[save.autoSell].name + '及以下品质');
+    });
+    el['decomp-low'].addEventListener('click', decomposeLow);
     var armed = false;
     el.reset.addEventListener('click', function () {
       if (!armed) { armed = true; el.reset.textContent = '再点一次确认重置'; setTimeout(function () { armed = false; el.reset.textContent = '重置存档'; }, 2500); return; }
       save = E.defaultSave(); persist(); boot();
     });
 
+    JY.Panels.initModal(el.modal);
     renderTop(); renderControls(); renderPanels(); spawnMonster(); renderSkills();
+    if (offlinePending) { var r = offlinePending; offlinePending = null; showOffline(r); }
+    checkAchievements();
     if (el.timer) clearInterval(el.timer);
     el.timer = setInterval(tick, 100);
   }
+  function refreshAll() {
+    renderTop(); renderPanels(); renderSkills(); renderHeroHp();
+  }
+  var panelCtx = {
+    get save() { return save; },
+    persist: persist,
+    log: function (m) { log(m); },
+    refresh: function () { refreshAll(); checkAchievements(); }
+  };
 
   function renderTop() {
     var c = JY.CLASSES[save.cls];
-    el.who.textContent = c.name; el.who.style.color = c.color;
-    el.lv.textContent = 'Lv' + save.lv;
-    el.exp.style.width = Math.min(100, save.exp / E.expNeed(save.lv) * 100) + '%';
+    var adv = E.advancement(save);
+    el.who.textContent = adv ? adv.name : c.name; el.who.style.color = c.color;
+    el.lv.textContent = 'Lv' + save.lv + (save.lv >= JY.BALANCE.maxLv ? ' MAX' : '');
+    el.exp.style.width = (save.lv >= JY.BALANCE.maxLv ? 100 :
+      Math.min(100, save.exp / E.expNeed(save.lv) * 100)) + '%';
     el.gold.textContent = '金币 ' + save.gold;
+    el.stones.textContent = '强化石 ' + save.stones;
     el.kills.textContent = '击杀 ' + save.kills;
   }
   function renderControls() {
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
     el.speed.textContent = save.speed + '倍速';
+    el.sound.textContent = '音效 ' + (save.sound ? '开' : '关');
+    el.lock.textContent = '锁关刷怪 ' + (save.lockStage ? '开' : '关');
+    el.lock.className = save.lockStage ? 'on' : '';
+    el.sound.className = save.sound ? 'on' : '';
   }
   function renderArena() {
     var c = JY.CLASSES[save.cls];
@@ -164,17 +226,23 @@
   }
   function gotoStage(s) {
     if (s < 1 || s > save.maxStage || s === save.stage) return;
-    save.stage = s; persist(); spawnMonster(); log('来到第 ' + s + ' 关');
+    save.stage = s; persist(); spawnMonster();
+    log(s > JY.BALANCE.maxStage ? '无尽深渊第 ' + s + ' 层' : '来到第 ' + s + ' 关');
   }
   function renderMonster() {
     var m = B.monster;
-    document.getElementById('jy-zone').textContent = m.zone + (m.boss ? ' · BOSS' : '');
+    var aff = m.affixes.map(function (k) { return JY.MON_AFFIXES[k].name; }).join('·');
+    document.getElementById('jy-zone').textContent =
+      m.zone + (m.boss ? ' · BOSS' : m.elite ? ' · 精英' : '') + (aff ? ' · ' + aff : '');
     var bgEl = document.getElementById('jy-arenabg');
     if (bgEl) bgEl.style.filter = m.filter || '';
-    document.getElementById('jy-stage').textContent = '第' + save.stage + '关';
+    document.getElementById('jy-stage').textContent =
+      m.endless ? '深渊' + save.stage + '层' : '第' + save.stage + '关';
     el.mon = document.getElementById('jy-mon');
-    el.mon.innerHTML = '<div>' + spriteImg(m.sprite, m.boss ? 'mon-img boss' : 'mon-img') + '</div><div class="fname">' + m.name + '</div>' +
-      '<div class="shieldtag"></div><div class="hpbar"><i id="jy-monhp"></i></div><div class="hpnum" id="jy-monnum"></div>';
+    el.mon.innerHTML = '<div>' + spriteImg(m.sprite, m.boss ? 'mon-img boss' : 'mon-img') + '</div>' +
+      '<div class="fname">' + m.name + '</div>' +
+      '<div class="shieldtag">' + (aff ? '词缀：' + aff : '') + '</div>' +
+      '<div class="hpbar"><i id="jy-monhp"></i></div><div class="hpnum" id="jy-monnum"></div>';
     renderMonHp();
   }
   function renderHeroHp() {
@@ -183,7 +251,8 @@
     if (!bar) return;
     bar.style.width = Math.max(0, B.heroHp / st.hp * 100) + '%';
     num.textContent = Math.max(0, Math.ceil(B.heroHp)) + ' / ' + st.hp;
-    sh.textContent = B.shield > 0 ? '护盾 ' + Math.ceil(B.shield) : '';
+    sh.textContent = B.shield > 0 ? '护盾 ' + Math.ceil(B.shield) :
+      (B.poisonT > 0 ? '中毒中' : '');
   }
   function renderMonHp() {
     var bar = document.getElementById('jy-monhp'), num = document.getElementById('jy-monnum');
@@ -193,12 +262,34 @@
   }
   function log(msg) { if (el.log) el.log.textContent = msg; }
 
+  function showOffline(r) {
+    JY.Panels.queueModal('离线收益', [
+      '你离开了约 ' + r.hours + ' 小时，鲸鱼娘自动战斗 ' + r.kills + ' 场（50% 效率）。',
+      '经验 +' + r.exp + '　金币 +' + r.gold + '　强化石 +' + r.stones
+    ], '领取', function () {
+      save.gold += r.gold; save.stones += r.stones;
+      var ups = E.gainExp(save, r.exp);
+      if (ups > 0) { log('离线经验让你升到 Lv' + save.lv + '！'); if (JY.Sound) JY.Sound.levelup(); }
+      persist(); refreshAll(); checkAchievements();
+    });
+  }
+  function checkAchievements() {
+    var fresh = E.checkAchievements(save);
+    if (fresh.length) {
+      log('🏆 成就解锁：' + fresh.map(function (a) { return a.name; }).join('、') +
+        '（奖励已发放）');
+      if (JY.Sound) JY.Sound.achievement();
+      persist(); renderTop();
+      if (el.ach) JY.Panels.renderAchievements(el.ach, panelCtx);
+    }
+  }
+
   function renderSkills() {
     var c = JY.CLASSES[save.cls];
     el.skills.innerHTML = '';
     c.skills.forEach(function (sk, i) {
       var locked = save.lv < sk.unlock;
-      var btn = h('<button class="skill"><b>' + sk.name + '</b><span>' +
+      var btn = h('<button class="skill' + (sk.ult ? ' ult' : '') + '"><b>' + sk.name + '</b><span>' +
         (locked ? sk.unlock + '级解锁' : sk.desc + ' · 能量' + sk.cost) + '</span><i class="cdmask"></i></button>');
       btn.disabled = locked;
       btn.addEventListener('click', function () { castSkill(i); });
@@ -233,7 +324,7 @@
           (item.enh ? ' +' + item.enh : '') + '</span><span class="gscore">战力' + E.gearScore(item) + '</span>'
           : '<span class="gname" style="opacity:.4">空</span>') + '</button>');
       btn.title = item ? fmtStats(item) : '';
-      if (item) btn.addEventListener('click', function () { enhance(item, btn); });
+      if (item) btn.addEventListener('click', function () { enhance(item); });
       el.gear.appendChild(btn);
     });
     el.bag.innerHTML = save.bag.length ? '' : '<div class="empty">背包空空，打怪掉装备</div>';
@@ -242,30 +333,63 @@
       var diff = E.gearScore(item) - E.gearScore(cur);
       var row = h('<div class="item">' + spriteImg('icon-' + item.slot, 'item-img') + '<div class="grow">' + itemHtml(item) +
         ' <span style="color:' + (diff >= 0 ? '#3f9e5f' : '#c0392b') + '">' + (diff >= 0 ? '▲' : '▼') + Math.abs(diff) + '</span></div></div>');
-      var eq = h('<button>穿戴</button>'), sell = h('<button>卖' + E.sellPrice(item) + '</button>');
+      var eq = h('<button>穿戴</button>');
+      var dec = h('<button>分解+' + E.decomposeStones(item) + '石</button>');
+      var sell = h('<button>卖' + E.sellPrice(item) + '</button>');
       eq.addEventListener('click', function () { equip(item); });
+      dec.addEventListener('click', function () { decompose(item); });
       sell.addEventListener('click', function () {
         save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
         save.gold += E.sellPrice(item); persist(); renderTop(); renderPanels();
       });
-      row.appendChild(eq); row.appendChild(sell);
+      row.appendChild(eq); row.appendChild(dec); row.appendChild(sell);
       el.bag.appendChild(row);
     });
+    JY.Panels.renderGrowth(el.growth, panelCtx);
+    JY.Panels.renderAchievements(el.ach, panelCtx);
+  }
+  function decompose(item) {
+    save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
+    var stones = E.decomposeStones(item);
+    save.stones += stones; save.stats.decomposed++;
+    log('分解 ' + item.name + '，强化石 +' + stones);
+    persist(); renderTop(); renderPanels(); checkAchievements();
+  }
+  function decomposeLow() {
+    var low = save.bag.filter(function (x) { return x.rarity <= 1; });
+    if (!low.length) { log('背包里没有普通/优秀装备'); return; }
+    var stones = 0;
+    low.forEach(function (x) { stones += E.decomposeStones(x); });
+    save.bag = save.bag.filter(function (x) { return x.rarity > 1; });
+    save.stones += stones; save.stats.decomposed += low.length;
+    log('一键分解 ' + low.length + ' 件装备，强化石 +' + stones);
+    persist(); renderTop(); renderPanels(); checkAchievements();
   }
   var enhArmed = null;
-  function enhance(item, btn) {
-    var cost = E.enhanceCost(item);
+  function enhance(item) {
+    if (item.enh >= E.MAX_ENH) { log(item.name + ' 已强化到 +' + E.MAX_ENH + ' 满级'); return; }
+    var cost = E.enhanceCost(item), stones = E.enhanceStoneCost(item);
+    var rate = Math.round(E.enhanceRate(item) * 100);
     if (enhArmed !== item.id) {
       enhArmed = item.id;
-      log('强化 ' + item.name + ' +' + (item.enh + 1) + ' 需 ' + cost + ' 金币，再点一次确认');
-      setTimeout(function () { enhArmed = null; }, 2500);
+      log('强化 ' + item.name + ' +' + (item.enh + 1) + ' 需 ' + cost + ' 金币+' + stones +
+        ' 强化石，成功率 ' + rate + '%，再点一次确认');
+      setTimeout(function () { enhArmed = null; }, 3000);
       return;
     }
     enhArmed = null;
     if (save.gold < cost) { log('金币不足，强化需要 ' + cost); return; }
-    save.gold -= cost; item.enh++;
-    log(item.name + ' 强化到 +' + item.enh + '！');
-    persist(); renderTop(); renderPanels(); renderHeroHp();
+    if (save.stones < stones) { log('强化石不足（需 ' + stones + '），分解装备可获得'); return; }
+    save.gold -= cost; save.stones -= stones;
+    if (E.tryEnhance(item)) {
+      save.stats.maxEnh = Math.max(save.stats.maxEnh, item.enh);
+      log('✨ ' + item.name + ' 强化到 +' + item.enh + '！');
+      if (JY.Sound) JY.Sound.enhanceOk();
+    } else {
+      log('强化失败，材料已消耗（装备完好）');
+      if (JY.Sound) JY.Sound.enhanceFail();
+    }
+    persist(); renderTop(); renderPanels(); renderHeroHp(); checkAchievements();
   }
   function equip(item) {
     var old = save.gear[item.slot];
@@ -278,42 +402,37 @@
     log('穿上 ' + item.name);
   }
 
-  function floater(side, text, cls) {
-    if (!el.arena || el.arena.querySelectorAll('.floater').length > 14) return;
-    var f = h('<span class="floater ' + (cls || '') + '">' + text + '</span>');
-    f.style.left = (side === 'mon' ? 62 + Math.random() * 16 : 12 + Math.random() * 16) + '%';
-    f.style.top = (34 + Math.random() * 18) + '%';
-    el.arena.appendChild(f);
-    setTimeout(function () { f.remove(); }, 900);
-  }
-  function lunge(who) {
-    var node = who === 'hero' ? el.hero : el.mon;
-    if (!node) return;
-    node.classList.add(who === 'hero' ? 'lunge-r' : 'lunge-l');
-    setTimeout(function () { node.classList.remove('lunge-r', 'lunge-l'); }, 170);
-  }
-  function hurtFlash(who) {
-    var node = who === 'hero' ? el.hero : el.mon;
-    if (!node) return;
-    node.classList.add('hurt');
-    setTimeout(function () { node.classList.remove('hurt'); }, 160);
-  }
+  function floater(side, text, cls) { JY.Panels.floater(el.arena, side, text, cls); }
+  function lunge(who) { JY.Panels.lunge(who === 'hero' ? el.hero : el.mon, who === 'hero' ? 'lunge-r' : 'lunge-l'); }
+  function hurtFlash(who) { JY.Panels.hurtFlash(who === 'hero' ? el.hero : el.mon); }
 
   // ---------- 战斗 ----------
   function tick() {
-    if (!B || B.over || !save.cls) return;
+    if (!B || B.over || !save.cls || JY.Panels.isModalOpen()) return;
     var dt = 0.1 * save.speed, st = stats();
     Object.keys(B.cds).forEach(function (k) { if (B.cds[k] > 0) B.cds[k] -= dt; });
     if (B.stun > 0) B.stun -= dt;
+    if (B.poisonT > 0) {
+      B.poisonT -= dt; B.poisonTick += dt;
+      if (B.poisonTick >= 1) {
+        B.poisonTick = 0;
+        var pd = Math.max(1, Math.round(st.hp * 0.02));
+        damageHero(pd, true);
+        floater('hero', '毒-' + pd, 'hurt');
+        if (B.over) return;
+      }
+    }
+    if (B.respawnAt && Date.now() >= B.respawnAt) { B.respawnAt = 0; spawnMonster(); }
+    if (B.monHp <= 0) { renderSkillState(); return; }
 
     B.heroTimer += dt;
     if (B.heroTimer >= 1 / st.spd) { B.heroTimer = 0; heroStrike(1, 0); if (B.over) return; }
 
-    if (B.stun <= 0) {
+    if (B.stun <= 0 && B.monHp > 0) {
       B.monTimer += dt;
       if (B.monTimer >= 1 / B.monster.spd) { B.monTimer = 0; monsterStrike(); if (B.over) return; }
     }
-    if (save.auto) {
+    if (save.auto && B.monHp > 0) {
       var skills = JY.CLASSES[save.cls].skills;
       for (var i = skills.length - 1; i >= 0; i--) {
         if (canCast(skills[i])) { castSkill(i); break; }
@@ -327,16 +446,33 @@
   function heroStrike(mult, critBonus) {
     var st = stats();
     var r = E.strike(st, B.monster.def, 0, mult, critBonus);
+    var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult));
     lunge('hero'); hurtFlash('mon');
-    B.monHp -= r.dmg;
+    B.monHp -= dmg;
     B.energy = Math.min(100, B.energy + 9);
-    floater('mon', r.dmg, r.crit ? 'crit' : '');
-    if (st.lifesteal > 0) {
-      var heal = r.dmg * st.lifesteal / 100;
-      B.heroHp = Math.min(st.hp, B.heroHp + heal);
+    floater('mon', dmg, r.crit ? 'crit' : '');
+    if (JY.Sound) { if (r.crit) JY.Sound.crit(); else JY.Sound.hit(); }
+    if (st.lifesteal > 0) B.heroHp = Math.min(st.hp, B.heroHp + dmg * st.lifesteal / 100);
+    // Boss 30% 血狂暴
+    if (B.monster.boss && !B.bossEnraged && B.monHp > 0 && B.monHp < B.monster.hp * 0.3) {
+      B.bossEnraged = true;
+      B.monster.atk = Math.round(B.monster.atk * 1.5);
+      B.monster.spd *= 1.3;
+      floater('mon', '狂暴！', 'crit');
+      log(B.monster.name + ' 狂暴了！攻击与攻速大增');
     }
     renderMonHp(); renderHeroHp();
     if (B.monHp <= 0) onWin();
+  }
+  function damageHero(dmg, ignoreShield) {
+    if (!ignoreShield && B.shield > 0) {
+      var absorbed = Math.min(B.shield, dmg);
+      B.shield -= absorbed; dmg -= absorbed;
+    }
+    B.heroHp -= dmg;
+    renderHeroHp();
+    if (B.heroHp <= 0 && !B.over) onDeath();
+    return dmg;
   }
   function monsterStrike() {
     var st = stats();
@@ -345,69 +481,108 @@
     lunge('mon');
     if (r.dodged) { floater('hero', '闪避', 'dodge'); return; }
     hurtFlash('hero');
-    var dmg = r.dmg;
-    if (B.shield > 0) { var absorbed = Math.min(B.shield, dmg); B.shield -= absorbed; dmg -= absorbed; }
-    B.heroHp -= dmg;
+    var dealt = damageHero(r.dmg, false);
     B.energy = Math.min(100, B.energy + 6);
-    floater('hero', '-' + dmg, 'hurt');
-    renderHeroHp();
-    if (B.heroHp <= 0) onDeath();
+    floater('hero', '-' + dealt, 'hurt');
+    if (JY.Sound) JY.Sound.hurt();
+    var aff = B.monster.affixes;
+    if (aff.indexOf('poison') >= 0) B.poisonT = 4;
+    if (aff.indexOf('vampire') >= 0 && B.monHp > 0) {
+      B.monHp = Math.min(B.monster.hp, B.monHp + dealt * 0.3);
+      renderMonHp();
+    }
+    var reflect = E.mods(save).reflectPct;
+    if (reflect > 0 && B.monHp > 0) {
+      B.monHp -= Math.max(1, Math.round(dealt * reflect / 100));
+      renderMonHp();
+      if (B.monHp <= 0) onWin();
+    }
   }
   function castSkill(i) {
     var sk = JY.CLASSES[save.cls].skills[i];
-    if (!canCast(sk) || B.over) return;
+    if (!canCast(sk) || B.over || JY.Panels.isModalOpen()) return;
     B.cds[sk.id] = sk.cd;
     B.energy -= sk.cost;
-    var st = stats();
+    var st = stats(), mods = E.mods(save);
     log('释放「' + sk.name + '」');
-    if (sk.shieldPct) { B.shield += st.hp * sk.shieldPct / 100; floater('hero', '护盾', 'heal'); }
+    if (JY.Sound) { if (sk.ult) JY.Sound.ult(); else JY.Sound.skill(); }
+    if (sk.shieldPct) {
+      B.shield += st.hp * sk.shieldPct / 100 * (1 + mods.shieldPct / 100);
+      floater('hero', '护盾', 'heal');
+    }
     if (sk.healPct) {
-      var heal = Math.round(st.hp * sk.healPct / 100);
+      var heal = Math.round(st.hp * sk.healPct / 100 * (1 + mods.healPct / 100));
       B.heroHp = Math.min(st.hp, B.heroHp + heal);
       floater('hero', '+' + heal, 'heal');
     }
-    if (sk.stun) B.stun = Math.max(B.stun, sk.stun);
+    if (sk.stun) B.stun = Math.max(B.stun, sk.stun + mods.stunBonus);
     renderHeroHp();
+    var mult = sk.mult * (1 + mods.skillPct / 100);
     for (var n = 0; n < sk.hits; n++) {
       (function (delay) {
-        setTimeout(function () { if (!B.over && B.monHp > 0) heroStrike(sk.mult, sk.critBonus || 0); }, delay);
+        setTimeout(function () { if (!B.over && B.monHp > 0 && !JY.Panels.isModalOpen()) heroStrike(mult, sk.critBonus || 0); }, delay);
       })(n * 180);
     }
     renderSkillState();
   }
   function onWin() {
-    var m = B.monster;
+    var m = B.monster, mods = E.mods(save);
+    var expGain = Math.round(m.exp * (1 + mods.expGoldPct / 100));
+    var goldGain = Math.round(m.gold * (1 + mods.expGoldPct / 100));
     save.kills++;
-    save.gold += m.gold;
-    var ups = E.gainExp(save, m.exp);
-    var msg = '击败 ' + m.name + '，经验+' + m.exp + ' 金币+' + m.gold;
+    save.gold += goldGain;
+    var ups = E.gainExp(save, expGain);
+    var msg = '击败 ' + m.name + '，经验+' + expGain + ' 金币+' + goldGain;
     if (ups > 0) {
-      msg += '，升到 Lv' + save.lv + '！';
+      msg += '，升到 Lv' + save.lv + '！天赋点+1';
       B.heroHp = stats().hp;
       var unlocked = JY.CLASSES[save.cls].skills.filter(function (s) { return s.unlock === save.lv; });
       if (unlocked.length) msg += ' 解锁技能「' + unlocked[0].name + '」';
+      if (save.lv === 15 && !save.adv) msg += ' 可以转职了（见成长面板）';
+      if (JY.Sound) JY.Sound.levelup();
       renderSkills(); renderArena(); renderMonster();
     }
     log(msg);
-    if (Math.random() < E.lootChance(save.stage, m.boss)) {
+    if (Math.random() < E.lootChance(save.stage, m.boss, m.elite)) {
       var item = E.rollLoot(save.stage + (m.boss ? 1 : 0));
-      if (B.pendingLoot) addToBag(B.pendingLoot);
-      B.pendingLoot = item;
-      renderLoot();
+      if (item.rarity === 4) save.stats.legendaries++;
+      if (save.autoSell >= 0 && item.rarity <= save.autoSell) {
+        save.gold += E.sellPrice(item);
+        log('自动出售 ' + item.name + '，金币+' + E.sellPrice(item));
+      } else {
+        if (B.pendingLoot) addToBag(B.pendingLoot);
+        B.pendingLoot = item;
+        renderLoot();
+        if (JY.Sound) JY.Sound.loot(item.rarity);
+      }
     }
-    if (save.stage < save.maxStage) {
+    var wasFinalBoss = save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
+    if (save.lockStage && !wasFinalBoss) {
+      // 锁关刷怪：胜利不前进
+    } else if (save.stage < save.maxStage) {
       save.stage++; // 战败退关后，胜利自动爬回
-    } else if (save.stage < JY.ZONES.length * JY.STAGES_PER_ZONE) {
+    } else {
       save.maxStage++; save.stage++;
     }
+    if (wasFinalBoss) {
+      save.cleared = true;
+      save.endlessBest = Math.max(save.endlessBest, save.maxStage);
+      if (!save.seenStory.ending) {
+        save.seenStory.ending = 1;
+        JY.Panels.queueModal('鲸语归还', JY.ENDING, '进入无尽深渊');
+      }
+    }
+    if (save.stage > JY.BALANCE.maxStage) {
+      save.endlessBest = Math.max(save.endlessBest, save.stage);
+    }
     B.energy = Math.min(100, B.energy + 15);
-    persist(); renderTop();
-    setTimeout(function () { if (!B.over) spawnMonster(); }, 650);
+    persist(); renderTop(); if (ups > 0) renderPanels(); checkAchievements();
     B.monHp = 0; renderMonHp();
+    B.respawnAt = Date.now() + 650;
   }
   function addToBag(item) {
     save.bag.push(item);
-    if (save.bag.length > 30) {
+    if (save.bag.length > JY.BALANCE.bagCap) {
       save.bag.sort(function (a, b) { return E.gearScore(a) - E.gearScore(b); });
       var sold = save.bag.shift();
       save.gold += E.sellPrice(sold);
@@ -423,27 +598,28 @@
       '<div>掉落装备：' + itemHtml(item) +
       ' <span style="color:' + (diff >= 0 ? '#3f9e5f' : '#c0392b') + '">战力' + (diff >= 0 ? '+' : '') + diff + '</span></div></div>' +
       '<div class="row"><button class="primary" data-a="equip">穿戴</button>' +
-      '<button data-a="bag">放入背包</button><button data-a="sell">卖掉 +' + E.sellPrice(item) + '</button></div></div>');
-    pop.querySelector('[data-a="equip"]').addEventListener('click', function () {
-      B.pendingLoot = null; el.loot.innerHTML = ''; equip(item);
-    });
+      '<button data-a="bag">放入背包</button><button data-a="dec">分解+' + E.decomposeStones(item) + '石</button>' +
+      '<button data-a="sell">卖掉 +' + E.sellPrice(item) + '</button></div></div>');
+    function done() { B.pendingLoot = null; el.loot.innerHTML = ''; }
+    pop.querySelector('[data-a="equip"]').addEventListener('click', function () { done(); equip(item); });
     pop.querySelector('[data-a="bag"]').addEventListener('click', function () {
-      addToBag(item); B.pendingLoot = null; el.loot.innerHTML = '';
-      persist(); renderPanels();
+      addToBag(item); done(); persist(); renderPanels();
     });
+    pop.querySelector('[data-a="dec"]').addEventListener('click', function () { done(); decompose(item); });
     pop.querySelector('[data-a="sell"]').addEventListener('click', function () {
-      save.gold += E.sellPrice(item); B.pendingLoot = null; el.loot.innerHTML = '';
-      persist(); renderTop();
+      save.gold += E.sellPrice(item); done(); persist(); renderTop();
     });
     el.loot.appendChild(pop);
   }
   function onDeath() {
     log('倒下了……退回上一关，回复 60% 生命再战');
+    if (JY.Sound) JY.Sound.death();
     if (save.stage > 1) save.stage--;
     B.heroHp = stats().hp * 0.6;
-    B.shield = 0; B.energy = 30;
+    B.shield = 0; B.energy = 30; B.poisonT = 0;
     persist(); renderHeroHp();
-    setTimeout(function () { spawnMonster(); }, 800);
+    B.respawnAt = Date.now() + 800;
+    B.monHp = 0;
   }
 
   boot();

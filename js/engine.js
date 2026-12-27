@@ -3,21 +3,71 @@
   'use strict';
   var JY = g.JY = g.JY || {};
   var E = JY.Engine = {};
+  var B = function () { return JY.BALANCE; };
 
-  E.expNeed = function (lv) { return Math.round(40 * Math.pow(lv, 1.55)); };
+  E.expNeed = function (lv) { return Math.round(12 * Math.pow(lv, 1.62)); };
 
   E.classStats = function (clsKey, lv) {
     var c = JY.CLASSES[clsKey], s = {}, k;
     for (k in c.base) s[k] = c.base[k];
     for (k in c.grow) s[k] += c.grow[k] * (lv - 1);
+    var lvMult = Math.pow(1.055, lv - 1); // 等级是指数成长主轴，刷级是主要节奏门
+    s.hp *= lvMult; s.atk *= lvMult;
     return s;
   };
 
   E.gearStats = function (item) {
     var out = {}, k;
     if (!item) return out;
-    for (k in item.stats) out[k] = item.stats[k] * (1 + item.enh * 0.12);
+    for (k in item.stats) out[k] = item.stats[k] * (1 + item.enh * B().enhPerLv);
     return out;
+  };
+
+  // 转职分支对象（未转职返回 null）
+  E.advancement = function (save) {
+    if (!save.cls || !save.adv) return null;
+    var list = JY.CLASSES[save.cls].adv;
+    for (var i = 0; i < list.length; i++) if (list[i].id === save.adv) return list[i];
+    return null;
+  };
+  E.advResetCost = function (save) { return Math.round(800 * Math.pow(1.06, save.lv)); };
+
+  // 天赋点：每级 1 点
+  E.talentPoints = function (save) { return Math.max(0, save.lv - 1); };
+  E.talentSpent = function (save) {
+    var n = 0, k;
+    for (k in (save.talents || {})) n += save.talents[k] || 0;
+    return n;
+  };
+
+  // 汇总所有百分比/附加修正：天赋 + 转职 + 套装
+  E.mods = function (save) {
+    var m = { atkPct: 0, hpPct: 0, defPct: 0, spdPct: 0, crit: 0, critDmg: 0,
+      lifesteal: 0, dodge: 0, expGoldPct: 0, skillPct: 0, healPct: 0,
+      shieldPct: 0, stunBonus: 0, reflectPct: 0 };
+    function add(mods, times) {
+      for (var k in mods) m[k] = (m[k] || 0) + mods[k] * (times || 1);
+    }
+    JY.TALENTS.forEach(function (t) {
+      var lv = (save.talents || {})[t.id] || 0;
+      if (lv) add(t.mods, lv);
+    });
+    var adv = E.advancement(save);
+    if (adv) add(adv.mods, 1);
+    var counts = E.setCounts(save);
+    counts.forEach(function (n, i) {
+      if (n >= 2) add(JY.SETS[i].two, 1);
+      if (n >= 4) add(JY.SETS[i].four, 1);
+    });
+    return m;
+  };
+  E.setCounts = function (save) {
+    var counts = JY.ZONES.map(function () { return 0; });
+    for (var slot in save.gear) {
+      var item = save.gear[slot];
+      if (item && item.set >= 0 && item.set < counts.length) counts[item.set]++;
+    }
+    return counts;
   };
 
   E.totalStats = function (save) {
@@ -26,38 +76,72 @@
       gs = E.gearStats(save.gear[slot]);
       for (k in gs) s[k] = (s[k] || 0) + gs[k];
     }
-    s.hp = Math.round(s.hp); s.atk = Math.round(s.atk); s.def = Math.round(s.def);
-    s.crit = Math.min(80, s.crit); s.dodge = Math.min(60, s.dodge);
-    s.lifesteal = Math.min(40, s.lifesteal); s.spd = Math.min(2.5, s.spd);
+    var m = E.mods(save);
+    s.atk *= 1 + m.atkPct / 100;
+    s.hp *= 1 + m.hpPct / 100;
+    s.def *= 1 + m.defPct / 100;
+    s.spd *= 1 + m.spdPct / 100;
+    s.crit += m.crit; s.critDmg += m.critDmg;
+    s.lifesteal += m.lifesteal; s.dodge += m.dodge;
+    s.hp = Math.round(s.hp); s.atk = Math.round(s.atk);
+    s.def = Math.round(s.def * 10) / 10;
+    s.crit = Math.min(85, s.crit); s.dodge = Math.min(60, s.dodge);
+    s.lifesteal = Math.min(45, s.lifesteal); s.spd = Math.min(2.6, s.spd);
     return s;
   };
 
   E.gearScore = function (item) {
     if (!item) return 0;
     var gs = E.gearStats(item);
-    return Math.round((gs.atk || 0) * 4 + (gs.hp || 0) * 0.4 + (gs.def || 0) * 3 +
-      (gs.crit || 0) * 3 + (gs.critDmg || 0) + (gs.lifesteal || 0) * 4 +
-      (gs.dodge || 0) * 3 + (gs.spd || 0) * 120);
+    return Math.round((gs.atk || 0) * 4 + (gs.hp || 0) * 0.35 + (gs.def || 0) * 60 +
+      (gs.crit || 0) * 14 + (gs.critDmg || 0) * 2.2 + (gs.lifesteal || 0) * 16 +
+      (gs.dodge || 0) * 14 + (gs.spd || 0) * 700);
   };
 
-  // stage 从 1 开始；每区 5 关，第 5 关 Boss。
+  E.zoneIndex = function (stage) {
+    return Math.min(JY.ZONES.length - 1, Math.floor((stage - 1) / JY.STAGES_PER_ZONE));
+  };
+  E.isBossStage = function (stage) { return stage % JY.STAGES_PER_ZONE === 0; };
+  E.isEliteStage = function (stage) { return stage % JY.STAGES_PER_ZONE === 5; };
+
+  // stage 从 1 开始；每区 10 关，第 5 关精英（1 词缀），第 10 关 Boss（1 词缀+低血狂暴）。
+  // 61 关起为无尽深渊，无限 scaling。
   E.monsterFor = function (stage, rng) {
     rng = rng || Math.random;
-    var zoneIdx = Math.min(JY.ZONES.length - 1, Math.floor((stage - 1) / JY.STAGES_PER_ZONE));
-    var inZone = (stage - 1) % JY.STAGES_PER_ZONE;
-    var boss = inZone === JY.STAGES_PER_ZONE - 1;
+    var bal = B();
+    var zoneIdx = E.zoneIndex(stage);
     var zone = JY.ZONES[zoneIdx];
-    var scale = Math.pow(1.32, stage - 1);
+    var boss = E.isBossStage(stage), elite = E.isEliteStage(stage);
+    var endless = stage > bal.maxStage;
     var picked = boss ? zone.boss : zone.monsters[Math.floor(rng() * zone.monsters.length)];
+    var hp = (bal.monHpBase + Math.pow(stage, bal.monHpPow) * bal.monHpPerStage) *
+      Math.pow(bal.monHpGrowth, stage - 1) * (boss ? bal.bossHp : elite ? bal.eliteHp : 1);
+    var atk = (bal.monAtkBase + Math.pow(stage, bal.monAtkPow) * bal.monAtkPerStage) *
+      Math.pow(bal.monAtkGrowth, stage - 1) * (boss ? bal.bossAtk : elite ? bal.eliteAtk : 1);
+    var affixes = [];
+    if (elite || boss) {
+      var keys = Object.keys(JY.MON_AFFIXES);
+      affixes.push(keys[Math.floor(rng() * keys.length)]);
+      if (endless && boss) {
+        var k2 = keys[Math.floor(rng() * keys.length)];
+        if (k2 !== affixes[0]) affixes.push(k2);
+      }
+    }
+    var spd = boss ? 0.8 : elite ? 0.95 : 0.9 + rng() * 0.3;
+    if (affixes.indexOf('frenzy') >= 0) spd *= 1.4;
+    var exp = ((bal.expBase + bal.expPerStage * stage) * Math.pow(bal.expGrowth, stage)) *
+      (boss ? 5 : elite ? 2.5 : 1);
+    var gold = ((bal.goldBase + bal.goldPerStage * stage) * Math.pow(bal.goldGrowth, stage)) *
+      (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1);
     return {
-      name: picked.name, sprite: picked.sprite,
-      zone: zone.name, filter: zone.filter, boss: boss, stage: stage,
-      hp: Math.round((70 + stage * 18) * scale * (boss ? 3.2 : 1)),
-      atk: Math.round((7 + stage * 1.6) * scale * (boss ? 1.35 : 1)),
-      def: Math.round(stage * 0.9 * (boss ? 1.6 : 1)),
-      exp: Math.round((16 + stage * 7) * (boss ? 4 : 1)),
-      gold: Math.round((8 + stage * 4) * (0.8 + rng() * 0.5) * (boss ? 4 : 1)),
-      spd: boss ? 0.8 : 0.9 + rng() * 0.3
+      name: (elite ? '精英·' : '') + picked.name, sprite: picked.sprite,
+      zone: endless ? '无尽深渊' : zone.name,
+      filter: endless ? 'brightness(.42) hue-rotate(40deg) saturate(1.2)' : zone.filter,
+      boss: boss, elite: elite, endless: endless, stage: stage, affixes: affixes,
+      hp: Math.round(hp), atk: Math.round(atk),
+      def: Math.round((stage * 0.16 * (boss ? 1.5 : elite ? 1.25 : 1)) * 10) / 10,
+      exp: Math.round(exp), gold: Math.round(gold), spd: spd,
+      dmgTakenMult: affixes.indexOf('shell') >= 0 ? 0.65 : 1
     };
   };
 
@@ -70,39 +154,76 @@
   }
 
   var uid = 1;
+  // stage 为掉落关卡；装备等级与套装归属随区域走
   E.rollLoot = function (stage, rng) {
     rng = rng || Math.random;
     var slotKeys = Object.keys(JY.SLOTS);
     var slot = slotKeys[Math.floor(rng() * slotKeys.length)];
-    // 高关卡略微提升品质权重
     var rarities = JY.RARITIES.map(function (r, i) {
-      return { weight: r.weight * (1 + i * stage * 0.03) };
+      return { weight: r.weight * (1 + i * stage * 0.006) };
     });
     var ri = pickWeighted(rarities, rng);
     var rarity = JY.RARITIES[ri];
-    var lv = stage + Math.floor(rng() * 2);
+    var lv = Math.max(1, stage + Math.floor(rng() * 3) - 2);
+    var growth = Math.pow(B().gearGrowth, lv);
     var stats = {};
-    var mainBase = { atk: 4 + lv * 1.6, hp: 30 + lv * 9, def: 2 + lv * 0.9, dodge: 2 + lv * 0.25, crit: 3 + lv * 0.3 };
+    var mainBase = {
+      atk: (0.8 + lv * 0.34) * growth, hp: (8 + lv * 2.4) * growth,
+      def: 1.2 + lv * 0.16, dodge: 1.6 + lv * 0.16, crit: 2.4 + lv * 0.18
+    };
     var main = JY.SLOTS[slot].main;
     stats[main] = Math.round(mainBase[main] * rarity.mult * (0.85 + rng() * 0.3) * 10) / 10;
     var pool = JY.AFFIXES.slice();
     for (var n = 0; n < rarity.affixes && pool.length; n++) {
       var ai = Math.floor(rng() * pool.length);
       var aff = pool.splice(ai, 1)[0];
-      var v = (aff.min + rng() * (aff.max - aff.min) + aff.perLv * lv) * (0.7 + rarity.mult * 0.3);
+      var base = aff.min + rng() * (aff.max - aff.min);
+      var v = (aff.key === 'atk' || aff.key === 'hp')
+        ? base * growth * 0.25 + aff.perLv * lv * growth * 0.18
+        : base + aff.perLv * lv;
+      v *= 0.7 + rarity.mult * 0.3;
       stats[aff.key] = Math.round(((stats[aff.key] || 0) + v) * 10) / 10;
     }
     var names = JY.SLOTS[slot].names;
+    var set = E.zoneIndex(stage);
     return {
       id: 'g' + (uid++) + '_' + Math.floor(rng() * 1e6),
-      slot: slot, rarity: ri, lv: lv, enh: 0, stats: stats,
-      name: names[Math.floor(rng() * names.length)]
+      slot: slot, rarity: ri, lv: lv, enh: 0, stats: stats, set: set,
+      name: JY.ZONES[set].setName + names[Math.floor(rng() * names.length)]
     };
   };
 
-  E.lootChance = function (stage, boss) { return boss ? 1 : Math.min(0.55, 0.3 + stage * 0.012); };
-  E.sellPrice = function (item) { return Math.round((6 + item.lv * 3) * JY.RARITIES[item.rarity].mult) + item.enh * 8; };
-  E.enhanceCost = function (item) { return Math.round((20 + item.lv * 8) * Math.pow(1.7, item.enh)); };
+  E.lootChance = function (stage, boss, elite) {
+    if (boss) return 1;
+    var bal = B();
+    return Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage) * (elite ? 1.8 : 1);
+  };
+  E.sellPrice = function (item) {
+    return Math.round((6 + item.lv * 3) * Math.pow(1.045, item.lv) *
+      JY.RARITIES[item.rarity].mult) + item.enh * 20;
+  };
+  // 分解得强化石（品质决定，强化等级返还一部分）
+  E.decomposeStones = function (item) {
+    return JY.RARITIES[item.rarity].stones + Math.floor(item.enh * 0.8);
+  };
+
+  // 强化：+15 上限，金币+强化石，成功率随等级下降，失败只扣材料不碎不掉级
+  E.MAX_ENH = 15;
+  E.enhanceCost = function (item) {
+    return Math.round((16 + item.lv * 6) * Math.pow(1.05, item.lv) * Math.pow(1.62, item.enh));
+  };
+  E.enhanceStoneCost = function (item) { return 2 + item.enh; };
+  E.enhanceRate = function (item) {
+    var rates = [1, 1, 1, 1, 1, 0.92, 0.87, 0.82, 0.76, 0.7, 0.62, 0.55, 0.48, 0.42, 0.36];
+    return item.enh >= E.MAX_ENH ? 0 : rates[item.enh];
+  };
+  // 执行一次强化（调用方先扣材料）；返回是否成功
+  E.tryEnhance = function (item, rng) {
+    rng = rng || Math.random;
+    if (item.enh >= E.MAX_ENH) return false;
+    if (rng() < E.enhanceRate(item)) { item.enh++; return true; }
+    return false;
+  };
 
   // 一次打击结算。返回 {dmg, crit, dodged}
   E.strike = function (atkStats, defVal, dodgePct, mult, critBonus, rng) {
@@ -115,20 +236,127 @@
     return { dmg: dmg, crit: crit, dodged: false };
   };
 
-  // 获得经验，处理连升。返回升了几级。
+  // 获得经验，处理连升，等级上限 50。返回升了几级。
   E.gainExp = function (save, amount) {
+    if (save.lv >= B().maxLv) { save.exp = 0; return 0; }
     save.exp += amount;
     var ups = 0;
-    while (save.exp >= E.expNeed(save.lv)) { save.exp -= E.expNeed(save.lv); save.lv++; ups++; }
+    while (save.lv < B().maxLv && save.exp >= E.expNeed(save.lv)) {
+      save.exp -= E.expNeed(save.lv); save.lv++; ups++;
+    }
+    if (save.lv >= B().maxLv) save.exp = 0;
     return ups;
+  };
+
+  // 离线收益：按当前关卡普通怪收益，50% 效率，上限 12 小时。
+  // 返回 null 表示时长太短不结算。
+  E.offlineRewards = function (save, elapsedMs) {
+    var sec = Math.min(elapsedMs / 1000, 12 * 3600);
+    if (!save.cls || sec < 600) return null;
+    var m = E.monsterFor(Math.min(save.stage, B().maxStage), function () { return 0.5; });
+    var kills = Math.floor(sec / 18 * 0.5); // 约 18 秒一杀，50% 效率
+    if (kills <= 0) return null;
+    var mods = E.mods(save);
+    var mult = 1 + mods.expGoldPct / 100;
+    return {
+      hours: Math.round(sec / 360) / 10, kills: kills,
+      exp: Math.round(m.exp * kills * mult),
+      gold: Math.round(m.gold * kills * mult),
+      stones: Math.floor(kills * 0.09)
+    };
+  };
+
+  E.achievementValue = function (save, metric) {
+    switch (metric) {
+      case 'kills': return save.kills;
+      case 'stage': return save.maxStage;
+      case 'cleared': return save.cleared ? 1 : 0;
+      case 'lv': return save.lv;
+      case 'maxEnh': return save.stats.maxEnh;
+      case 'legendaries': return save.stats.legendaries;
+      case 'decomposed': return save.stats.decomposed;
+      case 'adv': return save.adv ? 1 : 0;
+      case 'endless': return save.endlessBest;
+      default: return 0;
+    }
+  };
+  // 检查并解锁成就、发放奖励，返回新解锁列表
+  E.checkAchievements = function (save) {
+    var fresh = [];
+    JY.ACHIEVEMENTS.forEach(function (a) {
+      if (!save.achievements[a.id] && E.achievementValue(save, a.metric) >= a.need) {
+        save.achievements[a.id] = 1;
+        save.gold += a.gold;
+        save.stones += a.stones;
+        fresh.push(a);
+      }
+    });
+    return fresh;
   };
 
   E.defaultSave = function () {
     return {
-      v: 1, cls: null, lv: 1, exp: 0, gold: 60, stage: 1, maxStage: 1,
+      v: 2, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
-      bag: [], auto: true, speed: 1, kills: 0
+      bag: [], auto: true, speed: 1, kills: 0,
+      adv: null, talents: {}, achievements: {},
+      stats: { maxEnh: 0, legendaries: 0, decomposed: 0 },
+      seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
+  };
+
+  // 存档迁移：v1（15 关版）→ v2（60 关版），字段补全，老装备推断套装归属。
+  E.migrateSave = function (raw) {
+    var save = E.defaultSave();
+    if (!raw || typeof raw !== 'object') return save;
+    var k;
+    for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
+    save.v = 2;
+    if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
+    ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
+      if (save.gear[slot] === undefined) save.gear[slot] = null;
+    });
+    if (!Array.isArray(save.bag)) save.bag = [];
+    if (!save.talents || typeof save.talents !== 'object') save.talents = {};
+    if (!save.achievements || typeof save.achievements !== 'object') save.achievements = {};
+    if (!save.seenStory || typeof save.seenStory !== 'object') save.seenStory = {};
+    var st = save.stats || {};
+    save.stats = {
+      maxEnh: st.maxEnh || 0, legendaries: st.legendaries || 0, decomposed: st.decomposed || 0
+    };
+    save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
+    save.stage = Math.max(1, save.stage || 1);
+    save.maxStage = Math.max(save.stage, save.maxStage || 1);
+    save.cleared = !!save.cleared || save.maxStage > B().maxStage;
+    save.endlessBest = Math.max(save.endlessBest || 0, save.maxStage > B().maxStage ? save.maxStage : 0);
+    save.stones = save.stones || 0;
+    if (save.autoSell === undefined) save.autoSell = -1;
+    if (save.sound === undefined) save.sound = true;
+    if (save.lockStage === undefined) save.lockStage = false;
+    if (!save.lastSeen) save.lastSeen = Date.now();
+    // 老装备补套装归属（按装备等级推断区域），强化封顶 +15
+    function fixItem(item) {
+      if (!item) return item;
+      if (item.set === undefined) item.set = E.zoneIndex(Math.max(1, item.lv || 1));
+      item.enh = Math.min(E.MAX_ENH, item.enh || 0);
+      if (item.enh > save.stats.maxEnh) save.stats.maxEnh = item.enh;
+      return item;
+    }
+    for (k in save.gear) save.gear[k] = fixItem(save.gear[k]);
+    save.bag = save.bag.filter(Boolean).map(fixItem);
+    if (save.bag.length > B().bagCap) {
+      save.bag.sort(function (a, b) { return E.gearScore(b) - E.gearScore(a); });
+      save.bag.slice(B().bagCap).forEach(function (item) { save.gold += E.sellPrice(item); });
+      save.bag = save.bag.slice(0, B().bagCap);
+    }
+    // 已走过的区域剧情标记已读，避免迁移后连弹
+    JY.ZONES.forEach(function (z, i) {
+      if (save.maxStage > i * JY.STAGES_PER_ZONE + 1) save.seenStory['zone' + i] = 1;
+      if (save.maxStage > (i + 1) * JY.STAGES_PER_ZONE) save.seenStory['boss' + i] = 1;
+    });
+    if (save.cleared) save.seenStory.ending = 1;
+    return save;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.JY;

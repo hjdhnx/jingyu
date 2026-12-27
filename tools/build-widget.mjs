@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const css = readFileSync(join(root, 'style.css'), 'utf8');
 // 卡片宿主只走 hatchWidget 状态桥，剥掉独立页面的 localStorage 分支。
-const js = ['js/data.js', 'js/engine.js', 'js/ui.js']
+const js = ['js/data.js', 'js/engine.js', 'js/sound.js', 'js/ui-panels.js', 'js/ui.js']
   .map(f => readFileSync(join(root, f), 'utf8')).join('\n')
   .replace(/\/\* \[standalone-only\] \*\/[\s\S]*?\/\* \[\/standalone-only\] \*\//g, '');
 if (js.includes('localStorage')) throw new Error('widget build still contains localStorage');

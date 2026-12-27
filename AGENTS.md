@@ -8,6 +8,9 @@
 - `js/data.js` — 全部游戏数据表（职业/技能/区域/怪物/装备/词条）。加内容只改这里。
 - `js/engine.js` — 纯逻辑（属性/伤害/掉落/经验），无 DOM，Node 可测。
 - `js/ui.js` — 界面与战斗循环；存档适配 hatchWidget 状态桥 / localStorage。
+- `js/ui-panels.js` — 成长面板（转职/天赋/套装）、成就面板、剧情/离线弹窗队列、战斗特效。
+- `js/sound.js` — WebAudio 合成音效，零音频素材。
+- `tools/sim.mjs` — 数值模拟（不入游戏）：改 BALANCE/成长曲线后跑它确认通关时长 6~9h（2 倍速）。
 - `style.css` — 面板用宿主主题变量（--hatch-widget-*，带 fallback），舞台固定深海配色。
 - `tools/build-widget.mjs` — 拼单文件卡片原型 `prototype.html`（生成物，不手改）。
 

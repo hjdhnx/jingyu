@@ -13,49 +13,199 @@ function seeded(seed) {
   return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 }
 
-test('四职业齐全且各有 3 个技能', () => {
+test('四职业齐全，各有 4 个技能（含 20 级大招）与 2 个转职分支', () => {
   assert.deepEqual(Object.keys(JY.CLASSES).sort(), ['archer', 'mage', 'priest', 'warrior']);
-  for (const c of Object.values(JY.CLASSES)) assert.equal(c.skills.length, 3);
+  for (const c of Object.values(JY.CLASSES)) {
+    assert.equal(c.skills.length, 4);
+    assert.deepEqual(c.skills.map(s => s.unlock), [1, 3, 5, 20]);
+    assert.ok(c.skills[3].ult);
+    assert.equal(c.adv.length, 2);
+  }
 });
 
-test('升级曲线与连升', () => {
+test('6 区域 × 10 关 = 60 关，剧情与套装齐全', () => {
+  assert.equal(JY.ZONES.length, 6);
+  assert.equal(JY.STAGES_PER_ZONE, 10);
+  assert.equal(JY.BALANCE.maxStage, 60);
+  for (const z of JY.ZONES) {
+    assert.ok(z.story.length >= 2 && z.bossStory.length >= 2);
+    assert.equal(z.monsters.length, 4);
+  }
+  assert.equal(JY.SETS.length, 6);
+  assert.ok(JY.ENDING.length >= 2);
+});
+
+test('升级曲线、连升与 50 级上限', () => {
   const save = E.defaultSave(); save.cls = 'warrior';
   assert.ok(E.expNeed(2) > E.expNeed(1));
   const ups = E.gainExp(save, E.expNeed(1) + E.expNeed(2) + 5);
   assert.equal(ups, 2); assert.equal(save.lv, 3); assert.equal(save.exp, 5);
+  save.lv = 49; save.exp = 0;
+  E.gainExp(save, 1e9);
+  assert.equal(save.lv, 50); assert.equal(save.exp, 0);
+  assert.equal(E.gainExp(save, 1000), 0);
 });
 
-test('怪物随关卡变强，Boss 明显更强', () => {
+test('怪物：精英带词缀、Boss 更强、无尽深渊无限 scaling', () => {
   const rng = seeded(7);
-  const m1 = E.monsterFor(1, rng), m5 = E.monsterFor(5, rng), m4 = E.monsterFor(4, rng);
-  assert.ok(m5.hp > m4.hp * 2 && m5.boss);
-  assert.ok(E.monsterFor(10, rng).atk > m1.atk);
+  const m1 = E.monsterFor(1, rng);
+  const elite = E.monsterFor(5, rng);
+  const boss = E.monsterFor(10, rng);
+  const normal9 = E.monsterFor(9, rng);
+  assert.ok(elite.elite && elite.affixes.length === 1);
+  assert.ok(JY.MON_AFFIXES[elite.affixes[0]]);
+  assert.ok(boss.boss && boss.hp > normal9.hp * 2);
+  assert.ok(E.monsterFor(60, rng).boss);
+  const endless = E.monsterFor(75, rng);
+  assert.ok(endless.endless && endless.zone === '无尽深渊');
+  assert.ok(endless.hp > E.monsterFor(60, rng).hp);
+  assert.ok(m1.hp < boss.hp);
+  // 坚壳词缀减伤
+  let shell = null;
+  for (let i = 0; i < 200 && !shell; i++) {
+    const m = E.monsterFor(15, seeded(i + 1));
+    if (m.affixes.includes('shell')) shell = m;
+  }
+  assert.ok(shell && shell.dmgTakenMult === 0.65);
 });
 
-test('掉落装备结构合法且高品质词条更多', () => {
+test('掉落装备结构合法、带套装归属、高品质词条更多', () => {
   const rng = seeded(42);
   let sawAffix = false;
   for (let i = 0; i < 300; i++) {
-    const item = E.rollLoot(8, rng);
+    const item = E.rollLoot(35, rng);
     assert.ok(JY.SLOTS[item.slot]);
     assert.ok(item.rarity >= 0 && item.rarity < JY.RARITIES.length);
+    assert.equal(item.set, 3); // 35 关属于第 4 区域（深渊）
     assert.ok(E.gearScore(item) > 0);
     if (Object.keys(item.stats).length > 1) sawAffix = true;
   }
   assert.ok(sawAffix);
+  assert.equal(E.rollLoot(1, seeded(1)).set, 0);
+  assert.equal(E.rollLoot(99, seeded(1)).set, 5);
 });
 
-test('穿装备提升总属性，强化提升战力', () => {
+test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);
   const item = E.rollLoot(5, seeded(3));
   save.gear[item.slot] = item;
   const after = E.totalStats(save);
   assert.ok(after.hp + after.atk + after.def >= before.hp + before.atk + before.def);
-  const score = E.gearScore(item);
-  item.enh = 3;
-  assert.ok(E.gearScore(item) > score);
-  assert.ok(E.enhanceCost(item) > 0 && E.sellPrice(item) > 0);
+
+  const s2 = E.defaultSave(); s2.cls = 'warrior'; s2.lv = 20;
+  const base = E.totalStats(s2);
+  const mk = slot => ({ id: slot, slot, rarity: 2, lv: 20, enh: 0, set: 1, name: 'x', stats: { atk: 10 } });
+  s2.gear.weapon = mk('weapon');
+  const one = E.totalStats(s2);
+  s2.gear.helm = mk('helm');
+  const two = E.totalStats(s2);
+  assert.deepEqual(E.setCounts(s2), [0, 2, 0, 0, 0, 0]);
+  assert.ok(two.atk > one.atk + 10, '2 件套攻击百分比加成');
+  s2.gear.armor = mk('armor'); s2.gear.boots = mk('boots');
+  const four = E.totalStats(s2);
+  assert.ok(four.atk > two.atk && four.crit > two.crit, '4 件套加成');
+  assert.ok(base.atk < four.atk);
+});
+
+test('天赋点与转职修正进入总属性', () => {
+  const save = E.defaultSave(); save.cls = 'warrior'; save.lv = 16;
+  assert.equal(E.talentPoints(save), 15);
+  const before = E.totalStats(save);
+  save.talents = { atk: 5, crit: 5 };
+  assert.equal(E.talentSpent(save), 10);
+  const after = E.totalStats(save);
+  assert.ok(after.atk > before.atk * 1.09);
+  assert.ok(after.crit >= before.crit + 4);
+  save.adv = 'w-a'; // 狂鲸战神：吸血+8 攻速+12% 攻击+10%
+  const adv = E.totalStats(save);
+  assert.ok(adv.lifesteal >= after.lifesteal + 8);
+  assert.ok(adv.atk > after.atk);
+  assert.equal(E.advancement(save).name, '狂鲸战神');
+  assert.ok(E.advResetCost(save) > 0);
+  assert.equal(JY.TALENTS.length, 8);
+});
+
+test('强化 +15：成功率递减、材料成本、失败不碎', () => {
+  const item = E.rollLoot(30, seeded(5));
+  item.enh = 0;
+  assert.equal(E.enhanceRate(item), 1);
+  assert.ok(E.enhanceCost(item) > 0 && E.enhanceStoneCost(item) >= 2);
+  const cost0 = E.enhanceCost(item);
+  item.enh = 10;
+  assert.ok(E.enhanceRate(item) < 0.7);
+  assert.ok(E.enhanceCost(item) > cost0 * 10);
+  // 失败只扣材料：enh 不变
+  const failItem = { ...item, enh: 14 };
+  assert.equal(E.tryEnhance(failItem, () => 0.99), false);
+  assert.equal(failItem.enh, 14);
+  assert.equal(E.tryEnhance(failItem, () => 0), true);
+  assert.equal(failItem.enh, 15);
+  assert.equal(E.tryEnhance(failItem, () => 0), false); // 已满级
+  assert.equal(E.enhanceRate(failItem), 0);
+  const score = E.gearScore({ ...item, enh: 0 });
+  assert.ok(E.gearScore({ ...item, enh: 15 }) > score * 1.8);
+});
+
+test('分解得强化石，品质越高越多', () => {
+  const mk = rarity => ({ slot: 'weapon', rarity, lv: 20, enh: 0, set: 0, name: 'x', stats: { atk: 5 } });
+  assert.ok(E.decomposeStones(mk(4)) > E.decomposeStones(mk(2)));
+  assert.ok(E.decomposeStones(mk(2)) > E.decomposeStones(mk(0)));
+  assert.ok(E.decomposeStones({ ...mk(2), enh: 10 }) > E.decomposeStones(mk(2)));
+  assert.ok(E.sellPrice(mk(4)) > E.sellPrice(mk(0)));
+});
+
+test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
+  const save = E.defaultSave(); save.cls = 'warrior'; save.stage = 20; save.lv = 15;
+  assert.equal(E.offlineRewards(save, 5 * 60 * 1000), null);
+  const r1 = E.offlineRewards(save, 2 * 3600 * 1000);
+  assert.ok(r1 && r1.exp > 0 && r1.gold > 0 && r1.hours === 2);
+  const rCap = E.offlineRewards(save, 100 * 3600 * 1000);
+  const r12 = E.offlineRewards(save, 12 * 3600 * 1000);
+  assert.equal(rCap.exp, r12.exp);
+  assert.equal(rCap.hours, 12);
+});
+
+test('成就 20 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 20);
+  const save = E.defaultSave(); save.cls = 'warrior';
+  save.kills = 100; save.lv = 10;
+  const goldBefore = save.gold, stonesBefore = save.stones;
+  const fresh = E.checkAchievements(save);
+  assert.deepEqual(fresh.map(a => a.id).sort(), ['k100', 'l10']);
+  assert.ok(save.gold > goldBefore && save.stones > stonesBefore);
+  assert.equal(E.checkAchievements(save).length, 0);
+  save.cleared = true; save.maxStage = 75; save.endlessBest = 75;
+  const fresh2 = E.checkAchievements(save).map(a => a.id);
+  assert.ok(fresh2.includes('s60') && fresh2.includes('end75'));
+});
+
+test('存档迁移 v1 → v2：字段补全、老装备推断套装、不崩', () => {
+  const old = {
+    v: 1, cls: 'mage', lv: 8, exp: 30, gold: 500, stage: 12, maxStage: 13,
+    gear: {
+      weapon: { id: 'a', slot: 'weapon', rarity: 3, lv: 12, enh: 4, name: '潮汐刃', stats: { atk: 40 } },
+      helm: null, armor: null, boots: null, charm: null
+    },
+    bag: [{ id: 'b', slot: 'charm', rarity: 4, lv: 3, enh: 0, name: '鲸语坠', stats: { crit: 5 } }],
+    auto: true, speed: 2, kills: 321
+  };
+  const save = E.migrateSave(old);
+  assert.equal(save.v, 2);
+  assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
+  assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
+  assert.equal(save.bag[0].set, 0);
+  assert.equal(save.stones, 0);
+  assert.deepEqual(save.talents, {});
+  assert.equal(save.stats.maxEnh, 4);
+  assert.equal(save.seenStory.zone0, 1);
+  assert.ok(save.lastSeen > 0);
+  const st = E.totalStats(save);
+  assert.ok(st.atk > 0 && st.hp > 0);
+  // 空/坏存档不崩
+  assert.equal(E.migrateSave(null).v, 2);
+  assert.equal(E.migrateSave('junk').cls, null);
+  assert.equal(E.migrateSave({}).bag.length, 0);
 });
 
 test('打击结算：闪避、暴击、防御减伤', () => {
@@ -67,12 +217,14 @@ test('打击结算：闪避、暴击、防御减伤', () => {
   assert.ok(tanky.dmg < 30 && tanky.dmg >= 1);
 });
 
-test('数值平衡冒烟：1 级战士能打赢第 1 关怪', () => {
-  const save = E.defaultSave(); save.cls = 'warrior';
-  const st = E.totalStats(save);
-  const m = E.monsterFor(1, seeded(9));
-  const dps = st.atk * st.spd * 100 / (100 + m.def * 6);
-  const ttk = m.hp / dps;
-  const incoming = m.atk * m.spd * 100 / (100 + st.def * 6) * ttk;
-  assert.ok(incoming < st.hp, `incoming ${incoming} vs hp ${st.hp}`);
+test('数值平衡冒烟：1 级四职业都能打赢第 1 关怪', () => {
+  for (const cls of Object.keys(JY.CLASSES)) {
+    const save = E.defaultSave(); save.cls = cls;
+    const st = E.totalStats(save);
+    const m = E.monsterFor(1, seeded(9));
+    const dps = st.atk * st.spd * 1.3 * 100 / (100 + m.def * 6);
+    const ttk = m.hp / dps;
+    const incoming = m.atk * m.spd * 100 / (100 + st.def * 6) * ttk;
+    assert.ok(incoming < st.hp, `${cls} incoming ${incoming} vs hp ${st.hp}`);
+  }
 });

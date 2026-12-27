@@ -1,0 +1,145 @@
+// 鲸语 — 成长面板（转职/天赋）与成就面板。从 ui.js 拆出控制单文件体积。
+(function (g) {
+  'use strict';
+  var JY = g.JY = g.JY || {};
+  var E = JY.Engine;
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  // ctx: { save, persist(), log(msg), refresh() }
+  JY.Panels = {
+    renderGrowth: function (el, ctx) {
+      var save = ctx.save;
+      var html = '<h4>转职（15 级解锁）</h4>';
+      var adv = E.advancement(save);
+      if (save.lv < 15) {
+        html += '<div class="empty">达到 15 级后可转职二选一（当前 Lv' + save.lv + '）</div>';
+      } else if (!adv) {
+        html += '<div class="adv-row">' + JY.CLASSES[save.cls].adv.map(function (a) {
+          return '<button class="adv-card" data-adv="' + a.id + '"><b>' + a.name + '</b><span>' + a.desc + '</span></button>';
+        }).join('') + '</div>';
+      } else {
+        html += '<div class="adv-cur"><b>' + adv.name + '</b><span>' + adv.desc + '</span>' +
+          '<button id="jy-adv-reset">重置转职（' + E.advResetCost(save) + ' 金币）</button></div>';
+      }
+      var pts = E.talentPoints(save), spent = E.talentSpent(save);
+      html += '<h4 style="margin-top:12px">天赋（可用 ' + (pts - spent) + ' / ' + pts + ' 点）' +
+        (spent ? ' <button id="jy-talent-reset" class="mini">重置天赋</button>' : '') + '</h4><div class="talents">';
+      JY.TALENTS.forEach(function (t) {
+        var lv = save.talents[t.id] || 0;
+        var pips = '';
+        for (var i = 0; i < 5; i++) pips += '<i class="' + (i < lv ? 'on' : '') + '"></i>';
+        html += '<button class="talent" data-talent="' + t.id + '"' +
+          (lv >= 5 || pts - spent <= 0 ? ' disabled' : '') + '><b>' + t.name + '</b>' +
+          '<span>' + t.desc + '</span><span class="pips">' + pips + '</span></button>';
+      });
+      html += '</div>';
+      // 套装进度
+      var counts = E.setCounts(save);
+      var setHtml = counts.map(function (n, i) {
+        if (!n) return '';
+        var s = JY.SETS[i];
+        return '<div class="setline"><b>' + s.name + ' ' + n + '/5</b>' +
+          '<span class="' + (n >= 2 ? 'on' : '') + '">2件：' + s.desc2 + '</span>' +
+          '<span class="' + (n >= 4 ? 'on' : '') + '">4件：' + s.desc4 + '</span></div>';
+      }).join('');
+      if (setHtml) html += '<h4 style="margin-top:12px">套装</h4>' + setHtml;
+      el.innerHTML = html;
+
+      Array.prototype.forEach.call(el.querySelectorAll('[data-adv]'), function (btn) {
+        btn.addEventListener('click', function () {
+          save.adv = btn.getAttribute('data-adv');
+          var a = E.advancement(save);
+          ctx.log('转职为「' + a.name + '」！');
+          if (JY.Sound) JY.Sound.levelup();
+          ctx.persist(); ctx.refresh();
+        });
+      });
+      var reset = el.querySelector('#jy-adv-reset');
+      if (reset) {
+        var armed = false;
+        reset.addEventListener('click', function () {
+          var cost = E.advResetCost(save);
+          if (!armed) { armed = true; reset.textContent = '再点确认花 ' + cost + ' 金币重置'; return; }
+          if (save.gold < cost) { ctx.log('金币不足，重置转职需要 ' + cost); return; }
+          save.gold -= cost; save.adv = null;
+          ctx.log('已重置转职，请重新选择分支');
+          ctx.persist(); ctx.refresh();
+        });
+      }
+      Array.prototype.forEach.call(el.querySelectorAll('[data-talent]'), function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-talent');
+          if ((save.talents[id] || 0) >= 5) return;
+          if (E.talentPoints(save) - E.talentSpent(save) <= 0) return;
+          save.talents[id] = (save.talents[id] || 0) + 1;
+          ctx.persist(); ctx.refresh();
+        });
+      });
+      var tr = el.querySelector('#jy-talent-reset');
+      if (tr) tr.addEventListener('click', function () {
+        save.talents = {};
+        ctx.log('天赋已重置');
+        ctx.persist(); ctx.refresh();
+      });
+    },
+
+    renderAchievements: function (el, ctx) {
+      var save = ctx.save;
+      var done = JY.ACHIEVEMENTS.filter(function (a) { return save.achievements[a.id]; }).length;
+      var html = '<h4>成就（' + done + ' / ' + JY.ACHIEVEMENTS.length + '）</h4><div class="achs">';
+      JY.ACHIEVEMENTS.forEach(function (a) {
+        var got = !!save.achievements[a.id];
+        var val = Math.min(E.achievementValue(save, a.metric), a.need);
+        html += '<div class="ach' + (got ? ' got' : '') + '"><b>' + (got ? '🏆 ' : '') + esc(a.name) + '</b>' +
+          '<span>' + esc(a.desc) + '（' + val + '/' + a.need + '）</span>' +
+          '<span class="reward">金币+' + a.gold + ' 强化石+' + a.stones + '</span></div>';
+      });
+      el.innerHTML = html + '</div>';
+    }
+  };
+
+  // 剧情/离线弹窗队列：打开时战斗暂停（ui tick 查 isModalOpen）
+  var modalQueue = [], modalOpen = false, modalEl = null;
+  function pumpModal() {
+    if (modalOpen || !modalQueue.length || !modalEl) return;
+    modalOpen = true;
+    var m = modalQueue.shift();
+    modalEl.innerHTML = '<div class="modal-mask"><div class="modal"><h3>' + m.title + '</h3>' +
+      m.lines.map(function (s) { return '<p>' + s + '</p>'; }).join('') +
+      '<button class="primary" id="jy-modal-btn">' + m.btnText + '</button></div></div>';
+    document.getElementById('jy-modal-btn').addEventListener('click', function () {
+      modalEl.innerHTML = ''; modalOpen = false;
+      if (m.onClose) m.onClose();
+      pumpModal();
+    });
+  }
+  JY.Panels.initModal = function (el) { modalEl = el; pumpModal(); };
+  JY.Panels.isModalOpen = function () { return modalOpen; };
+  JY.Panels.queueModal = function (title, lines, btnText, onClose) {
+    modalQueue.push({ title: title, lines: lines, btnText: btnText || '继续', onClose: onClose });
+    pumpModal();
+  };
+
+  // 战斗特效：飘字/前冲/受击闪烁
+  JY.Panels.floater = function (arena, side, text, cls) {
+    if (!arena || arena.querySelectorAll('.floater').length > 14) return;
+    var f = document.createElement('span');
+    f.className = 'floater ' + (cls || '');
+    f.textContent = text;
+    f.style.left = (side === 'mon' ? 62 + Math.random() * 16 : 12 + Math.random() * 16) + '%';
+    f.style.top = (34 + Math.random() * 18) + '%';
+    arena.appendChild(f);
+    setTimeout(function () { f.remove(); }, 900);
+  };
+  JY.Panels.lunge = function (node, dir) {
+    if (!node) return;
+    node.classList.add(dir);
+    setTimeout(function () { node.classList.remove('lunge-r', 'lunge-l'); }, 170);
+  };
+  JY.Panels.hurtFlash = function (node) {
+    if (!node) return;
+    node.classList.add('hurt');
+    setTimeout(function () { node.classList.remove('hurt'); }, 160);
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
