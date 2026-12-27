@@ -1,0 +1,61 @@
+name: Build VPM
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['module/**', 'vodplus-sdk/**', 'js/**', 'style.css', 'tools/build-game-html.mjs', '.github/workflows/module.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 还原 SDK 二进制与图标
+        run: |
+          for f in vodplus-sdk/b64/*.b64; do
+            name=$(basename "$f" .b64)
+            case "$name" in
+              gradle-wrapper.jar) out=vodplus-sdk/dist/wrapper/$name ;;
+              module-*.jar) out=vodplus-sdk/tools/$name ;;
+              *) out=vodplus-sdk/dist/$name ;;
+            esac
+            base64 -d "$f" > "$out"
+          done
+          base64 -d module/icon.png.b64 > module/src/main/assets/module-icon.png
+          ls -lh vodplus-sdk/dist vodplus-sdk/tools
+      - name: 生成游戏单文件页
+        run: node tools/build-game-html.mjs
+      - name: 恢复模块签名密钥缓存
+        uses: actions/cache@v4
+        with:
+          path: module/.keys
+          key: jingyu-module-signing-keys-v1
+      - name: 安装 Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: 离线自检
+        run: java -jar vodplus-sdk/tools/module-check.jar module --strict
+      - name: 构建 VPM
+        run: java -classpath vodplus-sdk/dist/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain -p module bundleReleaseVpm --no-daemon
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: jingyu-vpm
+          path: module/build/outputs/modules/*.vpm
+      - name: 发布到 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver=$(python3 -c "import json;print(json.load(open('module/module.json'))['version'])")
+          tag="module-v$ver"
+          gh release create "$tag" --title "鲸语模块 v$ver" --notes "影视＋扩展模块：设置 → 扩展模块 → ＋ 选择 .vpm 安装。" 2>/dev/null || true
+          gh release upload "$tag" module/build/outputs/modules/*.vpm --clobber
