@@ -93,6 +93,39 @@ test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底�
   assert.ok(JY.BALANCE.lootPity > 0 && JY.BALANCE.lootPity <= 8);
 });
 
+test('深海奇遇：选项/结算/增益进 mods，存档 v3 迁移', () => {
+  const save = E.migrateSave({ v: 2, cls: 'warrior', lv: 41, stage: 52, maxStage: 52, gold: 99999 });
+  assert.equal(save.v, 3);
+  assert.ok(save.eventIn > 0 && save.buff === null && save.stats.events === 0);
+  for (const ev of JY.EVENTS) {
+    const opts = E.eventOptions(save, ev);
+    assert.ok(opts.length >= 2 && opts.every(o => o.text));
+    const r = E.applyEvent(save, ev, opts.length - 1, () => 0.1);
+    assert.ok(r.msg);
+  }
+  assert.equal(save.stats.events, JY.EVENTS.length);
+  const whale = JY.EVENTS.find(e => e.id === 'whale');
+  E.applyEvent(save, whale, 0, () => 0.1);
+  assert.ok(save.buff && save.buff.killsLeft === 20);
+  assert.ok(E.mods(save).atkPct >= 15);
+  save.buff.killsLeft = 0;
+  assert.ok(E.mods(save).atkPct < 15);
+});
+
+test('装备洗练保留主属性与强化，战力为正', () => {
+  const save = E.defaultSave(); save.cls = 'warrior'; save.lv = 30;
+  const item = E.rollLoot(40, seeded(7));
+  item.enh = 6;
+  const main = JY.SLOTS[item.slot].main;
+  const mainVal = item.stats[main];
+  E.rerollAffixes(item, seeded(9));
+  assert.equal(item.stats[main] >= mainVal, true);
+  assert.equal(item.enh, 6);
+  assert.ok(E.rerollCost(item).stones > 0);
+  save.gear[item.slot] = item;
+  assert.ok(E.powerScore(save) > 0);
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);
@@ -188,7 +221,7 @@ test('成就 20 个：解锁发奖、不重复发放', () => {
   assert.ok(fresh2.includes('s60') && fresh2.includes('end75'));
 });
 
-test('存档迁移 v1 → v2：字段补全、老装备推断套装、不崩', () => {
+test('存档迁移 v1 → v3：字段补全、老装备推断套装、不崩', () => {
   const old = {
     v: 1, cls: 'mage', lv: 8, exp: 30, gold: 500, stage: 12, maxStage: 13,
     gear: {
@@ -199,7 +232,7 @@ test('存档迁移 v1 → v2：字段补全、老装备推断套装、不崩', (
     auto: true, speed: 2, kills: 321
   };
   const save = E.migrateSave(old);
-  assert.equal(save.v, 2);
+  assert.equal(save.v, 3);
   assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
   assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
   assert.equal(save.bag[0].set, 0);
@@ -211,7 +244,7 @@ test('存档迁移 v1 → v2：字段补全、老装备推断套装、不崩', (
   const st = E.totalStats(save);
   assert.ok(st.atk > 0 && st.hp > 0);
   // 空/坏存档不崩
-  assert.equal(E.migrateSave(null).v, 2);
+  assert.equal(E.migrateSave(null).v, 3);
   assert.equal(E.migrateSave('junk').cls, null);
   assert.equal(E.migrateSave({}).bag.length, 0);
 });

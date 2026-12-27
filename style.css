@@ -171,3 +171,13 @@
 .jy .ach span { display: block; font-size: 11.5px; color: var(--hatch-widget-muted, #6b7a89); margin-top: 2px; }
 .jy .ach .reward { color: #c98a1b; }
 @media (max-width: 430px) { .jy .talents { grid-template-columns: repeat(2, 1fr); } .jy .achs { grid-template-columns: 1fr; } }
+
+/* v1.1 深海奇遇/连击/战力 */
+.jy .buffbar { margin-top: 8px; text-align: center; font-size: 13px; font-weight: 700; color: #c98a1b;
+  border: 1.5px dashed #f2b93c; border-radius: 99px; padding: 4px 10px; background: rgba(242,185,60,.12); }
+.jy .combo { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 3;
+  font-size: 15px; font-weight: 800; color: #ffd23e; text-shadow: 0 2px 5px rgba(0,0,0,.7); }
+.jy .power { color: #c98a1b; font-size: 13px; }
+.jy .modal button { display: block; }
+.jy .modal button + button { margin-top: 8px; }
+.jy .modal button:disabled { opacity: .45; }

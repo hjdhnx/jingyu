@@ -54,6 +54,7 @@
     });
     var adv = E.advancement(save);
     if (adv) add(adv.mods, 1);
+    if (save.buff && save.buff.killsLeft > 0) add(save.buff.mods, 1);
     var counts = E.setCounts(save);
     counts.forEach(function (n, i) {
       if (n >= 2) add(JY.SETS[i].two, 1);
@@ -267,6 +268,144 @@
     };
   };
 
+  // 总战力：给玩家一个直观的推关参照（输出×生存的粗略合成）
+  E.powerScore = function (save) {
+    var st = E.totalStats(save);
+    var dps = st.atk * st.spd * (1 + st.crit / 100 * (st.critDmg / 100 - 1));
+    var ehp = st.hp * (1 + st.def / 12) * (1 + st.dodge / 120);
+    return Math.round(Math.sqrt(dps * ehp) * 2);
+  };
+
+  // 装备洗练：保留主属性与强化等级，重随副词条（条数随品质）
+  E.rerollCost = function (item) {
+    return { gold: Math.round((40 + item.lv * 10) * Math.pow(1.045, item.lv)),
+      stones: 3 + item.rarity * 2 };
+  };
+  E.rerollAffixes = function (item, rng) {
+    rng = rng || Math.random;
+    var main = JY.SLOTS[item.slot].main;
+    var mainVal = item.stats[main];
+    item.stats = {};
+    if (mainVal !== undefined) item.stats[main] = mainVal;
+    var growth = Math.pow(B().gearGrowth, item.lv);
+    var rarity = JY.RARITIES[item.rarity];
+    var pool = JY.AFFIXES.slice();
+    for (var n = 0; n < rarity.affixes && pool.length; n++) {
+      var ai = Math.floor(rng() * pool.length);
+      var aff = pool.splice(ai, 1)[0];
+      var base = aff.min + rng() * (aff.max - aff.min);
+      var v = (aff.key === 'atk' || aff.key === 'hp')
+        ? base * growth * 0.25 + aff.perLv * item.lv * growth * 0.18
+        : base + aff.perLv * item.lv;
+      v *= 0.7 + rarity.mult * 0.3;
+      item.stats[aff.key] = Math.round(((item.stats[aff.key] || 0) + v) * 10) / 10;
+    }
+    return item;
+  };
+
+  // ---- 深海奇遇 ----
+  function eventScale(save) {
+    return {
+      gold: Math.round((20 + save.stage * 4) * Math.pow(1.04, save.stage)),
+      stones: 3 + Math.floor(save.stage / 6),
+      exp: Math.round((6 + save.stage * 1.2) * Math.pow(1.035, save.stage))
+    };
+  }
+  E.rollEvent = function (rng) {
+    rng = rng || Math.random;
+    return JY.EVENTS[Math.floor(rng() * JY.EVENTS.length)];
+  };
+  // 选项文案（含花费/奖励预览），disabled 表示金币不足
+  E.eventOptions = function (save, ev) {
+    var sc = eventScale(save);
+    switch (ev.id) {
+      case 'chest': return [
+        { text: '开箱（60% 大赚，40% 机关）' },
+        { text: '谨慎绕开（经验+' + sc.exp + '）' }];
+      case 'whale': return [
+        { text: '花 ' + sc.gold + ' 金币治疗（回满+攻击+15%·20杀）', disabled: save.gold < sc.gold },
+        { text: '陪它游一圈（经验/金币+25%·20杀）' }];
+      case 'altar': return [
+        { text: '献祭 ' + sc.gold + ' 金币（暴击+10%·25杀，强化石+' + sc.stones + '）', disabled: save.gold < sc.gold },
+        { text: '祈祷（回满生命）' }];
+      case 'merchant': return [
+        { text: '买强化石包（' + sc.gold + ' 金币 → 强化石+' + (sc.stones * 2) + '）', disabled: save.gold < sc.gold },
+        { text: '买神秘装备（' + (sc.gold * 2) + ' 金币，稀有以上）', disabled: save.gold < sc.gold * 2 },
+        { text: '不买，继续赶路' }];
+      case 'vortex': return [
+        { text: '跳进去（50% 金币翻倍奖励，50% 晕眩掉血）' },
+        { text: '在岸边捡贝壳（强化石+' + Math.max(1, Math.floor(sc.stones / 2)) + '）' }];
+      default: return [{ text: '继续' }];
+    }
+  };
+  // 结算奇遇选择；返回 { msg, hpPct }，hpPct 为生命百分比变化（UI 应用，不致死）
+  E.applyEvent = function (save, ev, idx, rng) {
+    rng = rng || Math.random;
+    var sc = eventScale(save);
+    save.stats.events = (save.stats.events || 0) + 1;
+    function buff(name, mods, kills) { save.buff = { name: name, mods: mods, killsLeft: kills }; }
+    switch (ev.id) {
+      case 'chest':
+        if (idx === 0) {
+          if (rng() < 0.6) {
+            save.gold += sc.gold * 2; save.stones += sc.stones;
+            return { msg: '宝箱大开！金币+' + (sc.gold * 2) + '，强化石+' + sc.stones, hpPct: 0 };
+          }
+          return { msg: '机关触发！被水流冲得七荤八素，生命-25%', hpPct: -25 };
+        }
+        E.gainExp(save, sc.exp);
+        return { msg: '绕开宝箱，稳步前行，经验+' + sc.exp, hpPct: 0 };
+      case 'whale':
+        if (idx === 0) {
+          if (save.gold < sc.gold) return { msg: '金币不足，小鲸失望地游走了', hpPct: 0 };
+          save.gold -= sc.gold;
+          buff('鲸群祝福', { atkPct: 15 }, 20);
+          return { msg: '小鲸脱困，鲸群歌声环绕：生命回满，攻击+15%（20杀）', hpPct: 100 };
+        }
+        buff('小鲸陪游', { expGoldPct: 25 }, 20);
+        return { msg: '小鲸陪你游了一程：经验/金币+25%（20杀）', hpPct: 0 };
+      case 'altar':
+        if (idx === 0) {
+          if (save.gold < sc.gold) return { msg: '金币不足，祭坛沉寂无声', hpPct: 0 };
+          save.gold -= sc.gold; save.stones += sc.stones;
+          buff('潮汐祝福', { crit: 10 }, 25);
+          return { msg: '潮汐祝福降临：暴击+10%（25杀），强化石+' + sc.stones, hpPct: 0 };
+        }
+        return { msg: '祈祷让海水变得温柔，生命回满', hpPct: 100 };
+      case 'merchant':
+        if (idx === 0) {
+          if (save.gold < sc.gold) return { msg: '金币不足，商人摇了摇头', hpPct: 0 };
+          save.gold -= sc.gold; save.stones += sc.stones * 2;
+          return { msg: '买下强化石包：强化石+' + (sc.stones * 2), hpPct: 0 };
+        }
+        if (idx === 1) {
+          if (save.gold < sc.gold * 2) return { msg: '金币不足，商人收起了装备', hpPct: 0 };
+          save.gold -= sc.gold * 2;
+          var item = E.rollLoot(save.stage + 2, rng);
+          for (var tries = 0; item.rarity < 2 && tries < 30; tries++) {
+            item = E.rollLoot(save.stage + 2, rng); // 保底稀有以上
+          }
+          if (item.rarity < 2) { item.rarity = 2; E.rerollAffixes(item, rng); }
+          save.bag.push(item);
+          return { msg: '神秘装备入手：' + item.name + '（' + JY.RARITIES[item.rarity].name + '）已放入背包', hpPct: 0 };
+        }
+        return { msg: '和商人道别，继续赶路', hpPct: 0 };
+      case 'vortex':
+        if (idx === 0) {
+          if (rng() < 0.5) {
+            save.gold += sc.gold * 2;
+            return { msg: '漩涡底下全是金币！金币+' + (sc.gold * 2), hpPct: 0 };
+          }
+          return { msg: '被漩涡甩了出来，晕头转向，生命-20%', hpPct: -20 };
+        }
+        var st2 = Math.max(1, Math.floor(sc.stones / 2));
+        save.stones += st2;
+        return { msg: '捡到发光贝壳，强化石+' + st2, hpPct: 0 };
+      default:
+        return { msg: '继续前行', hpPct: 0 };
+    }
+  };
+
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -297,23 +436,24 @@
 
   E.defaultSave = function () {
     return {
-      v: 2, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 3, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
       adv: null, talents: {}, achievements: {},
-      stats: { maxEnh: 0, legendaries: 0, decomposed: 0 },
+      stats: { maxEnh: 0, legendaries: 0, decomposed: 0, events: 0 },
+      buff: null, eventIn: 12,
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
 
-  // 存档迁移：v1（15 关版）→ v2（60 关版），字段补全，老装备推断套装归属。
+  // 存档迁移：v1→v2（60 关）→v3（奇遇/增益），字段补全，老装备推断套装归属。
   E.migrateSave = function (raw) {
     var save = E.defaultSave();
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 2;
+    save.v = 3;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -324,8 +464,11 @@
     if (!save.seenStory || typeof save.seenStory !== 'object') save.seenStory = {};
     var st = save.stats || {};
     save.stats = {
-      maxEnh: st.maxEnh || 0, legendaries: st.legendaries || 0, decomposed: st.decomposed || 0
+      maxEnh: st.maxEnh || 0, legendaries: st.legendaries || 0,
+      decomposed: st.decomposed || 0, events: st.events || 0
     };
+    if (!save.buff || typeof save.buff !== 'object' || !(save.buff.killsLeft > 0)) save.buff = null;
+    if (!(save.eventIn > 0)) save.eventIn = 12;
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

@@ -40,7 +40,7 @@
     return {
       heroHp: st.hp, shield: 0, energy: 30, monster: null, monHp: 0,
       heroTimer: 0, monTimer: 0, cds: {}, stun: 0, pendingLoot: null,
-      over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0, noLoot: 0
+      over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0, noLoot: 0, combo: 0
     };
   }
   function stats() { return E.totalStats(save); }
@@ -125,10 +125,11 @@
       '<div class="log" id="jy-log">战斗开始</div>' +
       '<div id="jy-loot"></div>' +
       '<div class="energy"><i id="jy-energy"></i></div>' +
+      '<div class="buffbar" id="jy-buff"></div>' +
       '<div class="skills" id="jy-skills"></div>' +
       '<div class="controls"><button id="jy-auto"></button><button id="jy-speed"></button>' +
       '<button id="jy-sound"></button><button id="jy-lock"></button><span class="spacer"></span><span id="jy-kills"></span></div>' +
-      '<div class="panel"><h4>属性</h4><div class="stats" id="jy-stats"></div></div>' +
+      '<div class="panel"><h4>属性 <span class="power" id="jy-power"></span></h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +
       '<div class="enh-tip empty-tip" id="jy-enhance">点上方已穿戴的装备，这里会显示强化所需材料</div>' +
       '<div class="bagctl"><button id="jy-decomp-low">一键分解普通/优秀</button>' +
@@ -141,8 +142,8 @@
       '<div class="foot"><button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'kills', 'stats', 'gear', 'enhance', 'bag', 'growth', 'ach', 'reset', 'modal',
-     'decomp-low', 'autosell']
+     'speed', 'sound', 'lock', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'growth', 'ach', 'reset', 'modal',
+     'decomp-low', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
     el.auto.addEventListener('click', function () { save.auto = !save.auto; persist(); renderControls(); });
@@ -225,7 +226,7 @@
         'px;animation-duration:' + (5 + i) + 's;animation-delay:-' + i * 1.3 + 's"></span>';
     }
     el.arena.innerHTML = '<div class="arena-bg" id="jy-arenabg" style="background-image:url(' + asset('bg-reef') + ')"></div>' + bubbles +
-      '<div class="zone" id="jy-zone"></div>' +
+      '<div class="zone" id="jy-zone"></div><div class="combo" id="jy-combo"></div>' +
       '<div class="stagectl"><button id="jy-prev">‹</button><span id="jy-stage"></span><button id="jy-next">›</button></div>' +
       '<div class="fighter hero" id="jy-hero"><div>' + spriteImg(c.sprite, 'hero-img') + '</div>' +
       '<div class="fname">' + c.name + ' Lv' + save.lv + '</div><div class="shieldtag" id="jy-shield"></div>' +
@@ -265,6 +266,10 @@
     num.textContent = Math.max(0, Math.ceil(B.heroHp)) + ' / ' + st.hp;
     sh.textContent = B.shield > 0 ? '护盾 ' + Math.ceil(B.shield) :
       (B.poisonT > 0 ? '中毒中' : '');
+  }
+  function renderCombo() {
+    var c = document.getElementById('jy-combo');
+    if (c) c.textContent = B && B.combo >= 5 ? '连击×' + B.combo : '';
   }
   function renderMonHp() {
     var bar = document.getElementById('jy-monhp'), num = document.getElementById('jy-monnum');
@@ -333,8 +338,17 @@
     el.energy.style.width = B.energy + '%';
   }
 
+  function renderBuff() {
+    if (!el.buff) return;
+    if (save.buff && save.buff.killsLeft > 0) {
+      el.buff.textContent = '✨ ' + save.buff.name + '（剩余 ' + save.buff.killsLeft + ' 杀）';
+      el.buff.style.display = '';
+    } else el.buff.style.display = 'none';
+  }
   function renderPanels() {
     var st = stats();
+    renderBuff();
+    if (el.power) el.power.textContent = '· 战力 ' + E.powerScore(save);
     el.stats.innerHTML = ['hp', 'atk', 'def', 'spd', 'crit', 'critDmg', 'lifesteal', 'dodge'].map(function (k) {
       var v = st[k];
       return '<div>' + JY.STAT_NAMES[k] + '<b>' + (k === 'spd' ? v.toFixed(2) : Math.round(v)) + '</b></div>';
@@ -418,8 +432,11 @@
       ' · 成功率 <b>' + rate + '%</b>' + (lackStones ? '，分解装备可得强化石' : '') + '</span>' +
       '<span class="enh-row"><button class="primary" data-enh="ok"' + (lackGold || lackStones ? ' disabled' : '') + '>' +
       (lackGold || lackStones ? '材料不足' : '确认强化') + '</button>' +
+      '<button data-enh="wash">洗练词条（' + E.rerollCost(item).gold + '金币+' + E.rerollCost(item).stones + '石）</button>' +
       '<button data-enh="cancel">取消</button></span>',
       resultKind || '');
+    var washBtn = el.enhance.querySelector('[data-enh="wash"]');
+    if (washBtn) washBtn.addEventListener('click', function () { doReroll(item); });
     var okBtn = el.enhance.querySelector('[data-enh="ok"]');
     var cancelBtn = el.enhance.querySelector('[data-enh="cancel"]');
     if (okBtn) okBtn.addEventListener('click', function () { doEnhance(item); });
@@ -449,6 +466,18 @@
     persist(); renderTop(); renderPanels(); renderHeroHp(); checkAchievements();
     // 结果和下一级材料一起留在装备下方，可直接连点继续强化
     showEnhance(item, result, kind);
+  }
+  function doReroll(item) {
+    var cost = E.rerollCost(item);
+    if (save.gold < cost.gold || save.stones < cost.stones) {
+      showEnhance(item, '洗练材料不足（需 ' + cost.gold + ' 金币+' + cost.stones + ' 强化石）', 'warn');
+      return;
+    }
+    save.gold -= cost.gold; save.stones -= cost.stones;
+    E.rerollAffixes(item);
+    if (JY.Sound) JY.Sound.enhanceOk();
+    persist(); renderTop(); renderPanels(); renderHeroHp();
+    showEnhance(item, '🔮 ' + item.name + ' 洗练完成：' + fmtStats(item), 'ok');
   }
   function equip(item) {
     enhArmed = null; enhResult = null;
@@ -505,7 +534,13 @@
   }
   function heroStrike(mult, critBonus) {
     var st = stats();
+    // 连击：连续命中叠层（最高 +30% 伤害），受击掉层；暴击额外 +1 层
+    B.combo = Math.min(60, B.combo + 1);
+    mult = mult * (1 + B.combo * 0.005);
     var r = E.strike(st, B.monster.def, 0, mult, critBonus);
+    if (r.crit) B.combo = Math.min(60, B.combo + 1);
+    if (B.combo > 0 && B.combo % 15 === 0) floater('hero', '连击×' + B.combo + '!', 'crit');
+    renderCombo();
     var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult));
     lunge('hero'); hurtFlash('mon');
     B.monHp -= dmg;
@@ -541,6 +576,7 @@
     lunge('mon');
     if (r.dodged) { floater('hero', '闪避', 'dodge'); return; }
     hurtFlash('hero');
+    B.combo = Math.max(0, B.combo - 5); renderCombo();
     var dealt = damageHero(r.dmg, false);
     B.energy = Math.min(100, B.energy + 6);
     floater('hero', '-' + dealt, 'hurt');
@@ -649,9 +685,40 @@
       save.endlessBest = Math.max(save.endlessBest, save.stage);
     }
     B.energy = Math.min(100, B.energy + 15);
+    if (save.buff && save.buff.killsLeft > 0) {
+      save.buff.killsLeft--;
+      if (save.buff.killsLeft <= 0) { log('增益「' + save.buff.name + '」结束'); save.buff = null; }
+      renderBuff();
+    }
     persist(); renderTop(); if (ups > 0) renderPanels(); checkAchievements();
+    maybeEvent();
     B.monHp = 0; renderMonHp();
     B.respawnAt = Date.now() + 650;
+  }
+  // 深海奇遇：每约 12 杀触发一次选择事件（战斗在弹窗期间暂停）
+  function maybeEvent() {
+    if (!save.cls || JY.Panels.isModalOpen()) return;
+    save.eventIn = (save.eventIn || 12) - 1;
+    if (save.eventIn > 0) { persist(); return; }
+    save.eventIn = 10 + Math.floor(Math.random() * 7);
+    var ev = E.rollEvent();
+    var opts = E.eventOptions(save, ev);
+    JY.Panels.queueChoice('🌊 深海奇遇 · ' + ev.name, ev.lines, opts.map(function (o, i) {
+      return { text: o.text, disabled: o.disabled, onPick: function () {
+        var r = E.applyEvent(save, ev, i);
+        if (r.hpPct) {
+          var maxHp = stats().hp;
+          B.heroHp = r.hpPct >= 100 ? maxHp
+            : Math.max(1, Math.min(maxHp, B.heroHp + maxHp * r.hpPct / 100));
+          renderHeroHp();
+        }
+        log('奇遇：' + r.msg);
+        gearTip('🌊 ' + ev.name + '：' + r.msg, 'ok');
+        if (JY.Sound) JY.Sound.loot(3);
+        persist(); renderTop(); renderPanels(); checkAchievements();
+      } };
+    }));
+    persist();
   }
   function addToBag(item) {
     save.bag.push(item);
@@ -689,7 +756,7 @@
     if (JY.Sound) JY.Sound.death();
     if (save.stage > 1) save.stage--;
     B.heroHp = stats().hp * 0.6;
-    B.shield = 0; B.energy = 30; B.poisonT = 0;
+    B.shield = 0; B.energy = 30; B.poisonT = 0; B.combo = 0; renderCombo();
     persist(); renderHeroHp();
     B.respawnAt = Date.now() + 800;
     B.monHp = 0;

@@ -105,19 +105,39 @@
     if (modalOpen || !modalQueue.length || !modalEl) return;
     modalOpen = true;
     var m = modalQueue.shift();
+    var btns = m.choices
+      ? m.choices.map(function (c, i) {
+          return '<button class="' + (i === 0 ? 'primary' : '') + '" data-choice="' + i + '"' +
+            (c.disabled ? ' disabled' : '') + '>' + c.text + '</button>';
+        }).join('')
+      : '<button class="primary" id="jy-modal-btn">' + m.btnText + '</button>';
     modalEl.innerHTML = '<div class="modal-mask"><div class="modal"><h3>' + m.title + '</h3>' +
-      m.lines.map(function (s) { return '<p>' + s + '</p>'; }).join('') +
-      '<button class="primary" id="jy-modal-btn">' + m.btnText + '</button></div></div>';
-    document.getElementById('jy-modal-btn').addEventListener('click', function () {
+      m.lines.map(function (s) { return '<p>' + s + '</p>'; }).join('') + btns + '</div></div>';
+    function close(cb) {
       modalEl.innerHTML = ''; modalOpen = false;
-      if (m.onClose) m.onClose();
+      if (cb) cb();
       pumpModal();
-    });
+    }
+    if (m.choices) {
+      Array.prototype.forEach.call(modalEl.querySelectorAll('[data-choice]'), function (btn) {
+        btn.addEventListener('click', function () {
+          var c = m.choices[parseInt(btn.getAttribute('data-choice'), 10)];
+          close(c.onPick);
+        });
+      });
+    } else {
+      document.getElementById('jy-modal-btn').addEventListener('click', function () { close(m.onClose); });
+    }
   }
   JY.Panels.initModal = function (el) { modalEl = el; pumpModal(); };
   JY.Panels.isModalOpen = function () { return modalOpen; };
   JY.Panels.queueModal = function (title, lines, btnText, onClose) {
     modalQueue.push({ title: title, lines: lines, btnText: btnText || '继续', onClose: onClose });
+    pumpModal();
+  };
+  // 选择弹窗（深海奇遇）：choices = [{ text, disabled, onPick }]
+  JY.Panels.queueChoice = function (title, lines, choices) {
+    modalQueue.push({ title: title, lines: lines, choices: choices });
     pumpModal();
   };
 
