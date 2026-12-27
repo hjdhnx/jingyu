@@ -160,7 +160,7 @@
     var slotKeys = Object.keys(JY.SLOTS);
     var slot = slotKeys[Math.floor(rng() * slotKeys.length)];
     var rarities = JY.RARITIES.map(function (r, i) {
-      return { weight: r.weight * (1 + i * stage * 0.006) };
+      return { weight: r.weight * (1 + i * stage * 0.01) };
     });
     var ri = pickWeighted(rarities, rng);
     var rarity = JY.RARITIES[ri];
@@ -193,10 +193,11 @@
     };
   };
 
+  // 精英/Boss 必掉；普通怪掉率随关卡涨到 lootMax，另有保底（见 UI/sim 的 pity 计数）
   E.lootChance = function (stage, boss, elite) {
-    if (boss) return 1;
+    if (boss || elite) return 1;
     var bal = B();
-    return Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage) * (elite ? 1.8 : 1);
+    return Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage);
   };
   E.sellPrice = function (item) {
     return Math.round((6 + item.lv * 3) * Math.pow(1.045, item.lv) *

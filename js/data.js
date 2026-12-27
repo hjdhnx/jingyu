@@ -5,12 +5,12 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   JY.BALANCE = {
-    monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.058,
-    monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.042,
+    monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
+    monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
     eliteHp: 2.0, eliteAtk: 1.12, bossHp: 3.0, bossAtk: 1.22,
     expBase: 1.3, expGrowth: 1.035, expPerStage: 0.46,
     goldBase: 6, goldGrowth: 1.045, goldPerStage: 2.2,
-    lootBase: 0.15, lootPerStage: 0.0025, lootMax: 0.34,
+    lootBase: 0.18, lootPerStage: 0.005, lootMax: 0.50, lootPity: 6,
     gearGrowth: 1.038, enhPerLv: 0.07, maxLv: 50, maxStage: 60, bagCap: 40
   };
 

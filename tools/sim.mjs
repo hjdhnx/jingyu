@@ -70,7 +70,7 @@ function simulate(clsKey, seed) {
     }
   }
 
-  let heroHp = E.totalStats(save).hp, shield = 0, energy = 30;
+  let heroHp = E.totalStats(save).hp, shield = 0, energy = 30, noLoot = 0;
   let frontierDeaths = 0, farmKillsLeft = 0;
   while (!save.cleared && gameSec < MAX_GAME_SEC) {
     if (save.maxStage >= nextZoneMark && nextZoneMark <= 60) {
@@ -154,17 +154,18 @@ function simulate(clsKey, seed) {
       save.gold += Math.round(mon.gold * mult);
       const ups = E.gainExp(save, Math.round(mon.exp * mult));
       if (ups > 0) heroHp = E.totalStats(save).hp;
-      if (rng() < E.lootChance(save.stage, mon.boss, mon.elite)) {
+      if (noLoot >= JY.BALANCE.lootPity || rng() < E.lootChance(save.stage, mon.boss, mon.elite)) {
+        noLoot = 0;
         const item = E.rollLoot(save.stage + (mon.boss ? 1 : 0), rng);
         if (item.rarity === 4) save.stats.legendaries++;
         save.bag.push(item);
-      }
+      } else noLoot++;
       const wasFinal = save.stage === JY.BALANCE.maxStage && mon.boss;
       if (farmKillsLeft > 0) {
         farmKillsLeft--; // 锁关刷怪中，不前进
         if (farmKillsLeft === 0) { save.stage = save.maxStage; frontierDeaths = 0; }
-      } else if (save.stage < save.maxStage) save.stage++;
-      else { save.maxStage++; save.stage++; frontierDeaths = 0; }
+      } else if (save.stage < save.maxStage) { save.stage++; heroHp = E.totalStats(save).hp; }
+      else { save.maxStage++; save.stage++; frontierDeaths = 0; heroHp = E.totalStats(save).hp; }
       if (wasFinal) save.cleared = true;
       energy = Math.min(100, energy + 15);
       manageGear();

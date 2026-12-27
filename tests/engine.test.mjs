@@ -85,6 +85,14 @@ test('掉落装备结构合法、带套装归属、高品质词条更多', () =>
   assert.equal(E.rollLoot(99, seeded(1)).set, 5);
 });
 
+test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底配置', () => {
+  assert.equal(E.lootChance(55, true, false), 1);
+  assert.equal(E.lootChance(55, false, true), 1);
+  assert.ok(E.lootChance(50, false, false) >= 0.4);
+  assert.ok(E.lootChance(60, false, false) >= E.lootChance(50, false, false));
+  assert.ok(JY.BALANCE.lootPity > 0 && JY.BALANCE.lootPity <= 8);
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);

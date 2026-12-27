@@ -40,7 +40,7 @@
     return {
       heroHp: st.hp, shield: 0, energy: 30, monster: null, monHp: 0,
       heroTimer: 0, monTimer: 0, cds: {}, stun: 0, pendingLoot: null,
-      over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0
+      over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0, noLoot: 0
     };
   }
   function stats() { return E.totalStats(save); }
@@ -602,28 +602,41 @@
       if (JY.Sound) JY.Sound.levelup();
       renderSkills(); renderArena(); renderMonster();
     }
-    log(msg);
-    if (Math.random() < E.lootChance(save.stage, m.boss, m.elite)) {
+    // 掉装保底：连续 lootPity 杀没掉装备，下一杀必掉，避免后期长时间断档
+    var pity = B.noLoot >= JY.BALANCE.lootPity;
+    if (pity || Math.random() < E.lootChance(save.stage, m.boss, m.elite)) {
+      B.noLoot = 0;
       var item = E.rollLoot(save.stage + (m.boss ? 1 : 0));
       if (item.rarity === 4) save.stats.legendaries++;
       if (save.autoSell >= 0 && item.rarity <= save.autoSell) {
         save.gold += E.sellPrice(item);
-        log('自动出售 ' + item.name + '，金币+' + E.sellPrice(item));
+        msg += '；自动出售' + JY.RARITIES[item.rarity].name + '装备 ' + item.name + '，金币+' + E.sellPrice(item);
+        // 自动出售也显示在装备下方常驻框（强化面板开着时不打扰），免得掉装像没掉一样
+        if (!enhArmed) gearTip('掉落并自动出售：' + item.name + '（' + JY.RARITIES[item.rarity].name +
+          '），金币 +' + E.sellPrice(item) + '。想留装备可在下方调高自动出售门槛', 'ok');
       } else {
         if (B.pendingLoot) addToBag(B.pendingLoot);
         B.pendingLoot = item;
         renderLoot();
         if (JY.Sound) JY.Sound.loot(item.rarity);
       }
-    }
+    } else B.noLoot++;
     var wasFinalBoss = save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
+    var advanced = false;
     if (save.lockStage && !wasFinalBoss) {
-      // 锁关刷怪：胜利不前进
+      // 锁关刷怪：胜利不前进，也不回满（同关连刷靠吸血/技能续航）
     } else if (save.stage < save.maxStage) {
-      save.stage++; // 战败退关后，胜利自动爬回
+      save.stage++; advanced = true; // 战败退关后，胜利自动爬回
     } else {
-      save.maxStage++; save.stage++;
+      save.maxStage++; save.stage++; advanced = true;
     }
+    if (advanced) {
+      // 进入下一关恢复满血并清中毒，避免残血连环暴毙卡关
+      B.heroHp = stats().hp; B.poisonT = 0;
+      msg += '；进入下一关，生命回满';
+      renderHeroHp();
+    }
+    log(msg);
     if (wasFinalBoss) {
       save.cleared = true;
       save.endlessBest = Math.max(save.endlessBest, save.maxStage);
