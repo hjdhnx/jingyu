@@ -196,3 +196,6 @@
 .jy .dex-q { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
   font-size: 30px; font-weight: 800; opacity: .45; }
 .jy .dex-cell.locked { opacity: .75; }
+.jy .controls .dexbtn { font-weight: 700; color: #c98a1b; border-color: #f2b93c; }
+.jy .panel.flash { animation: jyflash 1.2s ease; }
+@keyframes jyflash { 0%, 60% { box-shadow: 0 0 0 3px #f2b93c; } 100% { box-shadow: none; } }

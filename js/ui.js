@@ -129,7 +129,8 @@
       '<div class="buffbar" id="jy-buff"></div>' +
       '<div class="skills" id="jy-skills"></div>' +
       '<div class="controls"><button id="jy-auto"></button><button id="jy-speed"></button>' +
-      '<button id="jy-sound"></button><button id="jy-lock"></button><span class="spacer"></span><span id="jy-kills"></span></div>' +
+      '<button id="jy-sound"></button><button id="jy-lock"></button>' +
+      '<button id="jy-dexbtn" class="dexbtn"></button><span class="spacer"></span><span id="jy-kills"></span></div>' +
       '<div class="panel"><h4>属性 <span class="power" id="jy-power"></span></h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +
       '<div class="enh-tip empty-tip" id="jy-enhance">点上方已穿戴的装备，这里会显示强化所需材料</div>' +
@@ -144,7 +145,7 @@
       '<div class="foot"><button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -158,6 +159,12 @@
     el.lock.addEventListener('click', function () {
       save.lockStage = !save.lockStage; persist(); renderControls();
       log(save.lockStage ? '已锁定当前关卡刷怪（胜利不前进）' : '已解锁关卡推进');
+    });
+    el.dexbtn.addEventListener('click', function () {
+      if (el.dex) {
+        el.dex.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.dex.classList.remove('flash'); void el.dex.offsetWidth; el.dex.classList.add('flash');
+      }
     });
     el.autosell.value = String(save.autoSell);
     el.autosell.addEventListener('change', function () {
@@ -217,6 +224,7 @@
     el.sound.textContent = '音效 ' + (save.sound ? '开' : '关');
     el.lock.textContent = '锁关刷怪 ' + (save.lockStage ? '开' : '关');
     el.lock.className = save.lockStage ? 'on' : '';
+    if (el.dexbtn) el.dexbtn.textContent = '📖 图鉴 ' + Object.keys(save.dex || {}).length + '/48';
     el.sound.className = save.sound ? 'on' : '';
   }
   function renderArena() {
@@ -638,6 +646,7 @@
         dexMsg = ' 📖图鉴点亮「' + sp[0] + '」攻击/生命永久+0.25%！';
         gearTip('📖 图鉴点亮「' + sp[0] + '」：' + sp[1] + '（攻击/生命永久+0.25%）', 'ok');
         if (el.dex) JY.Panels.renderDex(el.dex, panelCtx, spriteImg);
+        renderControls();
       } else save.dex[m.sprite]++;
     }
     save.gold += goldGain;
