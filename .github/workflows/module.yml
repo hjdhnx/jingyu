@@ -59,4 +59,6 @@ jobs:
           ver=$(python3 -c "import json;print(json.load(open('module/module.json'))['version'])")
           tag="module-v$ver"
           gh release create "$tag" --title "鲸语模块 v$ver" --notes "影视＋扩展模块：设置 → 扩展模块 → ＋ 选择 .vpm 安装。" 2>/dev/null || true
-          gh release upload "$tag" module/build/outputs/modules/*.vpm --clobber
+          cp module/build/outputs/modules/*.vpm "jingyu-v$ver-any.vpm"
+          gh release delete-asset "$tag" "-v$ver-any.vpm" --yes 2>/dev/null || true
+          gh release upload "$tag" "jingyu-v$ver-any.vpm" --clobber
