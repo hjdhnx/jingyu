@@ -975,7 +975,7 @@
       }
     });
     if (inDungeon) {
-      if (m.dungeonIdx >= JY.DUNGEON.bosses.length - 1) {
+      if (m.dungeonIdx >= JY.DUNGEON.waves.length - 1) {
         B.dungeonIdx = -1;
         save.dungeon.clears++;
         save.pearls = (save.pearls || 0) + JY.DUNGEON.clearPearls;
