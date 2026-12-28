@@ -311,7 +311,8 @@
     if (save.ng && save.ng.unlocked) {
       html += '<div class="dex-tip">🐢 通天神龟存档点 · 当前' + (save.realm === 2 ? '二周目·瑶池仙宫' : '一周目·下界') +
         ' · 仙力 ' + (save.ng.xianli || 0) + '（下界反哺攻/命+' + Math.min(60, (save.ng.xianli || 0) * 0.1).toFixed(1) + '%） ' +
-        (save.realm === 2 ? '<button data-realm="1">回下界</button>' : '<button data-realm="2">☁️ 上瑶池仙宫（二周目）</button>') + '</div>';
+        (save.realm === 2 ? '<button data-realm="1">回下界</button>' : '<button data-realm="2">☁️ 上瑶池仙宫（二周目）</button>') +
+        ' <button data-turtle="1">🐢 再挑战通天神龟（胜利珍珠+10）</button></div>';
     } else if (orbN >= 5) {
       html += '<div class="dex-tip">🐢 五行龙珠集齐！<button data-turtle="1">挑战通天神龟（开启二周目）</button></div>';
     }

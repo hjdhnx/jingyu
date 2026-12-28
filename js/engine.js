@@ -251,7 +251,7 @@
     if (boss || elite) return 1;
     var bal = B();
     var bonus = (E.abyssAffix(stage) || {}).id === 'frenzy' ? 0.15 : 0;
-    return Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage + bonus);
+    return Math.min(0.65, Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage) + bonus);
   };
   E.sellPrice = function (item) {
     return Math.round((6 + item.lv * 3) * Math.pow(1.045, item.lv) *

@@ -683,7 +683,8 @@
     Object.keys(JY.SLOTS).forEach(function (slot) {
       var best = save.gear[slot];
       save.bag.forEach(function (item) {
-        if (item.slot === slot && E.gearScore(item) > E.gearScore(best)) best = item;
+        var eff = function (x) { return x ? E.gearScore(x) + (x.artifact ? 1000000 : 0) : -1; };
+        if (item.slot === slot && eff(item) > eff(best)) best = item;
       });
       if (best && best !== save.gear[slot]) {
         save.bag = save.bag.filter(function (x) { return x.id !== best.id; });
@@ -771,6 +772,7 @@
     showEnhance(item, result, kind);
   }
   function doReroll(item) {
+    if (item.artifact) { showEnhance(item, '🔥 神器词条固定，不可洗练', 'warn'); return; }
     var cost = E.rerollCost(item);
     if (save.gold < cost.gold || save.stones < cost.stones) {
       showEnhance(item, '洗练材料不足（需 ' + cost.gold + ' 金币+' + cost.stones + ' 强化石）', 'warn');
@@ -904,7 +906,7 @@
     mult = mult * (1 + B.combo * 0.005);
     var r = E.strike(st, B.monster.def, 0, mult, critBonus);
     if (r.crit) B.combo = Math.min(60, B.combo + 1);
-    if (B.combo > 0 && B.combo % 15 === 0) floater('hero', '连击×' + B.combo + '!', 'crit');
+    if (B.combo > 0 && B.combo % 15 === 0 && B.combo !== B.comboShown) { B.comboShown = B.combo; floater('hero', '连击×' + B.combo + '!', 'crit'); }
     renderCombo();
     var bossMult = (B.monster.boss || B.monster.elite || B.mons) ? 1 + (E.mods(save).bossPct || 0) / 100 : 1;
     var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult * guardMult() * bossMult));
@@ -982,7 +984,7 @@
     log('释放「' + sk.name + '」');
     if (JY.Sound) { if (sk.ult) JY.Sound.ult(); else JY.Sound.skill(); }
     if (sk.shieldPct) {
-      B.shield += st.hp * sk.shieldPct / 100 * (1 + mods.shieldPct / 100);
+      B.shield = Math.min(stats().hp, B.shield + st.hp * sk.shieldPct / 100 * (1 + mods.shieldPct / 100));
       floater('hero', '护盾', 'heal');
     }
     if (sk.healPct) {
@@ -1239,12 +1241,18 @@
     persist();
   }
   function addToBag(item) {
-    save.bag.push(item);
-    if (save.bag.length > JY.BALANCE.bagCap) {
-      save.bag.sort(function (a, b) { return E.gearScore(a) - E.gearScore(b); });
-      var sold = save.bag.shift();
-      save.gold += E.sellPrice(sold);
+    if (save.bag.length >= JY.BALANCE.bagCap) {
+      var idx = -1, worst = Infinity;
+      save.bag.forEach(function (b, i) {
+        if (b.rarity < 5 && E.gearScore(b) < worst) { worst = E.gearScore(b); idx = i; }
+      });
+      if (idx < 0) { idx = 0; save.bag.forEach(function (b, i) { if (E.gearScore(b) < E.gearScore(save.bag[idx])) idx = i; }); }
+      var gone = save.bag.splice(idx, 1)[0];
+      var gs = E.decomposeStones(gone);
+      save.stones += gs;
+      log('背包已满，分解最差件 ' + gone.name + ' 腾位（强化石+' + gs + '）');
     }
+    save.bag.push(item);
   }
   function renderLoot() {
     var item = B.pendingLoot;
