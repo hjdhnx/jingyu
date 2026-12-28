@@ -255,7 +255,7 @@
       } else save.speed = save.speed === 1 ? 2 : 1;
       persist(); renderControls();
     });
-    Array.prototype.forEach.call(wrap.querySelectorAll('.ver'), function (v) {
+    Array.prototype.forEach.call(el.wrap.querySelectorAll('.ver'), function (v) {
       v.addEventListener('click', function () {
         if (++verClicks >= 7) { devSpeed = !devSpeed; verClicks = 0; if (!devSpeed && save.speed > 2) save.speed = 2; renderControls(); }
       });
