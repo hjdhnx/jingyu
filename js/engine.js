@@ -504,17 +504,30 @@
     }
     return save.dungeon;
   };
-  E.dungeonMonster = function (save, idx) {
-    var boss = JY.DUNGEON.bosses[idx];
+  E.dungeonWave = function (save, idx) {
     var base = E.monsterFor(Math.max(JY.DUNGEON.unlockStage, save.maxStage), function () { return 0.5; });
-    return {
-      name: boss.name, sprite: boss.sprite, zone: '神魔岛·龙宫 ' + (idx + 1) + '/5',
-      filter: 'hue-rotate(-18deg) saturate(1.25)', boss: true, elite: false, golden: false,
-      endless: false, stage: base.stage, affixes: [], abyss: null, dungeonIdx: idx,
-      hp: Math.round(base.hp * boss.hpMult), atk: Math.round(base.atk * boss.atkMult),
-      def: base.def, exp: Math.round(base.exp * 3), gold: Math.round(base.gold * 3),
-      spd: 0.85, dmgTakenMult: 1
+    var waveMult = 1 + idx * 0.35;
+    var roleStat = {
+      tank: { hp: 3.2, atk: 0.7, spd: 0.75 },
+      dps: { hp: 1.3, atk: 1.7, spd: 1.0 },
+      healer: { hp: 1.1, atk: 0.5, spd: 0.8 },
+      assassin: { hp: 1.2, atk: 1.35, spd: 1.25 },
+      boss: { hp: 4.5, atk: 1.5, spd: 0.85 }
     };
+    return JY.DUNGEON.waves[idx].map(function (b) {
+      var rs = roleStat[b.role];
+      return {
+        name: b.name, sprite: b.sprite, role: b.role,
+        zone: '神魔岛·龙宫 ' + (idx + 1) + '/5',
+        filter: 'hue-rotate(-18deg) saturate(1.25)', boss: b.role === 'boss',
+        elite: false, golden: false, endless: false, stage: base.stage,
+        affixes: [], abyss: null, dungeonIdx: idx,
+        hp: Math.round(base.hp * 0.28 * rs.hp * waveMult),
+        atk: Math.round(base.atk * 0.55 * rs.atk * (1 + idx * 0.12)),
+        def: base.def, exp: Math.round(base.exp * 1.2), gold: Math.round(base.gold * 1.2),
+        spd: rs.spd, dmgTakenMult: 1
+      };
+    });
   };
 
   E.achievementValue = function (save, metric) {

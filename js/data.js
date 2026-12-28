@@ -366,15 +366,28 @@
   // 神魔岛·龙宫副本：30 关解锁，每日 3 次，五连战 Boss，通关大奖
   JY.DUNGEON = {
     name: '龙宫副本', unlockStage: 30, attemptsPerDay: 3,
-    bosses: [
-      { name: '虾兵统领', sprite: 'mon-kingcrab', hpMult: 1.6, atkMult: 1.0 },
-      { name: '饕餮', sprite: 'mon-taotie', hpMult: 2.2, atkMult: 1.1 },
-      { name: '玄武', sprite: 'mon-xuanwu', hpMult: 3.0, atkMult: 1.15 },
-      { name: '烛龙', sprite: 'mon-zhulong', hpMult: 3.6, atkMult: 1.3 },
-      { name: '东海龙王·敖广', sprite: 'mon-dragonking', hpMult: 5.0, atkMult: 1.45 }
+    // 小队战：每波 3 只配合——肉盾在场队友减伤50%，奶妈回血，刺客切宠物，
+    // 脆皮输出伤害高。点怪切换集火目标，先打谁由玩家决定。
+    waves: [
+      [ { name: '虾兵统领', sprite: 'mon-kingcrab', role: 'tank' },
+        { name: '蟹将', sprite: 'mon-crab', role: 'dps' },
+        { name: '蚌精奶妈', sprite: 'mon-clam', role: 'healer' } ],
+      [ { name: '石头鱼', sprite: 'mon-stonefish', role: 'tank' },
+        { name: '饕餮', sprite: 'mon-taotie', role: 'dps' },
+        { name: '海天使', sprite: 'mon-seaangel', role: 'healer' } ],
+      [ { name: '玄武', sprite: 'mon-xuanwu', role: 'tank' },
+        { name: '海蛇刺客', sprite: 'mon-seasnake', role: 'assassin' },
+        { name: '海月祭司', sprite: 'mon-moonjelly', role: 'healer' } ],
+      [ { name: '烛龙', sprite: 'mon-zhulong', role: 'dps' },
+        { name: '剑鱼刺客', sprite: 'mon-swordfish', role: 'assassin' },
+        { name: '僧帽祭司', sprite: 'mon-manowar', role: 'healer' } ],
+      [ { name: '麒麟', sprite: 'mon-qilin', role: 'tank' },
+        { name: '东海龙王·敖广', sprite: 'mon-dragonking', role: 'boss' },
+        { name: '九尾狐', sprite: 'mon-ninefox', role: 'healer' } ]
     ],
     clearPearls: 12, clearStones: 60
   };
+  JY.ROLE_NAMES = { tank: '🛡肉盾', dps: '⚔输出', healer: '💚奶妈', assassin: '🗡刺客', boss: '👑龙王' };
 
   // 深海奇遇：每约 12 杀触发一次选择事件，给放置战斗加决策与惊喜。
   // 效果结算在 Engine.applyEvent，奖励/花费随关卡缩放。

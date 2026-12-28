@@ -215,11 +215,13 @@
     var unlocked = save.maxStage >= JY.DUNGEON.unlockStage;
     var html = '<h4>🐉 神魔岛·龙宫副本（今日剩余 ' + st.left + '/' + JY.DUNGEON.attemptsPerDay +
       ' 次 · 已通关 ' + st.clears + ' 次）</h4><div class="pets">';
-    JY.DUNGEON.bosses.forEach(function (b, i) {
-      html += '<div class="pet">' + spriteImg(b.sprite, 'pet-img') +
-        '<b>' + (i + 1) + '. ' + b.name + '</b></div>';
+    JY.DUNGEON.waves.forEach(function (wave, i) {
+      html += '<div class="pet">' + spriteImg(wave[wave.length - 1].sprite, 'pet-img') +
+        '<b>第' + (i + 1) + '波</b><span>' + wave.map(function (b) {
+          return b.name + JY.ROLE_NAMES[b.role];
+        }).join(' · ') + '</span></div>';
     });
-    html += '</div><div class="dex-tip">五连战 Boss（战间回复 30%），通关奖励珍珠+' +
+    html += '</div><div class="dex-tip">小队战：点怪切换集火顺序。肉盾在场队友减伤50%，奶妈每4秒回血，刺客绕后打宠物，脆皮输出伤害高——先打谁想清楚。战间回复30%，通关奖励珍珠+' +
       JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones + '，每只 Boss 必掉装备</div>' +
       (unlocked
         ? '<button class="primary" data-dungeon="1"' + (st.left > 0 ? '' : ' disabled') + '>进入龙宫挑战</button>'

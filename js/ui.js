@@ -39,7 +39,7 @@
     var st = E.totalStats(save);
     return {
       heroHp: st.hp, shield: 0, energy: 30, monster: null, monHp: 0,
-      heroTimer: 0, monTimer: 0, petTimer: 0, dungeonIdx: -1, cds: {}, stun: 0, pendingLoot: null,
+      heroTimer: 0, monTimer: 0, petTimer: 0, dungeonIdx: -1, mons: null, focus: 0, petHp: 0, petMax: 0, healTimer: 0, cds: {}, stun: 0, pendingLoot: null,
       over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0, noLoot: 0, combo: 0
     };
   }
@@ -49,18 +49,29 @@
     if (save.maxStage < JY.DUNGEON.unlockStage || st.left <= 0 || B.dungeonIdx >= 0) return;
     st.left--; B.dungeonIdx = 0;
     B.heroHp = stats().hp; B.poisonT = 0;
-    log('🐉 进入龙宫副本！五连战开始，今日剩余 ' + st.left + ' 次');
+    var pet = E.activePet(save);
+    B.petMax = pet ? Math.round(stats().hp * 0.5 + pet.lv * 200) : 0;
+    B.petHp = B.petMax;
+    log('🐉 进入龙宫副本！小队战：点怪切换集火，先杀奶妈/刺客，肉盾在场队友减伤50%');
     persist(); spawnMonster(); renderPanels(); renderHeroHp();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function spawnMonster() {
     if (B.dungeonIdx >= 0) {
-      B.monster = E.dungeonMonster(save, B.dungeonIdx);
-      log('龙宫 ' + (B.dungeonIdx + 1) + '/5：' + B.monster.name + ' 现身！');
-      B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
+      B.mons = E.dungeonWave(save, B.dungeonIdx).map(function (m) {
+        return { m: m, hp: m.hp, timer: 0 };
+      });
+      // 默认集火奶妈（没有奶妈集火输出），玩家可点怪改顺序
+      B.focus = 0;
+      B.mons.forEach(function (x, i) { if (x.m.role === 'healer') B.focus = i; });
+      syncFocus();
+      B.monTimer = 0; B.stun = 0; B.bossEnraged = false; B.healTimer = 0;
+      log('龙宫 ' + (B.dungeonIdx + 1) + '/5：' +
+        B.mons.map(function (x) { return x.m.name; }).join('、') + ' 现身！集火 ' + B.monster.name);
       renderArena(); renderMonster();
       return;
     }
+    B.mons = null;
     B.monster = E.monsterFor(save.stage);
     if (B.monster.golden) log('✨ 黄金怪出现：' + B.monster.name + '！打倒它奖励 5 倍！');
     B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
@@ -280,12 +291,46 @@
       '<div class="hpbar"><i id="jy-herohp"></i></div><div class="hpnum" id="jy-heronum"></div></div>' +
       (E.activePet(save) ? '<div class="pet-fighter" id="jy-petfighter">' +
         spriteImg(E.activePet(save).def.sprite, 'pet-arena-img' + (E.activePet(save).lv >= 10 ? ' awakened' : '')) +
-        '<div class="pet-name">' + E.activePet(save).def.name + (E.activePet(save).lv >= 10 ? '·觉醒' : '') + ' Lv' + E.activePet(save).lv + '</div></div>' : '') +
+         '<div class="pet-name">' + E.activePet(save).def.name + (E.activePet(save).lv >= 10 ? '·觉醒' : '') + ' Lv' + E.activePet(save).lv +
+        (B && B.mons && B.petMax > 0 ? '<br>生命 ' + Math.max(0, Math.ceil(B.petHp)) + '/' + B.petMax : '') + '</div></div>' : '') +
       '<div class="fighter mon" id="jy-mon"></div>';
     el.hero = document.getElementById('jy-hero');
     document.getElementById('jy-prev').addEventListener('click', function () { gotoStage(save.stage - 1); });
     document.getElementById('jy-next').addEventListener('click', function () { gotoStage(save.stage + 1); });
     renderHeroHp();
+  }
+  function syncFocus() {
+    if (!B.mons) return;
+    B.monster = B.mons[B.focus].m;
+    B.monHp = B.mons[B.focus].hp;
+  }
+  function guardMult() {
+    // 肉盾在场：非肉盾队友受到伤害减半，逼玩家先处理肉盾或硬顶减伤杀奶妈
+    if (!B.mons) return 1;
+    var tankAlive = B.mons.some(function (x) { return x.m.role === 'tank' && x.hp > 0; });
+    return tankAlive && B.monster.role !== 'tank' ? 0.5 : 1;
+  }
+  // 集火目标倒下：还有队友则切换目标继续打，全灭才结算胜利。返回 true 表示已处理
+  function monDownCheck() {
+    if (B.monHp > 0) return false;
+    if (!B.mons) { onWin(); return true; }
+    B.mons[B.focus].hp = 0;
+    var down = B.monster;
+    save.kills++;
+    if (JY.SPECIES[down.sprite] && !save.dex[down.sprite]) {
+      save.dex[down.sprite] = 1; dailyProg('dex');
+      gearTip('📖 图鉴点亮「' + JY.SPECIES[down.sprite][0] + '」：' + JY.SPECIES[down.sprite][1], 'ok');
+      renderControls();
+    } else if (JY.SPECIES[down.sprite]) save.dex[down.sprite]++;
+    var alive = B.mons.map(function (x, i) { return x.hp > 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+    if (!alive.length) { onWin(); return true; }
+    // 自动切到奶妈>刺客>输出>肉盾，玩家也可点怪改
+    var prio = { healer: 0, assassin: 1, dps: 2, boss: 3, tank: 4 };
+    alive.sort(function (a, b) { return prio[B.mons[a].m.role] - prio[B.mons[b].m.role]; });
+    B.focus = alive[0]; syncFocus(); B.bossEnraged = false;
+    log(down.name + ' 倒下！转火 ' + B.monster.name + '（剩 ' + alive.length + ' 只）');
+    renderMonster();
+    return true;
   }
   function gotoStage(s) {
     if (s < 1 || s > save.maxStage || s === save.stage) return;
@@ -303,6 +348,28 @@
     document.getElementById('jy-stage').textContent =
       m.endless ? '深渊' + save.stage + '层' : '第' + save.stage + '关';
     el.mon = document.getElementById('jy-mon');
+    if (B.mons) {
+      el.mon.innerHTML = '<div class="squad">' + B.mons.map(function (x, i) {
+        return '<button class="squad-mon' + (i === B.focus ? ' focus' : '') + (x.hp <= 0 ? ' dead' : '') +
+          '" data-focus="' + i + '">' + spriteImg(x.m.sprite, 'squad-img') +
+          '<span class="fname">' + x.m.name + '</span>' +
+          '<span class="role-tag">' + JY.ROLE_NAMES[x.m.role] + (i === B.focus ? ' 🎯集火' : '') + '</span>' +
+          '<span class="hpbar"><i id="jy-monhp-' + i + '"></i></span>' +
+          '<span class="hpnum" id="jy-monnum-' + i + '"></span></button>';
+      }).join('') + '</div>';
+      Array.prototype.forEach.call(el.mon.querySelectorAll('[data-focus]'), function (btn) {
+        btn.addEventListener('click', function () {
+          var i = Number(btn.getAttribute('data-focus'));
+          if (!B.mons || B.mons[i].hp <= 0 || i === B.focus) return;
+          B.mons[B.focus].hp = B.monHp;
+          B.focus = i; syncFocus(); B.bossEnraged = false;
+          log('🎯 集火切换：' + B.monster.name);
+          renderMonster();
+        });
+      });
+      renderMonHp();
+      return;
+    }
     el.mon.innerHTML = '<div>' + spriteImg(m.sprite,
       'mon-img' + (m.boss ? ' boss' : '') + (m.elite && !m.boss ? ' elite' : '') + (m.golden ? ' golden' : '')) + '</div>' +
       '<div class="fname">' + m.name + '</div>' +
@@ -324,6 +391,15 @@
     if (c) c.textContent = B && B.combo >= 5 ? '连击×' + B.combo : '';
   }
   function renderMonHp() {
+    if (B.mons) {
+      B.mons[B.focus].hp = B.monHp;
+      B.mons.forEach(function (x, i) {
+        var bar = document.getElementById('jy-monhp-' + i), num = document.getElementById('jy-monnum-' + i);
+        if (bar) bar.style.width = Math.max(0, x.hp / x.m.hp * 100) + '%';
+        if (num) num.textContent = Math.max(0, Math.ceil(x.hp)) + ' / ' + x.m.hp;
+      });
+      return;
+    }
     var bar = document.getElementById('jy-monhp'), num = document.getElementById('jy-monnum');
     if (!bar) return;
     bar.style.width = Math.max(0, B.monHp / B.monster.hp * 100) + '%';
@@ -590,23 +666,52 @@
     B.heroTimer += dt;
     if (B.heroTimer >= 1 / st.spd) { B.heroTimer = 0; heroStrike(1, 0); if (B.over) return; }
     var pet = E.activePet(save);
-    if (pet && B.monHp > 0) {
+    if (pet && B.monHp > 0 && !(B.mons && B.petHp <= 0)) {
       B.petTimer += dt;
       if (B.petTimer >= 2.8) {
         B.petTimer = 0;
-        var pdmg = Math.max(1, Math.round(st.atk * E.petDamageMult(pet.lv) * B.monster.dmgTakenMult));
+        var pdmg = Math.max(1, Math.round(st.atk * E.petDamageMult(pet.lv) * B.monster.dmgTakenMult * guardMult()));
         B.monHp -= pdmg;
         floater('mon', pet.def.name + ' ' + pdmg, 'pet');
         var pf = document.getElementById('jy-petfighter');
         if (pf) { pf.classList.add('lunge-r'); setTimeout(function () { pf.classList.remove('lunge-r'); }, 170); }
         renderMonHp();
-        if (B.monHp <= 0) { onWin(); return; }
+        if (monDownCheck()) return;
       }
     }
 
     if (B.stun <= 0 && B.monHp > 0) {
-      B.monTimer += dt;
-      if (B.monTimer >= 1 / B.monster.spd) { B.monTimer = 0; monsterStrike(); if (B.over) return; }
+      if (B.mons) {
+        for (var mi = 0; mi < B.mons.length; mi++) {
+          var x = B.mons[mi];
+          if (x.hp <= 0) continue;
+          x.timer += dt;
+          if (x.timer >= 1 / x.m.spd) {
+            x.timer = 0; monsterStrike(x.m);
+            if (B.over) return;
+          }
+        }
+        // 奶妈每 4 秒治疗血量最低的队友（8% 最大生命），不先杀奶妈打不动
+        B.healTimer += dt;
+        if (B.healTimer >= 4) {
+          B.healTimer = 0;
+          var healer = B.mons.filter(function (y) { return y.m.role === 'healer' && y.hp > 0; })[0];
+          if (healer) {
+            var target = B.mons.filter(function (y) { return y.hp > 0; })
+              .sort(function (a, b) { return a.hp / a.m.hp - b.hp / b.m.hp; })[0];
+            if (target && target.hp < target.m.hp) {
+              var heal = Math.round(target.m.hp * 0.08);
+              target.hp = Math.min(target.m.hp, target.hp + heal);
+              if (B.mons[B.focus] === target) B.monHp = target.hp;
+              floater('mon', healer.m.name + ' +' + heal, 'heal');
+              renderMonHp();
+            }
+          }
+        }
+      } else {
+        B.monTimer += dt;
+        if (B.monTimer >= 1 / B.monster.spd) { B.monTimer = 0; monsterStrike(); if (B.over) return; }
+      }
     }
     if (save.auto && B.monHp > 0) {
       var skills = JY.CLASSES[save.cls].skills;
@@ -628,7 +733,7 @@
     if (r.crit) B.combo = Math.min(60, B.combo + 1);
     if (B.combo > 0 && B.combo % 15 === 0) floater('hero', '连击×' + B.combo + '!', 'crit');
     renderCombo();
-    var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult));
+    var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult * guardMult()));
     lunge('hero'); hurtFlash('mon');
     B.monHp -= dmg;
     B.energy = Math.min(100, B.energy + 9);
@@ -644,7 +749,7 @@
       log(B.monster.name + ' 狂暴了！攻击与攻速大增');
     }
     renderMonHp(); renderHeroHp();
-    if (B.monHp <= 0) onWin();
+    monDownCheck();
   }
   function damageHero(dmg, ignoreShield) {
     if (!ignoreShield && B.shield > 0) {
@@ -656,9 +761,22 @@
     if (B.heroHp <= 0 && !B.over) onDeath();
     return dmg;
   }
-  function monsterStrike() {
+  function monsterStrike(mon) {
+    mon = mon || B.monster;
     var st = stats();
-    var fake = { atk: B.monster.atk, crit: 5, critDmg: 150 };
+    if (mon.role === 'assassin' && B.mons && B.petMax > 0 && B.petHp > 0) {
+      var pd = Math.max(1, Math.round(mon.atk * 0.9));
+      B.petHp -= pd;
+      floater('mon', mon.name + ' 切宠物 -' + pd, 'hurt');
+      if (B.petHp <= 0) {
+        B.petHp = 0;
+        log('🗡 刺客把伙伴打倒了！本波伙伴无法陪打，先杀刺客保宠物');
+        gearTip('伙伴被刺客打倒，本波无法陪打（下一波恢复）', 'warn');
+      } else log(mon.name + ' 绕后攻击伙伴！伙伴生命 ' + Math.ceil(B.petHp) + '/' + B.petMax);
+      renderArena(); renderMonster();
+      return;
+    }
+    var fake = { atk: mon.atk, crit: 5, critDmg: 150 };
     var r = E.strike(fake, st.def, st.dodge, 1, 0);
     lunge('mon');
     if (r.dodged) { floater('hero', '闪避', 'dodge'); return; }
@@ -668,7 +786,7 @@
     B.energy = Math.min(100, B.energy + 6);
     floater('hero', '-' + dealt, 'hurt');
     if (JY.Sound) JY.Sound.hurt();
-    var aff = B.monster.affixes;
+    var aff = mon.affixes || [];
     if (aff.indexOf('poison') >= 0) B.poisonT = 4;
     if (aff.indexOf('vampire') >= 0 && B.monHp > 0) {
       B.monHp = Math.min(B.monster.hp, B.monHp + dealt * 0.3);
@@ -678,7 +796,7 @@
     if (reflect > 0 && B.monHp > 0) {
       B.monHp -= Math.max(1, Math.round(dealt * reflect / 100));
       renderMonHp();
-      if (B.monHp <= 0) onWin();
+      monDownCheck();
     }
   }
   function castSkill(i) {
@@ -768,6 +886,7 @@
       }
     } else B.noLoot++;
     var inDungeon = typeof m.dungeonIdx === 'number';
+    if (inDungeon) B.mons = null;
     var wasFinalBoss = !inDungeon && save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
     var advanced = false;
     if (inDungeon) {
@@ -822,7 +941,8 @@
       } else {
         B.dungeonIdx = m.dungeonIdx + 1;
         B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
-        log('龙宫进度 ' + B.dungeonIdx + '/5，回复 30% 生命，下一战！');
+        if (B.petMax > 0) B.petHp = Math.min(B.petMax, Math.max(B.petHp, 0) + B.petMax * 0.5);
+        log('龙宫进度 ' + B.dungeonIdx + '/5，回复 30% 生命、伙伴恢复，下一波！');
         renderHeroHp();
       }
     }
@@ -891,7 +1011,7 @@
   function onDeath() {
     if (B.dungeonIdx >= 0) {
       log('龙宫挑战失败……被送回海面，生命回满');
-      B.dungeonIdx = -1;
+      B.dungeonIdx = -1; B.mons = null;
     } else log('倒下了……退回上一关，生命回满再战');
     if (JY.Sound) JY.Sound.death();
     if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && typeof B.monster.dungeonIdx === 'number')) save.stage--;

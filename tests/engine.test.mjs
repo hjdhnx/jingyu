@@ -208,10 +208,19 @@ test('神魔岛：80级上限、二转、龙宫副本', () => {
   assert.ok(E.mods(save).atkPct >= 25);
   const st = E.dungeonState(save, '2026-12-28');
   assert.equal(st.left, 3);
-  const boss = E.dungeonMonster(save, 4);
-  assert.equal(boss.name, '东海龙王·敖广');
-  assert.equal(boss.dungeonIdx, 4);
-  assert.ok(boss.hp > E.dungeonMonster(save, 0).hp);
+  const wave5 = E.dungeonWave(save, 4);
+  assert.equal(wave5.length, 3);
+  assert.ok(wave5.some(m => m.name === '东海龙王·敖广' && m.role === 'boss'));
+  assert.ok(wave5.some(m => m.role === 'tank') && wave5.some(m => m.role === 'healer'));
+  for (let i = 0; i < 5; i++) {
+    const w = E.dungeonWave(save, i);
+    assert.equal(w.length, 3);
+    assert.ok(w.some(m => m.role === 'healer'), '每波有奶妈');
+  }
+  const tank = wave5.find(m => m.role === 'tank');
+  const healer = wave5.find(m => m.role === 'healer');
+  assert.ok(tank.hp > healer.hp * 2, '肉盾血厚');
+  assert.ok(E.dungeonWave(save, 3).some(m => m.role === 'assassin'));
 });
 
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
