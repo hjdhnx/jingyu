@@ -232,7 +232,18 @@
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
     el.auto.addEventListener('click', function () { save.auto = !save.auto; persist(); renderControls(); });
-    el.speed.addEventListener('click', function () { save.speed = save.speed === 1 ? 2 : 1; persist(); renderControls(); });
+    el.speed.addEventListener('click', function () {
+      if (devSpeed) {
+        var gears = [1, 2, 10, 20];
+        save.speed = gears[(gears.indexOf(save.speed) + 1) % gears.length];
+      } else save.speed = save.speed === 1 ? 2 : 1;
+      persist(); renderControls();
+    });
+    Array.prototype.forEach.call(wrap.querySelectorAll('.ver'), function (v) {
+      v.addEventListener('click', function () {
+        if (++verClicks >= 7) { devSpeed = !devSpeed; verClicks = 0; if (!devSpeed && save.speed > 2) save.speed = 2; renderControls(); }
+      });
+    });
     el.sound.addEventListener('click', function () {
       save.sound = !save.sound;
       if (JY.Sound) { JY.Sound.setEnabled(save.sound); if (save.sound) JY.Sound.unlock(); }
@@ -327,7 +338,7 @@
   function renderControls() {
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
-    el.speed.textContent = save.speed + '倍速';
+    el.speed.textContent = save.speed + '倍速' + (devSpeed ? '⚡' : '');
     el.sound.textContent = '音效 ' + (save.sound ? '开' : '关');
     el.lock.textContent = '锁关刷怪 ' + (save.lockStage ? '开' : '关');
     el.lock.className = save.lockStage ? 'on' : '';
@@ -724,9 +735,16 @@
   function hurtFlash(who) { JY.Panels.hurtFlash(who === 'hero' ? el.hero : el.mon); }
 
   // ---------- 战斗 ----------
+  var devSpeed = false, verClicks = 0;
   function tick() {
-    if (!B || B.over || !save.cls || JY.Panels.isModalOpen()) return;
-    var dt = 0.1 * save.speed, st = stats();
+    var steps = devSpeed ? save.speed : 1;
+    for (var i = 0; i < steps; i++) {
+      if (!B || B.over || !save.cls || JY.Panels.isModalOpen()) return;
+      tickStep();
+    }
+  }
+  function tickStep() {
+    var dt = devSpeed ? 0.1 : 0.1 * save.speed, st = stats();
     Object.keys(B.cds).forEach(function (k) { if (B.cds[k] > 0) B.cds[k] -= dt; });
     if (B.stun > 0) B.stun -= dt;
     if (B.poisonT > 0) {
