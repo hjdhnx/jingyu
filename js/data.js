@@ -397,6 +397,25 @@
     whale: '鲸群报恩', altar: '祭坛铭文', chest: '航海图残页'
   };
 
+
+  // 神话龙图鉴（第三套）：无尽深渊稀有 Boss + 龙宫龙王轮换，每种暴伤+2%
+  JY.DRAGON_SPECIES = {
+    'dragon-aoqin': ['南海龙王·敖钦', '四海龙王之一，司掌南海，性烈如火。'],
+    'dragon-aorun': ['西海龙王·敖闰', '四海龙王之一，司掌西海，雷电随行。'],
+    'dragon-aoshun': ['北海龙王·敖顺', '四海龙王之一，司掌北海，冰封万里。'],
+    'dragon-yinglong': ['应龙', '有翼之龙，曾助黄帝战蚩尤，司掌风雨。'],
+    'dragon-qinglong': ['青龙', '四象之首，东方木神，春生万物。'],
+    'dragon-chilong': ['螭龙', '无角水龙，潜行深海，迅捷如刺客。'],
+    'dragon-qiulong': ['虬龙', '有角幼龙，力大无穷，憨态可掬。'],
+    'dragon-yazi': ['睚眦', '龙之九子，嗜杀好斗，口衔宝剑。']
+  };
+  JY.DRAGON_KINGS = [
+    { name: '东海龙王·敖广', sprite: 'mon-dragonking' },
+    { name: '南海龙王·敖钦', sprite: 'dragon-aoqin' },
+    { name: '西海龙王·敖闰', sprite: 'dragon-aorun' },
+    { name: '北海龙王·敖顺', sprite: 'dragon-aoshun' }
+  ];
+
   // 神魔岛·龙宫副本：30 关解锁，每日 3 次，五连战 Boss，通关大奖
   JY.DUNGEON = {
     name: '龙宫副本', unlockStage: 30, attemptsPerDay: 3,

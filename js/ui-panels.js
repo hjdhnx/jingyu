@@ -270,7 +270,26 @@
           '<span>' + JY.DIGI_SPECIES[k][0] + '</span><i>×' + save.dex2[k] + '</i></button>'
         : '<button class="dex-cell locked" data-dex2="' + k + '"><span class="dex-q">?</span><span>???</span></button>';
     });
+    var keys3 = Object.keys(JY.DRAGON_SPECIES);
+    var got3 = keys3.filter(function (k) { return save.dex3 && save.dex3[k]; }).length;
+    html += '</div><h4 style="margin-top:12px">🐉 神话龙图鉴（' + got3 + ' / ' + keys3.length + '）</h4>' +
+      '<div class="dex-tip">无尽深渊稀有 Boss 与龙宫龙王轮换，打死点亮，每种暴伤+2%</div><div class="dex">';
+    keys3.forEach(function (k) {
+      var seen = save.dex3 && save.dex3[k];
+      html += seen
+        ? '<button class="dex-cell" data-dex3="' + k + '">' + spriteImg(k, 'dex-img') +
+          '<span>' + JY.DRAGON_SPECIES[k][0] + '</span><i>×' + save.dex3[k] + '</i></button>'
+        : '<button class="dex-cell locked" data-dex3="' + k + '"><span class="dex-q">?</span><span>???</span></button>';
+    });
     el.innerHTML = html + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-dex3]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var k = btn.getAttribute('data-dex3');
+        var tip = el.querySelector('#jy-dex-tip');
+        if (save.dex3 && save.dex3[k]) tip.textContent = '「' + JY.DRAGON_SPECIES[k][0] + '」' + JY.DRAGON_SPECIES[k][1];
+        else tip.textContent = '？？？神话龙——去无尽深渊或龙宫龙王轮换里打死它点亮';
+      });
+    });
     Array.prototype.forEach.call(el.querySelectorAll('[data-dex2]'), function (btn) {
       btn.addEventListener('click', function () {
         var k = btn.getAttribute('data-dex2');

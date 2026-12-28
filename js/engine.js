@@ -70,6 +70,8 @@
     if (abyss && abyss.id === 'blood') m.lifesteal += 10;
     var art = save.gear && save.gear.weapon && save.gear.weapon.artifact;
     if (art && JY.ARTIFACTS[art]) add(JY.ARTIFACTS[art].mods, 1);
+    var dex3N = Object.keys(save.dex3 || {}).length;
+    if (dex3N) add({ critDmg: dex3N * 2 }, 1); // 神话龙图鉴加成
     var dex2N = Object.keys(save.dex2 || {}).length;
     if (dex2N) add({ skillPct: dex2N * 0.5 }, 1); // 数码图鉴加成
     var dexN = Object.keys(save.dex || {}).length;
@@ -140,9 +142,9 @@
     var picked;
     if (boss) picked = zone.boss;
     else if (endless) { // 无尽深渊：全图鉴 48 种随机出没
-      var spKeys = Object.keys(JY.SPECIES);
+      var spKeys = Object.keys(JY.SPECIES).concat(Object.keys(JY.DRAGON_SPECIES));
       var sp = spKeys[Math.floor(rng() * spKeys.length)];
-      picked = { name: JY.SPECIES[sp][0], sprite: sp };
+      picked = { name: (JY.SPECIES[sp] || JY.DRAGON_SPECIES[sp])[0], sprite: sp };
     } else picked = zone.monsters[Math.floor(rng() * zone.monsters.length)];
     // 黄金怪（捕鱼达人式）：3% 概率，金色大体型，血厚攻高，奖励 5 倍必掉好装备
     var abyss = E.abyssAffix(stage);
@@ -517,7 +519,7 @@
     }
     return save.dungeon;
   };
-  E.dungeonWave = function (save, idx) {
+  E.dungeonWave = function (save, idx, today) {
     var base = E.monsterFor(Math.max(JY.DUNGEON.unlockStage, save.maxStage), function () { return 0.5; });
     var waveMult = 1 + idx * 0.35;
     var roleStat = {
@@ -527,7 +529,14 @@
       assassin: { hp: 1.2, atk: 1.35, spd: 1.25 },
       boss: { hp: 4.5, atk: 1.5, spd: 0.85 }
     };
-    return JY.DUNGEON.waves[idx].map(function (b) {
+    var wave = JY.DUNGEON.waves[idx].map(function (b) { return b; });
+    if (idx === 4 && today) {
+      var seed = 0;
+      for (var ci = 0; ci < today.length; ci++) seed = (seed * 31 + today.charCodeAt(ci)) >>> 0;
+      var king = JY.DRAGON_KINGS[seed % JY.DRAGON_KINGS.length];
+      wave[1] = { name: king.name, sprite: king.sprite, role: 'boss' };
+    }
+    return wave.map(function (b) {
       var rs = roleStat[b.role];
       return {
         name: b.name, sprite: b.sprite, role: b.role,
@@ -649,7 +658,7 @@
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
-      shards: 0, needle: { clues: [], done: false },
+      shards: 0, needle: { clues: [], done: false }, dex3: {},
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -689,6 +698,7 @@
     save.shards = save.shards || 0;
     if (!save.needle || typeof save.needle !== 'object') save.needle = { clues: [], done: false };
     if (!Array.isArray(save.needle.clues)) save.needle.clues = [];
+    if (!save.dex3 || typeof save.dex3 !== 'object') save.dex3 = {};
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

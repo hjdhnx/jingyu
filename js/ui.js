@@ -107,7 +107,7 @@
   }
   function spawnMonster() {
     if (B.dungeonIdx >= 0) {
-      B.mons = E.dungeonWave(save, B.dungeonIdx).map(function (m) {
+      B.mons = E.dungeonWave(save, B.dungeonIdx, panelCtx.today()).map(function (m) {
         return { m: m, hp: m.hp, timer: 0 };
       });
       // 默认集火奶妈（没有奶妈集火输出），玩家可点怪改顺序
@@ -376,6 +376,13 @@
     B.mons[B.focus].hp = 0;
     var down = B.monster;
     save.kills++;
+    if (JY.DRAGON_SPECIES[down.sprite]) {
+      if (!save.dex3[down.sprite]) {
+        save.dex3[down.sprite] = 1;
+        gearTip('🐉 神话龙图鉴点亮「' + JY.DRAGON_SPECIES[down.sprite][0] + '」暴伤永久+2%！', 'ok');
+        renderControls();
+      } else save.dex3[down.sprite]++;
+    }
     if (JY.DIGI_SPECIES[down.sprite] && Math.random() < 0.15) {
       save.tickets = (save.tickets || 0) + 1;
       gearTip('🎫 数码怪兽掉落龙宫挑战券 ×1（现有 ' + save.tickets + ' 张）', 'ok');
@@ -927,6 +934,13 @@
     if (pearlGain) save.pearls = (save.pearls || 0) + pearlGain;
     var dexMsg = '';
     var sp = JY.SPECIES[m.sprite];
+    if (JY.DRAGON_SPECIES[m.sprite]) {
+      if (!save.dex3[m.sprite]) {
+        save.dex3[m.sprite] = 1;
+        gearTip('🐉 神话龙图鉴点亮「' + JY.DRAGON_SPECIES[m.sprite][0] + '」暴伤永久+2%！', 'ok');
+        renderControls();
+      } else save.dex3[m.sprite]++;
+    }
     if (sp) {
       if (!save.dex[m.sprite]) {
         save.dex[m.sprite] = 1;

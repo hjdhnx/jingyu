@@ -255,6 +255,19 @@ test('双神器：专武特效、定海神针线索链与试炼', () => {
   assert.ok(squad.some(m => m.trial && m.role === 'boss'));
 });
 
+test('神话龙：图鉴8种、龙宫龙王按日轮换', () => {
+  assert.equal(Object.keys(JY.DRAGON_SPECIES).length, 8);
+  const save = E.migrateSave({ v: 7, cls: 'archer', lv: 60, stage: 65, maxStage: 65 });
+  const kings = new Set();
+  for (let d = 1; d <= 8; d++) {
+    const w = E.dungeonWave(save, 4, '2026-12-' + d);
+    kings.add(w[1].name);
+  }
+  assert.ok(kings.size >= 2, '龙王轮换');
+  save.dex3 = { 'dragon-yazi': 1, 'dragon-qinglong': 1 };
+  assert.ok(E.mods(save).critDmg >= 4);
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);
