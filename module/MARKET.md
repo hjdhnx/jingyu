@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：1.8.0（versionCode 22）
+- 版本：1.8.1（versionCode 23）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.8.0/jingyu-v1.8.0-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.8.1/jingyu-v1.8.1-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v1.8.1：页底改浅色、竞技场加高至320、按钮不竖排、血条加粗。
 v1.8.0：VPM界面视觉对齐空间版（浅色主题、药丸控制、大立绘竞技场、卡片面板）。
 v1.7.5：紧急修复 VPM 启动崩溃第二处（wrap 变量未定义）。
 v1.7.4：紧急修复 VPM 版启动崩溃（免打扰按钮未插入控制栏导致界面半残）。

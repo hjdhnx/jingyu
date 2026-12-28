@@ -267,3 +267,7 @@
 .jy .slot { border-radius:14px; min-height:78px; background:#f7fcff; }
 .jy .slot img, .jy .item-img { width:44px; height:44px; object-fit:contain; }
 .jy .log { background:rgba(255,255,255,.7); border-radius:99px; padding:6px 12px; margin-top:8px; }
+.jy .arena { height:320px; }
+.jy .controls button { white-space:nowrap; }
+.jy .hpbar { height:12px; }
+.jy .hpnum { font-variant-numeric:tabular-nums; font-weight:700; }

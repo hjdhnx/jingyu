@@ -12,7 +12,7 @@ const js = ['js/data.js', 'js/engine.js', 'js/sound.js', 'js/ui-panels.js', 'js/
 const assets = readFileSync(join(root, 'js/assets-data.js'), 'utf8');
 const html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">' +
-  '<title>鲸语</title><style>html,body{margin:0;padding:0;background:#0b2a4a}' + css +
+  '<title>鲸语</title><style>html,body{margin:0;padding:0;background:#dff3fa}' + css +
   '</style></head><body><div id="app"></div><script>' + assets + js + '</script></body></html>';
 writeFileSync(out, html);
 console.log(`game.html ${(html.length / 1024).toFixed(0)} KB -> ${out}`);

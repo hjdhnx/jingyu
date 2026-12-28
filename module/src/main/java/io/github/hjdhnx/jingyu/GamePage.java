@@ -76,7 +76,7 @@ public final class GamePage implements ModulePage {
             env.host().log(env.moduleId(), "鲸语游戏页已打开");
         } else {
             web.loadDataWithBaseURL(null,
-                    "<meta charset=utf-8><body style='background:#0b2a4a;color:#fff;" +
+                    "<meta charset=utf-8><body style='background:#dff3fa;color:#fff;" +
                     "font-family:sans-serif;padding:24px'>游戏文件缺失，请重新安装模块。</body>",
                     "text/html", "utf-8", null);
         }
