@@ -107,9 +107,12 @@
     renderArena(); renderMonster();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  var dndUntil = 0, dndSkipped = 0;
+  function dndActive() { return Date.now() < dndUntil; }
   function maybeRift() {
     if (save.stage < JY.RIFT.minStage || B.mons || B.dungeonIdx >= 0) return;
     if (Math.random() >= JY.RIFT.chance) return;
+    if (dndActive()) { dndSkipped++; log('🔕 免打扰中，自动绕开空间裂缝'); return; }
     JY.Panels.queueChoice('🌌 空间裂缝出现！',
       ['海面撕开一道裂缝，异次元海域的气息涌出。里面有数码怪兽和意想不到的奖励，但强度按当前关+5，死了会掉一关进度。'],
       [
@@ -240,7 +243,7 @@
       '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'pearls', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'equip-best', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -257,6 +260,20 @@
         if (++verClicks >= 7) { devSpeed = !devSpeed; verClicks = 0; if (!devSpeed && save.speed > 2) save.speed = 2; renderControls(); }
       });
     });
+    el.dnd.addEventListener('click', function () {
+      if (dndActive()) { dndUntil = 0; log('🔔 免打扰已关闭'); }
+      else { dndUntil = Date.now() + 120000; dndSkipped = 0; log('🔕 免打扰开启 2 分钟：奇遇/裂缝弹窗自动跳过，安心整理'); }
+      renderControls();
+    });
+    setInterval(function () {
+      if (!el.dnd) return;
+      if (dndUntil && !dndActive()) {
+        dndUntil = 0;
+        log('🔔 免打扰结束' + (dndSkipped ? '，期间跳过 ' + dndSkipped + ' 个弹窗' : ''));
+        gearTip('🔔 免打扰结束，奇遇/裂缝恢复弹出', 'ok');
+      }
+      renderDnd();
+    }, 1000);
     el.sound.addEventListener('click', function () {
       save.sound = !save.sound;
       if (JY.Sound) { JY.Sound.setEnabled(save.sound); if (save.sound) JY.Sound.unlock(); }
@@ -362,7 +379,15 @@
       }
     }
   }
+  function renderDnd() {
+    if (!el.dnd) return;
+    if (dndActive()) {
+      var left = Math.ceil((dndUntil - Date.now()) / 1000);
+      el.dnd.textContent = '🔕免打扰 ' + Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+    } else el.dnd.textContent = '🔔免打扰';
+  }
   function renderControls() {
+    renderDnd();
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
     el.speed.textContent = save.speed + '倍速' + (devSpeed ? '⚡' : '');
@@ -1175,6 +1200,7 @@
     save.eventIn = (save.eventIn || 12) - 1;
     if (save.eventIn > 0) { persist(); return; }
     save.eventIn = 10 + Math.floor(Math.random() * 7);
+    if (dndActive()) { dndSkipped++; log('🔕 免打扰中，跳过深海奇遇'); persist(); return; }
     var ev = E.rollEvent();
     var opts = E.eventOptions(save, ev);
     JY.Panels.queueChoice('🌊 深海奇遇 · ' + ev.name, ev.lines, opts.map(function (o, i) {
