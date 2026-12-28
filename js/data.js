@@ -5,8 +5,8 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.6.1';
-  JY.EDITION = '双神器';
+  JY.VERSION = '1.7.0';
+  JY.EDITION = '瑶池仙宫·二周目';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
     monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
@@ -329,7 +329,10 @@
     { id: 'petstar3', name: '三星伙伴', desc: '任意伙伴升到 3 星', metric: 'petStar', need: 3, gold: 60000, stones: 300 },
     { id: 'petstar5', name: '五星传说伙伴', desc: '任意伙伴升到 5 星', metric: 'petStar', need: 5, gold: 200000, stones: 1000 },
     { id: 'skin4', name: '霓裳收藏家', desc: '收集 4 套鲸鱼娘皮肤', metric: 'skins', need: 4, gold: 60000, stones: 300 },
-    { id: 'skin8', name: '衣橱全满', desc: '集齐 8 套鲸鱼娘皮肤', metric: 'skins', need: 8, gold: 200000, stones: 1000 }
+    { id: 'skin8', name: '衣橱全满', desc: '集齐 8 套鲸鱼娘皮肤', metric: 'skins', need: 8, gold: 200000, stones: 1000 },
+    { id: 'orbs', name: '五行齐聚', desc: '集齐金木水火土五颗龙珠', metric: 'orbs', need: 5, gold: 100000, stones: 500 },
+    { id: 'ng1', name: '通天之路', desc: '击败通天神龟进入二周目瑶池仙宫', metric: 'ng', need: 1, gold: 200000, stones: 1000 },
+    { id: 'ng30', name: '瑶池行者', desc: '二周目到达 30 关', metric: 'ngStage', need: 30, gold: 300000, stones: 1500 }
   ];
 
 
@@ -450,6 +453,23 @@
     { id: 'neon', name: '异次元霓虹', cost: 120, desc: '数码赛博霓虹外套+耳机', mods: { skillPct: 5 }, modDesc: '技能伤害+5%', cond: '点亮全部数码图鉴', condKey: 'dex2' },
     { id: 'golden', name: '黄金鲸歌', cost: 200, desc: '金色礼服+黄金鲸尾', mods: { expGoldPct: 10 }, modDesc: '经验/金币+10%' },
     { id: 'yaochi', name: '瑶池仙子', cost: 300, desc: '仙气飘带+蟠桃花饰', mods: { atkPct: 5, hpPct: 5 }, modDesc: '攻击/生命+5%', cond: '集齐神话龙图鉴', condKey: 'dex3' }
+  ];
+
+
+  // 五行龙珠：屠神话龙掉落，集齐激活通天神龟挑战（二周目）
+  JY.ORBS = [
+    { id: 'metal', name: '金龙珠', sprite: 'dragon-aorun', from: '西海龙王·敖闰', color: '#f2c94c' },
+    { id: 'wood', name: '木龙珠', sprite: 'dragon-qinglong', from: '青龙', color: '#4caf6d' },
+    { id: 'water', name: '水龙珠', sprite: 'mon-dragonking', from: '东海龙王·敖广', color: '#3f8fd2' },
+    { id: 'fire', name: '火龙珠', sprite: 'dragon-aoqin', from: '南海龙王·敖钦', color: '#e8574d' },
+    { id: 'earth', name: '土龙珠', sprite: 'dragon-qiulong', from: '虬龙', color: '#c98a3d' }
+  ];
+  JY.HEAVEN_ZONES = ['云海天门', '瑶池', '蟠桃园', '凌霄宝殿'];
+  JY.HEAVEN_MONSTERS = [
+    { name: '云鹤仙使', sprite: 'heaven-crane' }, { name: '蟠桃仙子', sprite: 'heaven-peach' },
+    { name: '雷公童子', sprite: 'heaven-thunder' }, { name: '月宫玉兔', sprite: 'heaven-rabbit' },
+    { name: '跃龙门锦鲤', sprite: 'heaven-koi' }, { name: '风伯', sprite: 'heaven-wind' },
+    { name: '星官', sprite: 'heaven-star' }
   ];
 
   // 神魔岛·龙宫副本：30 关解锁，每日 3 次，五连战 Boss，通关大奖

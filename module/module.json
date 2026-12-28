@@ -1,10 +1,10 @@
 {
   "id": "io.github.hjdhnx.jingyu",
   "name": "鲸语",
-  "description": "深海打宝小游戏：职业专武+隐藏神器定海神针、80级二转、龙宫小队战副本、异次元裂缝数码图鉴、伙伴觉醒、每日悬赏签到。存档保存在本机。",
+  "description": "深海打宝小游戏：二周目瑶池仙宫、五行龙珠与通天神龟、双神器、神话龙、时装衣橱、宠物升星。存档保存在本机。",
   "developer": "hjdhnx",
-  "version": "1.6.1",
-  "versionCode": 15,
+  "version": "1.7.0",
+  "versionCode": 16,
   "sdk": 12,
   "minSdk": 26,
   "kind": "ui",

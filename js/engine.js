@@ -70,6 +70,10 @@
     if (abyss && abyss.id === 'blood') m.lifesteal += 10;
     var art = save.gear && save.gear.weapon && save.gear.weapon.artifact;
     if (art && JY.ARTIFACTS[art]) add(JY.ARTIFACTS[art].mods, 1);
+    if (save.realm !== 2 && save.ng && save.ng.xianli) {
+      var back = Math.min(60, save.ng.xianli * 0.1); // 仙力10%反哺下界
+      add({ atkPct: back, hpPct: back }, 1);
+    }
     var skinN = Object.keys(save.skins || {}).length;
     if (skinN) add({ atkPct: skinN, hpPct: skinN }, 1); // 皮肤收集加成
     var worn = JY.SKINS.filter(function (k) { return k.id === save.skin; })[0];
@@ -136,7 +140,7 @@
     if (stage <= B().maxStage) return null;
     return JY.ABYSS_AFFIXES[Math.floor((stage - B().maxStage - 1) / 10) % JY.ABYSS_AFFIXES.length];
   };
-  E.monsterFor = function (stage, rng) {
+  E.monsterFor = function (stage, rng, realm) {
     rng = rng || Math.random;
     var bal = B();
     var zoneIdx = E.zoneIndex(stage);
@@ -149,7 +153,9 @@
       var spKeys = Object.keys(JY.SPECIES).concat(Object.keys(JY.DRAGON_SPECIES));
       var sp = spKeys[Math.floor(rng() * spKeys.length)];
       picked = { name: (JY.SPECIES[sp] || JY.DRAGON_SPECIES[sp])[0], sprite: sp };
-    } else picked = zone.monsters[Math.floor(rng() * zone.monsters.length)];
+    } else if (realm === 2) picked = JY.HEAVEN_MONSTERS[Math.floor(rng() * JY.HEAVEN_MONSTERS.length)];
+    else picked = zone.monsters[Math.floor(rng() * zone.monsters.length)];
+    if (realm === 2 && boss) picked = { name: '通天神龟·化身', sprite: 'heaven-turtle' };
     // 黄金怪（捕鱼达人式）：3% 概率，金色大体型，血厚攻高，奖励 5 倍必掉好装备
     var abyss = E.abyssAffix(stage);
     var golden = !boss && rng() < (abyss && abyss.id === 'pearl' ? 0.09 : 0.03);
@@ -173,15 +179,16 @@
       if (abyss.id === 'shell') hp *= 1.35;
       if (abyss.id === 'blood') atk *= 1.1;
     }
+    if (realm === 2) { hp *= 8; atk *= 3.2; } // 二周目难度倍率
     var exp = ((bal.expBase + bal.expPerStage * stage) * Math.pow(bal.expGrowth, stage)) *
       (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1) *
-      (abyss && abyss.id === 'tide' ? 1.5 : abyss && abyss.id === 'shell' ? 1.6 : 1);
+      (abyss && abyss.id === 'tide' ? 1.5 : abyss && abyss.id === 'shell' ? 1.6 : 1) * (realm === 2 ? 5 : 1);
     var gold = ((bal.goldBase + bal.goldPerStage * stage) * Math.pow(bal.goldGrowth, stage)) *
       (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1) *
-      (abyss && abyss.id === 'tide' ? 1.5 : 1);
+      (abyss && abyss.id === 'tide' ? 1.5 : 1) * (realm === 2 ? 5 : 1);
     return {
       name: (golden ? '黄金·' : '') + (elite ? '精英·' : '') + picked.name, sprite: picked.sprite,
-      zone: endless ? '无尽深渊' : zone.name,
+      zone: realm === 2 ? JY.HEAVEN_ZONES[Math.min(3, Math.floor((stage - 1) / 15))] + '·二周目' : endless ? '无尽深渊' : zone.name,
       filter: endless ? 'brightness(.42) hue-rotate(40deg) saturate(1.2)' : zone.filter,
       boss: boss, elite: elite, golden: golden, endless: endless, stage: stage, affixes: affixes, abyss: abyss,
       hp: Math.round(hp), atk: Math.round(atk),
@@ -635,6 +642,37 @@
   E.heroSprite = function (save) {
     return save.skin ? 'skin-' + save.skin + '-' + save.cls : JY.CLASSES[save.cls].sprite;
   };
+  E.turtleSquad = function (save) {
+    var base = E.monsterFor(Math.max(50, save.maxStage), function () { return 0.5; });
+    var defs = [
+      { name: '云鹤仙使', sprite: 'heaven-crane', role: 'healer', hp: 1.4, atk: 0.6 },
+      { name: '通天神龟', sprite: 'heaven-turtle', role: 'boss', hp: 5.5, atk: 1.6 },
+      { name: '雷公童子', sprite: 'heaven-thunder', role: 'assassin', hp: 1.6, atk: 1.3 }
+    ];
+    return defs.map(function (b) {
+      return {
+        name: b.name, sprite: b.sprite, role: b.role, zone: '通天神龟·存档点',
+        filter: 'brightness(1.1)', boss: b.role === 'boss', elite: false, golden: false,
+        endless: false, stage: base.stage, affixes: [], abyss: null, turtle: true,
+        hp: Math.round(base.hp * 0.22 * b.hp), atk: Math.round(base.atk * 0.55 * b.atk),
+        def: base.def, exp: Math.round(base.exp * 5), gold: Math.round(base.gold * 5),
+        spd: 0.85, dmgTakenMult: 1
+      };
+    });
+  };
+  E.switchRealm = function (save, to) {
+    if (!save.ng || !save.ng.unlocked || save.realm === to) return false;
+    if (to === 2) {
+      save.ng.homeStage = save.stage; save.ng.homeMax = save.maxStage;
+      save.stage = save.ng.stage || 1; save.maxStage = save.ng.maxStage || 1;
+    } else {
+      save.ng.stage = save.stage; save.ng.maxStage = save.maxStage;
+      save.stage = save.ng.homeStage || save.stage;
+      save.maxStage = save.ng.homeMax || save.maxStage;
+    }
+    save.realm = to;
+    return true;
+  };
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -662,6 +700,9 @@
       case 'signin': return (save.signin || {}).streak || 0;
       case 'petStar': return Math.max.apply(null, [1].concat(Object.values((save.pet || {}).star || {})));
       case 'skins': return Object.keys(save.skins || {}).length;
+      case 'orbs': return JY.ORBS.filter(function (o) { return (save.orbs || {})[o.id]; }).length;
+      case 'ng': return (save.ng || {}).unlocked ? 1 : 0;
+      case 'ngStage': return (save.ng || {}).maxStage || 0;
       default: return 0;
     }
   };
@@ -681,7 +722,7 @@
 
   E.defaultSave = function () {
     return {
-      v: 8, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 9, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
@@ -692,6 +733,7 @@
       signin: { last: '', streak: 0 },
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
       shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0, skins: {}, skin: null, silk: 0,
+      orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -702,7 +744,7 @@
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 8;
+    save.v = 9;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -735,6 +777,10 @@
     save.petShards = save.petShards || 0;
     if (!save.skins || typeof save.skins !== 'object') save.skins = {};
     save.silk = save.silk || 0;
+    if (!save.orbs || typeof save.orbs !== 'object') save.orbs = {};
+    save.essence = save.essence || 0;
+    save.realm = save.realm || 1;
+    if (!save.ng || typeof save.ng !== 'object') save.ng = { unlocked: false, stage: 1, maxStage: 1, xianli: 0 };
     if (save.pet && !save.pet.star) save.pet.star = {};
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);

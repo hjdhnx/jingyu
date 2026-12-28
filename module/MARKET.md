@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：1.6.1（versionCode 15）
+- 版本：1.7.0（versionCode 16）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.6.1/jingyu-v1.6.1-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.7.0/jingyu-v1.7.0-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v1.7.0 瑶池仙宫·二周目：五行龙珠（屠神话龙掉落）集齐挑战通天神龟，开启二周目天界推关（云海天门/瑶池/蟠桃园/凌霄宝殿，强度倍率+奖励5倍），神龟存档点往返上下界，仙力10%反哺下界。
 v1.6.1 霓裳衣橱：鲸鱼娘8套主题皮肤（四职业各一张立绘），霓裳碎片特殊兑换，收集加成+主题小加成。
 v1.6.0 双神器：职业专武（龙王戟/烛龙杖/鲲鹏弓/麒麟杖，龙宫/裂缝掉落+碎片保底兑换）；隐藏神器定海神针（奇遇三线索→龙宫试炼通关必得，定海一击+副本增伤）。
 v1.5.0 神魔岛·龙宫：等级上限80、50级二次转职（每职业2分支）+55级神魔技；龙宫副本五连战（30关解锁每日3次）；山海经8神兽入图鉴共56种。

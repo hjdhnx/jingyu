@@ -55,7 +55,7 @@
           '<span class="' + (n >= 4 ? 'on' : '') + '">4件：' + s.desc4 + '</span></div>';
       }).join('');
       if (setHtml) html += '<h4 style="margin-top:12px">套装</h4>' + setHtml;
-      el.innerHTML = html;
+    el.innerHTML = html;
 
       Array.prototype.forEach.call(el.querySelectorAll('[data-adv]'), function (btn) {
         btn.addEventListener('click', function () {
@@ -301,11 +301,32 @@
       (needle.done ? '（已获得定海神针）' : needle.clues.length >= 3
         ? ' 线索集齐！<button data-trial="1">参加定海神针试炼</button>'
         : '（深海奇遇：救小鲸/祭坛献祭/开沉船宝箱可得线索）') + '</div>';
+      var orbN = JY.ORBS.filter(function (o) { return save.orbs && save.orbs[o.id]; }).length;
+    html += '<div class="dex-tip">🔮 五行龙珠 ' + orbN + '/5 · 龙珠精华 ' + (save.essence || 0) + '：' +
+      JY.ORBS.map(function (o) {
+        var has = save.orbs && save.orbs[o.id];
+        return '<span style="color:' + (has ? o.color : '#888') + '">' + (has ? '●' : '○') + o.name + '</span>' +
+          (!has && (save.essence || 0) >= 3 ? ' <button data-orb="' + o.id + '">3精华兑换</button>' : '');
+      }).join(' ') + '（屠对应神话龙30%掉落）</div>';
+    if (save.ng && save.ng.unlocked) {
+      html += '<div class="dex-tip">🐢 通天神龟存档点 · 当前' + (save.realm === 2 ? '二周目·瑶池仙宫' : '一周目·下界') +
+        ' · 仙力 ' + (save.ng.xianli || 0) + '（下界反哺攻/命+' + Math.min(60, (save.ng.xianli || 0) * 0.1).toFixed(1) + '%） ' +
+        (save.realm === 2 ? '<button data-realm="1">回下界</button>' : '<button data-realm="2">☁️ 上瑶池仙宫（二周目）</button>') + '</div>';
+    } else if (orbN >= 5) {
+      html += '<div class="dex-tip">🐢 五行龙珠集齐！<button data-turtle="1">挑战通天神龟（开启二周目）</button></div>';
+    }
     el.innerHTML = html;
     var btn = el.querySelector('[data-dungeon]');
     if (btn) btn.addEventListener('click', function () { if (ctx.onEnterDungeon) ctx.onEnterDungeon(); });
     var ex = el.querySelector('[data-exchange]');
     if (ex) ex.addEventListener('click', function () { if (ctx.onExchangeArtifact) ctx.onExchangeArtifact(); });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-orb]'), function (btn) {
+      btn.addEventListener('click', function () { if (ctx.onExchangeOrb) ctx.onExchangeOrb(btn.getAttribute('data-orb')); });
+    });
+    var tu = el.querySelector('[data-turtle]');
+    if (tu) tu.addEventListener('click', function () { if (ctx.onEnterTurtle) ctx.onEnterTurtle(); });
+    var rm = el.querySelector('[data-realm]');
+    if (rm) rm.addEventListener('click', function () { if (ctx.onSwitchRealm) ctx.onSwitchRealm(Number(rm.getAttribute('data-realm'))); });
     var tr = el.querySelector('[data-trial]');
     if (tr) tr.addEventListener('click', function () { if (ctx.onEnterTrial) ctx.onEnterTrial(); });
   };

@@ -82,6 +82,18 @@
     renderArena(); renderMonster(); renderHeroHp();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  function enterTurtle() {
+    if (B.mons || JY.ORBS.some(function (o) { return !save.orbs[o.id]; })) return;
+    B.mons = E.turtleSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
+    B.focus = 0; syncFocus();
+    var pet = E.activePet(save);
+    B.petMax = pet ? Math.round(stats().hp * 0.5 + pet.lv * 200) : 0;
+    B.petHp = B.petMax; B.healTimer = 0; B.stun = 0; B.bossEnraged = false;
+    B.heroHp = stats().hp;
+    log('🐢 通天神龟挑战！先杀云鹤奶妈，再战神龟');
+    renderArena(); renderMonster(); renderHeroHp();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function enterRift() {
     B.mons = E.riftSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
     B.focus = 0;
@@ -121,7 +133,7 @@
       return;
     }
     B.mons = null;
-    B.monster = E.monsterFor(save.stage);
+    B.monster = E.monsterFor(save.stage, null, save.realm);
     if (B.monster.golden) log('✨ 黄金怪出现：' + B.monster.name + '！打倒它奖励 5 倍！');
     B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
     renderArena(); renderMonster(); maybeStory();
@@ -299,6 +311,20 @@
     onPetChange: function () { renderArena(); renderMonster(); },
     onEnterDungeon: function () { enterDungeon(); },
     onEnterTrial: function () { enterTrial(); },
+    onEnterTurtle: function () { enterTurtle(); },
+    onSwitchRealm: function (to) {
+      if (E.switchRealm(save, to)) {
+        log(to === 2 ? '☁️ 神龟驮你上天——二周目·瑶池仙宫！' : '🌊 回到一周目·下界，仙力10%反哺生效');
+        B.mons = null; B.dungeonIdx = -1;
+        persist(); spawnMonster(); renderPanels(); renderHeroHp();
+      }
+    },
+    onExchangeOrb: function (id) {
+      if (save.orbs[id] || (save.essence || 0) < 3) return;
+      save.essence -= 3; save.orbs[id] = 1;
+      gearTip('🔮 龙珠精华兑换成功！五行龙珠 ' + JY.ORBS.filter(function(o){return save.orbs[o.id];}).length + '/5', 'ok');
+      persist(); renderPanels();
+    },
     onExchangeArtifact: function () {
       if (save.shards < 10) return;
       save.shards -= 10;
@@ -397,6 +423,16 @@
         renderControls();
       } else save.dex3[down.sprite]++;
     }
+    var orbDef = JY.ORBS.filter(function (o) { return o.sprite === down.sprite; })[0];
+    if (orbDef && Math.random() < 0.3) {
+      if (!save.orbs[orbDef.id]) {
+        save.orbs[orbDef.id] = 1;
+        gearTip('🔮 获得' + orbDef.name + '！五行龙珠 ' + JY.ORBS.filter(function(o){return save.orbs[o.id];}).length + '/5', 'ok');
+      } else {
+        save.essence = (save.essence || 0) + 1;
+        log('重复' + orbDef.name + '化为龙珠精华+1（3精华可换缺珠）');
+      }
+    }
     if (JY.DIGI_SPECIES[down.sprite] && Math.random() < 0.15) {
       save.tickets = (save.tickets || 0) + 1;
       gearTip('🎫 数码怪兽掉落龙宫挑战券 ×1（现有 ' + save.tickets + ' 张）', 'ok');
@@ -437,7 +473,7 @@
     var bgEl = document.getElementById('jy-arenabg');
     if (bgEl) bgEl.style.filter = m.filter || '';
     document.getElementById('jy-stage').textContent =
-      m.endless ? '深渊' + save.stage + '层' : '第' + save.stage + '关';
+      save.realm === 2 ? '二周目·第' + save.stage + '关' : m.endless ? '深渊' + save.stage + '层' : '第' + save.stage + '关';
     el.mon = document.getElementById('jy-mon');
     if (el.arena) el.arena.classList.toggle('squad-mode', !!B.mons);
     if (B.mons) {
@@ -958,6 +994,16 @@
     }
     if (pearlGain) save.pearls = (save.pearls || 0) + pearlGain;
     var dexMsg = '';
+    var orbDef = JY.ORBS.filter(function (o) { return o.sprite === m.sprite; })[0];
+    if (orbDef && Math.random() < 0.3) {
+      if (!save.orbs[orbDef.id]) {
+        save.orbs[orbDef.id] = 1;
+        gearTip('🔮 获得' + orbDef.name + '！五行龙珠 ' + JY.ORBS.filter(function(o){return save.orbs[o.id];}).length + '/5', 'ok');
+      } else {
+        save.essence = (save.essence || 0) + 1;
+        log('重复' + orbDef.name + '化为龙珠精华+1（3精华可换缺珠）');
+      }
+    }
     var sp = JY.SPECIES[m.sprite];
     if (JY.DRAGON_SPECIES[m.sprite]) {
       if (!save.dex3[m.sprite]) {
@@ -1016,10 +1062,11 @@
     var inDungeon = typeof m.dungeonIdx === 'number';
     var inRift = !!m.rift;
     var inTrial = !!m.trial;
-    if (inDungeon || inRift || inTrial) B.mons = null;
+    var inTurtle = !!m.turtle;
+    if (inDungeon || inRift || inTrial || inTurtle) B.mons = null;
     var wasFinalBoss = !inDungeon && save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
     var advanced = false;
-    if (inDungeon || inRift || inTrial) {
+    if (inDungeon || inRift || inTrial || inTurtle) {
       // 副本/秘境/试炼内不推进关卡
     } else if (save.lockStage && !wasFinalBoss) {
       // 锁关刷怪：胜利不前进，也不回满（同关连刷靠吸血/技能续航）
@@ -1106,7 +1153,19 @@
       B.heroHp = stats().hp; renderHeroHp();
     }
     persist(); renderTop(); renderPanels(); checkAchievements();
-    if (!inDungeon && !inRift && !inTrial) { maybeEvent(); maybeRift(); }
+    if (inTurtle) {
+      if (!save.ng.unlocked) {
+        save.ng.unlocked = true;
+        gearTip('🐢☁️ 通天神龟认主！二周目·瑶池仙宫解锁，神龟脚下存档点可往返上下界', 'ok');
+        log('🎉 击败通天神龟！二周目开启！');
+      } else { save.pearls += 10; log('再胜神龟：珍珠+10'); }
+      B.heroHp = stats().hp; renderHeroHp(); renderPanels();
+    }
+    if (save.realm === 2 && !inDungeon && !inRift && !inTrial && !inTurtle) {
+      save.ng.xianli = (save.ng.xianli || 0) + 1 + Math.floor(save.stage / 10);
+      save.ng.maxStage = Math.max(save.ng.maxStage || 1, save.maxStage);
+    }
+    if (!inDungeon && !inRift && !inTrial && !inTurtle) { maybeEvent(); maybeRift(); }
     B.monHp = 0; renderMonHp();
     B.respawnAt = Date.now() + 650;
   }
@@ -1171,6 +1230,9 @@
     if (B.dungeonIdx >= 0) {
       log('龙宫挑战失败……被送回海面，生命回满');
       B.dungeonIdx = -1; B.mons = null;
+    } else if (B.monster && B.monster.turtle) {
+      B.mons = null;
+      log('通天神龟把你送回存档点……龙珠不消耗，可重试');
     } else if (B.monster && B.monster.trial) {
       B.mons = null;
       log('定海神针试炼失败……器灵把你送回海面，可重试（不掉关）');
@@ -1179,7 +1241,7 @@
       log('🌌 在异次元秘境倒下了……被裂缝吐回海面，关卡进度掉一关！');
     } else log('倒下了……退回上一关，生命回满再战');
     if (JY.Sound) JY.Sound.death();
-    if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && (typeof B.monster.dungeonIdx === 'number' || B.monster.trial))) save.stage--;
+    if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && (typeof B.monster.dungeonIdx === 'number' || B.monster.trial || B.monster.turtle))) save.stage--;
     B.heroHp = stats().hp;
     B.shield = 0; B.energy = 30; B.poisonT = 0; B.combo = 0; renderCombo();
     persist(); renderHeroHp();
