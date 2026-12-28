@@ -5,8 +5,8 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.5.0';
-  JY.EDITION = '神魔岛·龙宫';
+  JY.VERSION = '1.6.0';
+  JY.EDITION = '双神器';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
     monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
@@ -267,7 +267,8 @@
     { name: '优秀', color: '#4caf6d', mult: 1.28, affixes: 1, weight: 31, stones: 1 },
     { name: '稀有', color: '#3f8fd2', mult: 1.55, affixes: 2, weight: 17, stones: 2 },
     { name: '史诗', color: '#9b59d0', mult: 1.95, affixes: 3, weight: 6, stones: 4 },
-    { name: '传说', color: '#e8912d', mult: 2.45, affixes: 4, weight: 1.6, stones: 8 }
+    { name: '传说', color: '#e8912d', mult: 2.45, affixes: 4, weight: 1.6, stones: 8 },
+    { name: '神器', color: '#ff4757', mult: 3.2, affixes: 4, weight: 0, stones: 20 }
   ];
 
   JY.AFFIXES = [
@@ -307,7 +308,8 @@
     { id: 'dex24', name: '海洋博物家', desc: '图鉴解锁 24 种生物', metric: 'dex', need: 24, gold: 8000, stones: 80 },
     { id: 'dex48', name: '深海全知者', desc: '图鉴集齐 48 种生物', metric: 'dex', need: 48, gold: 50000, stones: 300 },
     { id: 'dex56', name: '山海全知者', desc: '图鉴集齐 56 种（含神兽）', metric: 'dex', need: 56, gold: 120000, stones: 600 },
-    { id: 'dragon1', name: '龙宫初探', desc: '通关龙宫副本 1 次', metric: 'dungeon', need: 1, gold: 20000, stones: 100 }
+    { id: 'dragon1', name: '龙宫初探', desc: '通关龙宫副本 1 次', metric: 'dungeon', need: 1, gold: 20000, stones: 100 },
+    { id: 'needle', name: '定海神针', desc: '完成奇遇任务链并通过定海神针试炼', metric: 'needle', need: 1, gold: 80000, stones: 400 }
   ];
 
 
@@ -376,6 +378,24 @@
     'digi-cube': ['核心魔方兽', '异次元核心守卫，魔方转对了会开门。']
   };
   JY.RIFT = { chance: 0.03, minStage: 10 };
+
+
+  // 职业专武 + 隐藏神器定海神针
+  JY.ARTIFACTS = {
+    warrior: { name: '龙王戟', icon: 'weapon-warrior', cls: 'warrior',
+      desc: '战士专武：技能伤害+25%，暴伤+30%', mods: { skillPct: 25, critDmg: 30 } },
+    mage: { name: '烛龙杖', icon: 'weapon-mage', cls: 'mage',
+      desc: '法师专武：技能伤害+30%，暴击+10%', mods: { skillPct: 30, crit: 10 } },
+    archer: { name: '鲲鹏弓', icon: 'weapon-archer', cls: 'archer',
+      desc: '弓手专武：攻速+15%，暴伤+40%', mods: { spdPct: 15, critDmg: 40 } },
+    priest: { name: '麒麟杖', icon: 'weapon-priest', cls: 'priest',
+      desc: '牧师专武：治疗+50%，技能伤害+20%', mods: { healPct: 50, skillPct: 20 } },
+    needle: { name: '定海神针', icon: 'weapon-needle', cls: null,
+      desc: '隐藏神器：对Boss/副本/秘境增伤+30%，每12秒定海一击500%', mods: { bossPct: 30 } }
+  };
+  JY.NEEDLE_CLUES = {
+    whale: '鲸群报恩', altar: '祭坛铭文', chest: '航海图残页'
+  };
 
   // 神魔岛·龙宫副本：30 关解锁，每日 3 次，五连战 Boss，通关大奖
   JY.DUNGEON = {

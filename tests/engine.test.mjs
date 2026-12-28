@@ -95,7 +95,7 @@ test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底�
 
 test('深海奇遇：选项/结算/增益进 mods，存档 v3 迁移', () => {
   const save = E.migrateSave({ v: 2, cls: 'warrior', lv: 41, stage: 52, maxStage: 52, gold: 99999 });
-  assert.equal(save.v, 7);
+  assert.equal(save.v, 8);
   assert.ok(save.eventIn > 0 && save.buff === null && save.stats.events === 0);
   for (const ev of JY.EVENTS) {
     const opts = E.eventOptions(save, ev);
@@ -151,7 +151,7 @@ test('图鉴 56 种：每区 8 种、无尽全图鉴、点亮加属性、黄金�
 
 test('伙伴：解锁/被动/升级成本，每日悬赏确定性与领取', () => {
   const save = E.migrateSave({ v: 4, cls: 'archer', lv: 10, stage: 10, maxStage: 10 });
-  assert.equal(save.v, 7);
+  assert.equal(save.v, 8);
   assert.equal(save.pearls, 0);
   assert.ok(E.petUnlocked(save, JY.PETS[0]));
   assert.ok(!E.petUnlocked(save, JY.PETS[5]));
@@ -182,7 +182,7 @@ test('深渊赛季词缀轮换、七日签到、伙伴觉醒', () => {
   assert.equal(E.abyssAffix(121).id, 'tide');
   assert.ok(E.lootChance(75, false, false) >= E.lootChance(65, false, false)); // 狂暴季+15%（可能触顶）
   const save = E.migrateSave({ v: 5, cls: 'archer', lv: 40, stage: 105, maxStage: 105 });
-  assert.equal(save.v, 7);
+  assert.equal(save.v, 8);
   assert.ok(E.mods(save).crit >= 8); // 疾风季
   const r1 = E.claimSignin(save, '2026-12-28', '2026-12-27');
   assert.equal(r1.day, 1);
@@ -200,7 +200,7 @@ test('神魔岛：80级上限、二转、龙宫副本', () => {
     assert.equal(JY.CLASSES[k].skills[4].unlock, 55);
   }
   const save = E.migrateSave({ v: 6, cls: 'warrior', lv: 50, stage: 60, maxStage: 60, adv: 'w-a' });
-  assert.equal(save.v, 7);
+  assert.equal(save.v, 8);
   assert.equal(E.gainExp(save, E.expNeed(50)), 1);
   assert.equal(save.lv, 51);
   save.adv2 = 'w2-a';
@@ -233,6 +233,26 @@ test('异次元裂缝：1-4只数码怪兽、数码图鉴加成', () => {
   }
   save.dex2 = { 'digi-gear': 1, 'digi-pixel': 2 };
   assert.ok(E.mods(save).skillPct >= 1);
+});
+
+test('双神器：专武特效、定海神针线索链与试炼', () => {
+  const save = E.migrateSave({ v: 7, cls: 'mage', lv: 60, stage: 60, maxStage: 60, gold: 999999 });
+  assert.equal(save.v, 8);
+  const art = E.makeArtifact(save, 'mage');
+  assert.equal(art.name, '烛龙杖');
+  assert.equal(art.rarity, 5);
+  save.gear.weapon = art;
+  assert.ok(E.mods(save).skillPct >= 30);
+  save.gear.weapon = E.makeArtifact(save, 'needle');
+  assert.equal(E.mods(save).bossPct, 30);
+  E.applyEvent(save, { id: 'whale' }, 0, () => 0.5);
+  E.applyEvent(save, { id: 'altar' }, 0, () => 0.5);
+  const r = E.applyEvent(save, { id: 'chest' }, 0, () => 0.5);
+  assert.equal(save.needle.clues.length, 3);
+  assert.ok(r.msg.includes('线索集齐'));
+  const squad = E.needleTrialSquad(save);
+  assert.equal(squad.length, 3);
+  assert.ok(squad.some(m => m.trial && m.role === 'boss'));
 });
 
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
@@ -316,8 +336,8 @@ test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
   assert.equal(rCap.hours, 12);
 });
 
-test('成就 25 个：解锁发奖、不重复发放', () => {
-  assert.equal(JY.ACHIEVEMENTS.length, 25);
+test('成就 26 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 26);
   const save = E.defaultSave(); save.cls = 'warrior';
   save.kills = 100; save.lv = 10;
   const goldBefore = save.gold, stonesBefore = save.stones;
@@ -330,7 +350,7 @@ test('成就 25 个：解锁发奖、不重复发放', () => {
   assert.ok(fresh2.includes('s60') && fresh2.includes('end75'));
 });
 
-test('存档迁移 v1 → v7：字段补全、老装备推断套装、不崩', () => {
+test('存档迁移 v1 → v8：字段补全、老装备推断套装、不崩', () => {
   const old = {
     v: 1, cls: 'mage', lv: 8, exp: 30, gold: 500, stage: 12, maxStage: 13,
     gear: {
@@ -341,7 +361,7 @@ test('存档迁移 v1 → v7：字段补全、老装备推断套装、不崩', (
     auto: true, speed: 2, kills: 321
   };
   const save = E.migrateSave(old);
-  assert.equal(save.v, 7);
+  assert.equal(save.v, 8);
   assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
   assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
   assert.equal(save.bag[0].set, 0);
@@ -353,7 +373,7 @@ test('存档迁移 v1 → v7：字段补全、老装备推断套装、不崩', (
   const st = E.totalStats(save);
   assert.ok(st.atk > 0 && st.hp > 0);
   // 空/坏存档不崩
-  assert.equal(E.migrateSave(null).v, 7);
+  assert.equal(E.migrateSave(null).v, 8);
   assert.equal(E.migrateSave('junk').cls, null);
   assert.equal(E.migrateSave({}).bag.length, 0);
 });

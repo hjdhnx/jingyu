@@ -59,6 +59,29 @@
     persist(); spawnMonster(); renderPanels(); renderHeroHp();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  function artifactDrop(chance, shards) {
+    if (Math.random() < chance) {
+      var art = E.makeArtifact(save, save.cls);
+      save.bag.push(art);
+      gearTip('🔥 神器掉落！专武「' + art.name + '」已放入背包：' + JY.ARTIFACTS[save.cls].desc, 'ok');
+      log('🔥 专武「' + art.name + '」掉落！');
+    } else {
+      save.shards = (save.shards || 0) + shards;
+      log('获得专武碎片 +' + shards + '（现有 ' + save.shards + '/10，龙宫面板可兑换专武）');
+    }
+  }
+  function enterTrial() {
+    if (!save.needle || save.needle.clues.length < 3 || B.mons) return;
+    B.mons = E.needleTrialSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
+    B.focus = 2; syncFocus();
+    var pet = E.activePet(save);
+    B.petMax = pet ? Math.round(stats().hp * 0.5 + pet.lv * 200) : 0;
+    B.petHp = B.petMax; B.healTimer = 0; B.stun = 0; B.bossEnraged = false;
+    B.heroHp = stats().hp;
+    log('🐉 定海神针试炼开始！先杀九尾狐奶妈，小心器灵');
+    renderArena(); renderMonster(); renderHeroHp();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function enterRift() {
     B.mons = E.riftSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
     B.focus = 0;
@@ -138,7 +161,8 @@
     return '<span class="iname" style="color:' + r.color + '">' + item.name +
       (item.enh ? ' +' + item.enh : '') + '</span> <span class="istats">' + r.name +
       ' · ' + JY.SLOTS[item.slot].name + ' Lv' + item.lv + ' · ' + JY.SETS[item.set].name +
-      ' · 战力' + E.gearScore(item) + '<br>' + fmtStats(item) + '</span>';
+      ' · 战力' + E.gearScore(item) + '<br>' + fmtStats(item) +
+      (item.artifact ? '<br>✨' + JY.ARTIFACTS[item.artifact].desc : '') + '</span>';
   }
 
   function boot() {
@@ -261,7 +285,16 @@
       return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     },
     onPetChange: function () { renderArena(); renderMonster(); },
-    onEnterDungeon: function () { enterDungeon(); }
+    onEnterDungeon: function () { enterDungeon(); },
+    onEnterTrial: function () { enterTrial(); },
+    onExchangeArtifact: function () {
+      if (save.shards < 10) return;
+      save.shards -= 10;
+      var art = E.makeArtifact(save, save.cls);
+      save.bag.push(art);
+      gearTip('🔥 碎片兑换专武「' + art.name + '」已放入背包！', 'ok');
+      persist(); renderPanels();
+    }
   };
 
   function dailyProg(key, n) {
@@ -534,7 +567,7 @@
     save.bag.slice().sort(function (a, b) { return E.gearScore(b) - E.gearScore(a); }).forEach(function (item) {
       var cur = save.gear[item.slot];
       var diff = E.gearScore(item) - E.gearScore(cur);
-      var row = h('<div class="item">' + spriteImg('icon-' + item.slot, 'item-img') + '<div class="grow">' + itemHtml(item) +
+      var row = h('<div class="item">' + spriteImg(item.icon || ('icon-' + item.slot), 'item-img') + '<div class="grow">' + itemHtml(item) +
         ' <span style="color:' + (diff >= 0 ? '#3f9e5f' : '#c0392b') + '">' + (diff >= 0 ? '▲' : '▼') + Math.abs(diff) + '</span></div></div>');
       var eq = h('<button>穿戴</button>');
       var dec = h('<button>分解+' + E.decomposeStones(item) + '石</button>');
@@ -717,6 +750,18 @@
       }
     }
 
+    if (save.gear.weapon && save.gear.weapon.artifact === 'needle' && B.monHp > 0) {
+      B.needleTimer = (B.needleTimer || 0) + dt;
+      if (B.needleTimer >= 12) {
+        B.needleTimer = 0;
+        var ndmg = Math.max(1, Math.round(st.atk * 5 * guardMult()));
+        B.monHp -= ndmg;
+        floater('mon', '定海一击 ' + ndmg, 'crit');
+        log('🌊 定海神针·定海一击！' + ndmg + ' 伤害');
+        renderMonHp();
+        if (monDownCheck()) return;
+      }
+    }
     if (B.stun <= 0 && B.monHp > 0) {
       if (B.mons) {
         for (var mi = 0; mi < B.mons.length; mi++) {
@@ -770,7 +815,8 @@
     if (r.crit) B.combo = Math.min(60, B.combo + 1);
     if (B.combo > 0 && B.combo % 15 === 0) floater('hero', '连击×' + B.combo + '!', 'crit');
     renderCombo();
-    var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult * guardMult()));
+    var bossMult = (B.monster.boss || B.monster.elite || B.mons) ? 1 + (E.mods(save).bossPct || 0) / 100 : 1;
+    var dmg = Math.max(1, Math.round(r.dmg * B.monster.dmgTakenMult * guardMult() * bossMult));
     lunge('hero'); hurtFlash('mon');
     B.monHp -= dmg;
     B.energy = Math.min(100, B.energy + 9);
@@ -930,11 +976,12 @@
     } else B.noLoot++;
     var inDungeon = typeof m.dungeonIdx === 'number';
     var inRift = !!m.rift;
-    if (inDungeon || inRift) B.mons = null;
+    var inTrial = !!m.trial;
+    if (inDungeon || inRift || inTrial) B.mons = null;
     var wasFinalBoss = !inDungeon && save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
     var advanced = false;
-    if (inDungeon || inRift) {
-      // 副本/秘境内不推进关卡
+    if (inDungeon || inRift || inTrial) {
+      // 副本/秘境/试炼内不推进关卡
     } else if (save.lockStage && !wasFinalBoss) {
       // 锁关刷怪：胜利不前进，也不回满（同关连刷靠吸血/技能续航）
     } else if (save.stage < save.maxStage) {
@@ -981,6 +1028,7 @@
         save.pearls = (save.pearls || 0) + JY.DUNGEON.clearPearls;
         save.stones += JY.DUNGEON.clearStones;
         log('🎉 龙宫通关！珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones);
+        artifactDrop(0.2, 2);
         gearTip('🎉 龙宫通关！东海龙王认输，珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones, 'ok');
       } else {
         B.dungeonIdx = m.dungeonIdx + 1;
@@ -999,9 +1047,23 @@
       gearTip('🌌 异次元秘境通关！珍珠+' + rPearls + ' 强化石+' + rStones, 'ok');
       B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
       renderHeroHp();
+      artifactDrop(0.1, 1);
+    }
+    if (inTrial) {
+      if (!save.needle.done) {
+        save.needle.done = true;
+        var needle = E.makeArtifact(save, 'needle');
+        save.bag.push(needle);
+        gearTip('🔥🔥 定海神针认主！隐藏神器已放入背包：' + JY.ARTIFACTS.needle.desc, 'ok');
+        log('🎉 定海神针试炼通过！神器入手！');
+      } else {
+        save.pearls = (save.pearls || 0) + 5; save.stones += 40;
+        log('试炼再通关：珍珠+5 强化石+40');
+      }
+      B.heroHp = stats().hp; renderHeroHp();
     }
     persist(); renderTop(); renderPanels(); checkAchievements();
-    if (!inDungeon && !inRift) { maybeEvent(); maybeRift(); }
+    if (!inDungeon && !inRift && !inTrial) { maybeEvent(); maybeRift(); }
     B.monHp = 0; renderMonHp();
     B.respawnAt = Date.now() + 650;
   }
@@ -1045,7 +1107,7 @@
     var cur = save.gear[item.slot];
     var diff = E.gearScore(item) - E.gearScore(cur);
     el.loot.innerHTML = '';
-    var pop = h('<div class="lootpop"><div class="loot-head">' + spriteImg('icon-' + item.slot, 'item-img') +
+    var pop = h('<div class="lootpop"><div class="loot-head">' + spriteImg(item.icon || ('icon-' + item.slot), 'item-img') +
       '<div>掉落装备：' + itemHtml(item) +
       ' <span style="color:' + (diff >= 0 ? '#3f9e5f' : '#c0392b') + '">战力' + (diff >= 0 ? '+' : '') + diff + '</span></div></div>' +
       '<div class="row"><button class="primary" data-a="equip">穿戴</button>' +
@@ -1066,12 +1128,15 @@
     if (B.dungeonIdx >= 0) {
       log('龙宫挑战失败……被送回海面，生命回满');
       B.dungeonIdx = -1; B.mons = null;
+    } else if (B.monster && B.monster.trial) {
+      B.mons = null;
+      log('定海神针试炼失败……器灵把你送回海面，可重试（不掉关）');
     } else if (B.monster && B.monster.rift) {
       B.mons = null;
       log('🌌 在异次元秘境倒下了……被裂缝吐回海面，关卡进度掉一关！');
     } else log('倒下了……退回上一关，生命回满再战');
     if (JY.Sound) JY.Sound.death();
-    if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && typeof B.monster.dungeonIdx === 'number')) save.stage--;
+    if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && (typeof B.monster.dungeonIdx === 'number' || B.monster.trial))) save.stage--;
     B.heroHp = stats().hp;
     B.shield = 0; B.energy = 30; B.poisonT = 0; B.combo = 0; renderCombo();
     persist(); renderHeroHp();

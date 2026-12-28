@@ -1,10 +1,10 @@
 {
   "id": "io.github.hjdhnx.jingyu",
   "name": "鲸语",
-  "description": "深海打宝小游戏：四职业80级上限、二次转职、神魔岛龙宫副本、56种图鉴（含山海经神兽）、伙伴觉醒、每日悬赏签到。存档保存在本机。",
+  "description": "深海打宝小游戏：职业专武+隐藏神器定海神针、80级二转、龙宫小队战副本、异次元裂缝数码图鉴、伙伴觉醒、每日悬赏签到。存档保存在本机。",
   "developer": "hjdhnx",
-  "version": "1.5.0",
-  "versionCode": 13,
+  "version": "1.6.0",
+  "versionCode": 14,
   "sdk": 12,
   "minSdk": 26,
   "kind": "ui",

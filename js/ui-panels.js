@@ -228,9 +228,20 @@
           (st.left > 0 ? '进入龙宫挑战' : '用挑战券进入（' + (save.tickets || 0) + ' 张）') + '</button>' +
           '<div class="dex-tip">挑战券：普通怪 1.5% 掉落，异次元数码怪兽 15% 掉落</div>'
         : '<div class="empty">到达第 ' + JY.DUNGEON.unlockStage + ' 关解锁（当前最高 ' + save.maxStage + ' 关）</div>');
+    var needle = save.needle || { clues: [], done: false };
+    html += '<div class="dex-tip">🔥 专武碎片 ' + (save.shards || 0) + '/10（龙宫通关20%掉专武/碎片+2，裂缝通关10%/碎片+1）' +
+      (save.shards >= 10 ? ' <button data-exchange="1">兑换本职业专武</button>' : '') + '</div>' +
+      '<div class="dex-tip">📜 定海神针线索 ' + needle.clues.length + '/3' +
+      (needle.done ? '（已获得定海神针）' : needle.clues.length >= 3
+        ? ' 线索集齐！<button data-trial="1">参加定海神针试炼</button>'
+        : '（深海奇遇：救小鲸/祭坛献祭/开沉船宝箱可得线索）') + '</div>';
     el.innerHTML = html;
     var btn = el.querySelector('[data-dungeon]');
     if (btn) btn.addEventListener('click', function () { if (ctx.onEnterDungeon) ctx.onEnterDungeon(); });
+    var ex = el.querySelector('[data-exchange]');
+    if (ex) ex.addEventListener('click', function () { if (ctx.onExchangeArtifact) ctx.onExchangeArtifact(); });
+    var tr = el.querySelector('[data-trial]');
+    if (tr) tr.addEventListener('click', function () { if (ctx.onEnterTrial) ctx.onEnterTrial(); });
   };
 
   // 海洋生物图鉴：48 种，打过解锁，点开看科普；未解锁显示剪影

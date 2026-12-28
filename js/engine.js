@@ -68,6 +68,8 @@
     var abyss = E.abyssAffix(save.stage);
     if (abyss && abyss.id === 'swift') { m.spdPct += 15; m.crit += 8; }
     if (abyss && abyss.id === 'blood') m.lifesteal += 10;
+    var art = save.gear && save.gear.weapon && save.gear.weapon.artifact;
+    if (art && JY.ARTIFACTS[art]) add(JY.ARTIFACTS[art].mods, 1);
     var dex2N = Object.keys(save.dex2 || {}).length;
     if (dex2N) add({ skillPct: dex2N * 0.5 }, 1); // 数码图鉴加成
     var dexN = Object.keys(save.dex || {}).length;
@@ -382,34 +384,43 @@
     var sc = eventScale(save);
     save.stats.events = (save.stats.events || 0) + 1;
     function buff(name, mods, kills) { save.buff = { name: name, mods: mods, killsLeft: kills }; }
+    var clueMsg = '';
+    if (idx === 0 && JY.NEEDLE_CLUES[ev.id] && save.needle && !save.needle.done &&
+        save.needle.clues.indexOf(ev.id) < 0) {
+      save.needle.clues.push(ev.id);
+      clueMsg = ' 📜获得定海神针线索「' + JY.NEEDLE_CLUES[ev.id] + '」（' +
+        save.needle.clues.length + '/3）' +
+        (save.needle.clues.length >= 3 ? '，线索集齐！去龙宫面板参加定海神针试炼' : '');
+    }
+    function withClue(r) { r.msg += clueMsg; return r; }
     switch (ev.id) {
       case 'chest':
         if (idx === 0) {
           if (rng() < 0.6) {
             save.gold += sc.gold * 2; save.stones += sc.stones;
-            return { msg: '宝箱大开！金币+' + (sc.gold * 2) + '，强化石+' + sc.stones, hpPct: 0 };
+            return withClue({ msg: '宝箱大开！金币+' + (sc.gold * 2) + '，强化石+' + sc.stones, hpPct: 0 });
           }
-          return { msg: '机关触发！被水流冲得七荤八素，生命-25%', hpPct: -25 };
+          return withClue({ msg: '机关触发！被水流冲得七荤八素，生命-25%', hpPct: -25 });
         }
         E.gainExp(save, sc.exp);
-        return { msg: '绕开宝箱，稳步前行，经验+' + sc.exp, hpPct: 0 };
+        return withClue({ msg: '绕开宝箱，稳步前行，经验+' + sc.exp, hpPct: 0 });
       case 'whale':
         if (idx === 0) {
-          if (save.gold < sc.gold) return { msg: '金币不足，小鲸失望地游走了', hpPct: 0 };
+          if (save.gold < sc.gold) return withClue({ msg: '金币不足，小鲸失望地游走了', hpPct: 0 });
           save.gold -= sc.gold;
           buff('鲸群祝福', { atkPct: 15 }, 20);
-          return { msg: '小鲸脱困，鲸群歌声环绕：生命回满，攻击+15%（20杀）', hpPct: 100 };
+          return withClue({ msg: '小鲸脱困，鲸群歌声环绕：生命回满，攻击+15%（20杀）', hpPct: 100 });
         }
         buff('小鲸陪游', { expGoldPct: 25 }, 20);
-        return { msg: '小鲸陪你游了一程：经验/金币+25%（20杀）', hpPct: 0 };
+        return withClue({ msg: '小鲸陪你游了一程：经验/金币+25%（20杀）', hpPct: 0 });
       case 'altar':
         if (idx === 0) {
-          if (save.gold < sc.gold) return { msg: '金币不足，祭坛沉寂无声', hpPct: 0 };
+          if (save.gold < sc.gold) return withClue({ msg: '金币不足，祭坛沉寂无声', hpPct: 0 });
           save.gold -= sc.gold; save.stones += sc.stones;
           buff('潮汐祝福', { crit: 10 }, 25);
-          return { msg: '潮汐祝福降临：暴击+10%（25杀），强化石+' + sc.stones, hpPct: 0 };
+          return withClue({ msg: '潮汐祝福降临：暴击+10%（25杀），强化石+' + sc.stones, hpPct: 0 });
         }
-        return { msg: '祈祷让海水变得温柔，生命回满', hpPct: 100 };
+        return withClue({ msg: '祈祷让海水变得温柔，生命回满', hpPct: 100 });
       case 'merchant':
         if (idx === 0) {
           if (save.gold < sc.gold) return { msg: '金币不足，商人摇了摇头', hpPct: 0 };
@@ -562,6 +573,39 @@
     return out;
   };
 
+  E.makeArtifact = function (save, kind) {
+    var def = JY.ARTIFACTS[kind];
+    var lv = Math.max(30, save.maxStage);
+    var growth = Math.pow(B().gearGrowth, lv);
+    return {
+      id: 'art_' + kind + '_' + Date.now(), slot: 'weapon', rarity: 5, lv: lv, enh: 0,
+      set: 5, name: def.name, artifact: kind, icon: def.icon,
+      stats: {
+        atk: Math.round((0.8 + lv * 0.34) * growth * 3.2 * 10) / 10,
+        crit: 12, critDmg: 40, lifesteal: 5
+      }
+    };
+  };
+  E.needleTrialSquad = function (save) {
+    var base = E.monsterFor(Math.max(40, save.maxStage), function () { return 0.5; });
+    var defs = [
+      { name: '镇海玄武', sprite: 'mon-xuanwu', role: 'tank', hp: 3.6, atk: 0.75 },
+      { name: '定海神针·器灵', sprite: 'weapon-needle', role: 'boss', hp: 4.2, atk: 1.5 },
+      { name: '九尾狐', sprite: 'mon-ninefox', role: 'healer', hp: 1.2, atk: 0.55 }
+    ];
+    return defs.map(function (b) {
+      return {
+        name: b.name, sprite: b.sprite, role: b.role, zone: '龙宫深处·定海神针试炼',
+        filter: 'hue-rotate(-18deg) saturate(1.3)', boss: b.role === 'boss',
+        elite: false, golden: false, endless: false, stage: base.stage,
+        affixes: [], abyss: null, trial: true,
+        hp: Math.round(base.hp * 0.18 * b.hp), atk: Math.round(base.atk * 0.55 * b.atk),
+        def: base.def, exp: Math.round(base.exp * 3), gold: Math.round(base.gold * 3),
+        spd: 0.85, dmgTakenMult: 1
+      };
+    });
+  };
+
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -575,6 +619,7 @@
       case 'endless': return save.endlessBest;
       case 'dex': return Object.keys(save.dex || {}).length;
       case 'dungeon': return (save.dungeon || {}).clears || 0;
+      case 'needle': return (save.needle || {}).done ? 1 : 0;
       default: return 0;
     }
   };
@@ -594,7 +639,7 @@
 
   E.defaultSave = function () {
     return {
-      v: 7, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 8, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
@@ -604,6 +649,7 @@
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
+      shards: 0, needle: { clues: [], done: false },
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -614,7 +660,7 @@
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 7;
+    save.v = 8;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -640,6 +686,9 @@
     if (save.adv2 === undefined) save.adv2 = null;
     if (!save.dex2 || typeof save.dex2 !== 'object') save.dex2 = {};
     save.tickets = save.tickets || 0;
+    save.shards = save.shards || 0;
+    if (!save.needle || typeof save.needle !== 'object') save.needle = { clues: [], done: false };
+    if (!Array.isArray(save.needle.clues)) save.needle.clues = [];
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);
