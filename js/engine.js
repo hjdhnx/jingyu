@@ -70,6 +70,10 @@
     if (abyss && abyss.id === 'blood') m.lifesteal += 10;
     var art = save.gear && save.gear.weapon && save.gear.weapon.artifact;
     if (art && JY.ARTIFACTS[art]) add(JY.ARTIFACTS[art].mods, 1);
+    var skinN = Object.keys(save.skins || {}).length;
+    if (skinN) add({ atkPct: skinN, hpPct: skinN }, 1); // 皮肤收集加成
+    var worn = JY.SKINS.filter(function (k) { return k.id === save.skin; })[0];
+    if (worn) add(worn.mods, 1);
     var dex3N = Object.keys(save.dex3 || {}).length;
     if (dex3N) add({ critDmg: dex3N * 2 }, 1); // 神话龙图鉴加成
     var dex2N = Object.keys(save.dex2 || {}).length;
@@ -621,6 +625,16 @@
     });
   };
 
+  E.skinUnlocked = function (save, skin) {
+    if (!skin.condKey) return true;
+    if (skin.condKey === 'dungeon') return ((save.dungeon || {}).clears || 0) >= 1;
+    if (skin.condKey === 'dex2') return Object.keys(save.dex2 || {}).length >= 8;
+    if (skin.condKey === 'dex3') return Object.keys(save.dex3 || {}).length >= 8;
+    return true;
+  };
+  E.heroSprite = function (save) {
+    return save.skin ? 'skin-' + save.skin + '-' + save.cls : JY.CLASSES[save.cls].sprite;
+  };
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -647,6 +661,7 @@
       case 'awaken': return Object.values((save.pet || {}).lv || {}).some(function (lv) { return lv >= 10; }) ? 1 : 0;
       case 'signin': return (save.signin || {}).streak || 0;
       case 'petStar': return Math.max.apply(null, [1].concat(Object.values((save.pet || {}).star || {})));
+      case 'skins': return Object.keys(save.skins || {}).length;
       default: return 0;
     }
   };
@@ -676,7 +691,7 @@
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
-      shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0,
+      shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0, skins: {}, skin: null, silk: 0,
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -718,6 +733,8 @@
     if (!Array.isArray(save.needle.clues)) save.needle.clues = [];
     if (!save.dex3 || typeof save.dex3 !== 'object') save.dex3 = {};
     save.petShards = save.petShards || 0;
+    if (!save.skins || typeof save.skins !== 'object') save.skins = {};
+    save.silk = save.silk || 0;
     if (save.pet && !save.pet.star) save.pet.star = {};
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);

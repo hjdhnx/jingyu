@@ -181,6 +181,52 @@
     });
   };
 
+
+  // 皮肤衣橱：8 套主题，霓裳碎片兑换
+  JY.Panels.renderSkin = function (el, ctx, spriteImg) {
+    var save = ctx.save;
+    var owned = Object.keys(save.skins || {}).length;
+    var html = '<h4>👗 鲸鱼娘衣橱（' + owned + '/8 · 霓裳碎片 ' + (save.silk || 0) + '）</h4><div class="pets">';
+    JY.SKINS.forEach(function (skin) {
+      var has = save.skins && save.skins[skin.id];
+      var worn = save.skin === skin.id;
+      var unlocked = E.skinUnlocked(save, skin);
+      html += '<div class="pet' + (worn ? ' active' : '') + '">' +
+        spriteImg('skin-' + skin.id + '-' + save.cls, 'pet-img') +
+        '<b>' + skin.name + '</b><span>' + skin.desc + ' · ' + skin.modDesc + '</span>' +
+        '<span class="pet-btns">' + (has
+          ? (worn ? '<button data-skin-off="1">卸下</button>' : '<button data-skin="' + skin.id + '">穿戴</button>')
+          : unlocked
+            ? '<button data-skin-buy="' + skin.id + '">兑换 ' + skin.cost + ' 霓裳碎片</button>'
+            : '<button disabled>🔒 ' + skin.cond + '</button>') + '</span></div>';
+    });
+    el.innerHTML = html + '</div><div class="dex-tip">每收集 1 套攻击/生命+1%；霓裳碎片来自龙宫通关+5、裂缝通关+4</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-skin-buy]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var skin = JY.SKINS.filter(function (k) { return k.id === btn.getAttribute('data-skin-buy'); })[0];
+        if ((save.silk || 0) < skin.cost) { ctx.log('霓裳碎片不足：需 ' + skin.cost + '，现有 ' + (save.silk || 0)); return; }
+        save.silk -= skin.cost;
+        if (!save.skins) save.skins = {};
+        save.skins[skin.id] = 1; save.skin = skin.id;
+        ctx.log('👗 兑换并穿戴皮肤「' + skin.name + '」！收集加成攻击/生命+' + Object.keys(save.skins).length + '%');
+        ctx.persist(); ctx.refresh();
+        if (ctx.onPetChange) ctx.onPetChange();
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-skin]'), function (btn) {
+      btn.addEventListener('click', function () {
+        save.skin = btn.getAttribute('data-skin');
+        ctx.log('👗 换上皮肤！'); ctx.persist(); ctx.refresh();
+        if (ctx.onPetChange) ctx.onPetChange();
+      });
+    });
+    var off = el.querySelector('[data-skin-off]');
+    if (off) off.addEventListener('click', function () {
+      save.skin = null; ctx.persist(); ctx.refresh();
+      if (ctx.onPetChange) ctx.onPetChange();
+    });
+  };
+
   // 每日悬赏面板
   JY.Panels.renderDaily = function (el, ctx) {
     var save = ctx.save;

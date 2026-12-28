@@ -295,6 +295,19 @@ test('宠物升星与等级上限挂钩', () => {
   assert.equal(E.activePet(save).star, 3);
 });
 
+test('皮肤衣橱：8套、收集加成、解锁条件', () => {
+  assert.equal(JY.SKINS.length, 8);
+  const save = E.migrateSave({ v: 7, cls: 'archer', lv: 30, stage: 30, maxStage: 30 });
+  save.skins = { coral: 1, ice: 1 }; save.skin = 'coral';
+  assert.equal(E.heroSprite(save), 'skin-coral-archer');
+  assert.ok(E.mods(save).atkPct >= 2);
+  assert.ok(E.mods(save).expGoldPct >= 5);
+  const dragon = JY.SKINS.filter(k => k.id === 'dragon')[0];
+  assert.equal(E.skinUnlocked(save, dragon), false);
+  save.dungeon = { date: '', left: 0, clears: 1 };
+  assert.equal(E.skinUnlocked(save, dragon), true);
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);
@@ -376,8 +389,8 @@ test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
   assert.equal(rCap.hours, 12);
 });
 
-test('成就 44 个：解锁发奖、不重复发放', () => {
-  assert.equal(JY.ACHIEVEMENTS.length, 44);
+test('成就 46 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 46);
   const save = E.defaultSave(); save.cls = 'warrior';
   save.kills = 100; save.lv = 10;
   const goldBefore = save.gold, stonesBefore = save.stones;

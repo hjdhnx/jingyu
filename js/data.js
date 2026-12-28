@@ -5,7 +5,7 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.6.0';
+  JY.VERSION = '1.6.1';
   JY.EDITION = '双神器';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
@@ -327,7 +327,9 @@
     { id: 'signin7', name: '七日之约', desc: '连续签到 7 天', metric: 'signin', need: 7, gold: 30000, stones: 150 },
     { id: 'end100', name: '深渊百层', desc: '无尽深渊到达 100 层', metric: 'endless', need: 100, gold: 100000, stones: 500 },
     { id: 'petstar3', name: '三星伙伴', desc: '任意伙伴升到 3 星', metric: 'petStar', need: 3, gold: 60000, stones: 300 },
-    { id: 'petstar5', name: '五星传说伙伴', desc: '任意伙伴升到 5 星', metric: 'petStar', need: 5, gold: 200000, stones: 1000 }
+    { id: 'petstar5', name: '五星传说伙伴', desc: '任意伙伴升到 5 星', metric: 'petStar', need: 5, gold: 200000, stones: 1000 },
+    { id: 'skin4', name: '霓裳收藏家', desc: '收集 4 套鲸鱼娘皮肤', metric: 'skins', need: 4, gold: 60000, stones: 300 },
+    { id: 'skin8', name: '衣橱全满', desc: '集齐 8 套鲸鱼娘皮肤', metric: 'skins', need: 8, gold: 200000, stones: 1000 }
   ];
 
 
@@ -435,6 +437,19 @@
     { name: '南海龙王·敖钦', sprite: 'dragon-aoqin' },
     { name: '西海龙王·敖闰', sprite: 'dragon-aorun' },
     { name: '北海龙王·敖顺', sprite: 'dragon-aoshun' }
+  ];
+
+
+  // 鲸鱼娘皮肤衣橱：8 套主题，霓裳碎片特殊兑换，每套收集攻击/生命+1%
+  JY.SKINS = [
+    { id: 'coral', name: '珊瑚公主', cost: 30, desc: '粉色珊瑚裙+贝壳皇冠', mods: { expGoldPct: 5 }, modDesc: '经验/金币+5%' },
+    { id: 'abyss', name: '深渊夜行', cost: 60, desc: '深蓝夜行装+灯笼鱼提灯', mods: { dodge: 3 }, modDesc: '闪避+3%' },
+    { id: 'dragon', name: '龙宫华服', cost: 100, desc: '红金龙纹华服+龙角发饰', mods: { bossPct: 3 }, modDesc: '副本/Boss增伤+3%', cond: '通关龙宫副本', condKey: 'dungeon' },
+    { id: 'flame', name: '烛龙炎舞', cost: 100, desc: '火焰羽衣+烛龙尾饰', mods: { critDmg: 10 }, modDesc: '暴伤+10%' },
+    { id: 'ice', name: '北海冰雪', cost: 80, desc: '冰蓝毛绒斗篷+雪花发卡', mods: { hpPct: 5 }, modDesc: '生命+5%' },
+    { id: 'neon', name: '异次元霓虹', cost: 120, desc: '数码赛博霓虹外套+耳机', mods: { skillPct: 5 }, modDesc: '技能伤害+5%', cond: '点亮全部数码图鉴', condKey: 'dex2' },
+    { id: 'golden', name: '黄金鲸歌', cost: 200, desc: '金色礼服+黄金鲸尾', mods: { expGoldPct: 10 }, modDesc: '经验/金币+10%' },
+    { id: 'yaochi', name: '瑶池仙子', cost: 300, desc: '仙气飘带+蟠桃花饰', mods: { atkPct: 5, hpPct: 5 }, modDesc: '攻击/生命+5%', cond: '集齐神话龙图鉴', condKey: 'dex3' }
   ];
 
   // 神魔岛·龙宫副本：30 关解锁，每日 3 次，五连战 Boss，通关大奖

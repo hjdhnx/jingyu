@@ -219,6 +219,7 @@
       '<div class="bag" id="jy-bag"></div></div>' +
       '<div class="panel" id="jy-daily"></div>' +
       '<div class="panel" id="jy-pet"></div>' +
+      '<div class="panel" id="jy-skin"></div>' +
       '<div class="panel" id="jy-dungeon"></div>' +
       '<div class="panel" id="jy-growth"></div>' +
       '<div class="panel" id="jy-dex"></div>' +
@@ -227,7 +228,7 @@
       '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'pearls', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'equip-best', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -356,7 +357,7 @@
     el.arena.innerHTML = '<div class="arena-bg" id="jy-arenabg" style="background-image:url(' + asset('bg-reef') + ')"></div>' + bubbles +
       '<div class="zone" id="jy-zone"></div><div class="combo" id="jy-combo"></div>' +
       '<div class="stagectl"><button id="jy-prev">‹</button><span id="jy-stage"></span><button id="jy-next">›</button></div>' +
-      '<div class="fighter hero" id="jy-hero"><div>' + spriteImg(c.sprite, 'hero-img') + '</div>' +
+      '<div class="fighter hero" id="jy-hero"><div>' + spriteImg(E.heroSprite(save), 'hero-img') + '</div>' +
       '<div class="fname">' + c.name + ' Lv' + save.lv + '</div><div class="shieldtag" id="jy-shield"></div>' +
       '<div class="hpbar"><i id="jy-herohp"></i></div><div class="hpnum" id="jy-heronum"></div></div>' +
       (E.activePet(save) ? '<div class="pet-fighter" id="jy-petfighter">' +
@@ -606,6 +607,7 @@
     JY.Panels.renderAchievements(el.ach, panelCtx);
     if (el.dex) JY.Panels.renderDex(el.dex, panelCtx, spriteImg);
     if (el.pet) JY.Panels.renderPet(el.pet, panelCtx, spriteImg);
+    if (el.skin) JY.Panels.renderSkin(el.skin, panelCtx, spriteImg);
     if (el.daily) JY.Panels.renderDaily(el.daily, panelCtx);
     if (el.dungeon) JY.Panels.renderDungeon(el.dungeon, panelCtx, spriteImg);
   }
@@ -1066,7 +1068,7 @@
         save.stones += JY.DUNGEON.clearStones;
         dailyProg('dungeon', 1);
         log('🎉 龙宫通关！珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones);
-        save.petShards = (save.petShards || 0) + 3; log('伙伴碎片+3（现有 ' + save.petShards + '）');
+        save.petShards = (save.petShards || 0) + 3; save.silk = (save.silk || 0) + 5; log('伙伴碎片+3 霓裳碎片+5（现有 ' + save.silk + '）');
         artifactDrop(0.2, 2);
         gearTip('🎉 龙宫通关！东海龙王认输，珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones, 'ok');
       } else {
@@ -1087,7 +1089,7 @@
       B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
       renderHeroHp();
       save.stats.riftClears = (save.stats.riftClears || 0) + 1;
-      save.petShards = (save.petShards || 0) + 2;
+      save.petShards = (save.petShards || 0) + 2; save.silk = (save.silk || 0) + 4;
       artifactDrop(0.1, 1);
     }
     if (inTrial) {
