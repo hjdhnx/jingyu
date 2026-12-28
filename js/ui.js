@@ -438,6 +438,7 @@
     document.getElementById('jy-stage').textContent =
       m.endless ? '深渊' + save.stage + '层' : '第' + save.stage + '关';
     el.mon = document.getElementById('jy-mon');
+    if (el.arena) el.arena.classList.toggle('squad-mode', !!B.mons);
     if (B.mons) {
       el.mon.innerHTML = '<div class="squad">' + B.mons.map(function (x, i) {
         return '<button class="squad-mon' + (i === B.focus ? ' focus' : '') + (x.hp <= 0 ? ' dead' : '') +

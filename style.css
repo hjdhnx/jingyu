@@ -227,13 +227,19 @@
 .jy .pet-arena-img.awakened { width: 72px; height: 72px; filter: drop-shadow(0 0 10px rgba(242,185,60,.9)); }
 
 /* 龙宫小队战 */
-.jy .squad { display: flex; gap: 6px; justify-content: center; }
+.jy .arena.squad-mode { height: 300px; }
+.jy .arena.squad-mode .fighter.hero { left: 2%; width: 96px; }
+.jy .arena.squad-mode .fighter.mon { right: 1%; width: 60%; }
+.jy .arena.squad-mode .pet-fighter { left: 23%; }
+.jy .squad { display: flex; gap: 6px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
 .jy .squad-mon { display: flex; flex-direction: column; align-items: center; gap: 2px;
   background: rgba(0,0,0,.25); border: 2px solid transparent; border-radius: 12px;
-  padding: 6px 4px; color: #fff; cursor: pointer; max-width: 31%; }
+  padding: 6px 4px; color: #fff; cursor: pointer; flex: 1 1 0; min-width: 64px; max-width: 110px; }
+.jy .squad-mon:nth-child(2) { transform: translateY(10px); }
 .jy .squad-mon.focus { border-color: #f2b93c; box-shadow: 0 0 10px rgba(242,185,60,.7); }
 .jy .squad-mon.dead { opacity: .3; filter: grayscale(1); }
-.jy .squad-img { width: 72px; height: 72px; object-fit: contain; }
-.jy .squad-mon .fname { font-size: 12px; font-weight: 700; }
+.jy .squad-img { width: 64px; height: 64px; object-fit: contain; }
+.jy .squad-mon .fname { font-size: 12px; font-weight: 700; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .jy .role-tag { font-size: 11px; color: #ffe08a; }
 .jy .squad-mon .hpbar { width: 100%; }
