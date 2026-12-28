@@ -107,7 +107,7 @@
     renderArena(); renderMonster();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  var dndUntil = 0, dndSkipped = 0;
+  var dndUntil = 0, dndSkipped = 0, dndBagged = 0, dndDec = 0, dndStones = 0;
   function dndActive() { return Date.now() < dndUntil; }
   function maybeRift() {
     if (save.stage < JY.RIFT.minStage || B.mons || B.dungeonIdx >= 0) return;
@@ -262,14 +262,14 @@
     });
     el.dnd.addEventListener('click', function () {
       if (dndActive()) { dndUntil = 0; log('🔔 免打扰已关闭'); }
-      else { dndUntil = Date.now() + 120000; dndSkipped = 0; log('🔕 免打扰开启 2 分钟：奇遇/裂缝弹窗自动跳过，安心整理'); }
+      else { dndUntil = Date.now() + 120000; dndSkipped = 0; dndBagged = 0; dndDec = 0; dndStones = 0; log('🔕 免打扰开启 2 分钟：奇遇/裂缝弹窗自动跳过，安心整理'); }
       renderControls();
     });
     setInterval(function () {
       if (!el.dnd) return;
       if (dndUntil && !dndActive()) {
         dndUntil = 0;
-        log('🔔 免打扰结束' + (dndSkipped ? '，期间跳过 ' + dndSkipped + ' 个弹窗' : ''));
+        log('🔔 免打扰结束：跳过弹窗 ' + dndSkipped + '，自动入包 ' + dndBagged + ' 件，自动分解 ' + dndDec + ' 件（强化石+' + dndStones + '）');
         gearTip('🔔 免打扰结束，奇遇/裂缝恢复弹出', 'ok');
       }
       renderDnd();
@@ -1077,6 +1077,23 @@
         // 自动出售也显示在装备下方常驻框（强化面板开着时不打扰），免得掉装像没掉一样
         if (!enhArmed) gearTip('掉落并自动出售：' + item.name + '（' + JY.RARITIES[item.rarity].name +
           '），金币 +' + E.sellPrice(item) + '。想留装备可在下方调高自动出售门槛', 'ok');
+      } else if (dndActive()) {
+        // 免打扰：掉装不弹窗，有空位入包，满包分解（贵重装分解背包最差件腾位）
+        if (save.bag.length < JY.BALANCE.bagCap) {
+          save.bag.push(item); dndBagged++;
+          log('🔕 免打扰自动入包：' + item.name + '（' + JY.RARITIES[item.rarity].name + '）');
+        } else if (item.rarity >= 4 && save.bag.length) {
+          save.bag.sort(function (a, b) { return E.gearScore(a) - E.gearScore(b); });
+          var worst = save.bag.shift();
+          var ws = E.decomposeStones(worst);
+          save.stones += ws; dndDec++; dndStones += ws;
+          save.bag.push(item); dndBagged++;
+          log('🔕 免打扰满包：分解最差件 ' + worst.name + '（石+' + ws + '），贵重装 ' + item.name + ' 入包');
+        } else {
+          var ds = E.decomposeStones(item);
+          save.stones += ds; dndDec++; dndStones += ds;
+          log('🔕 免打扰满包自动分解：' + item.name + '（强化石+' + ds + '）');
+        }
       } else {
         if (B.pendingLoot) addToBag(B.pendingLoot);
         B.pendingLoot = item;
