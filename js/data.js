@@ -325,7 +325,9 @@
     { id: 'golden50', name: '点金之手', desc: '击败 50 只黄金怪', metric: 'golden', need: 50, gold: 100000, stones: 500 },
     { id: 'awaken', name: '伙伴觉醒', desc: '任意伙伴升到 10 级觉醒', metric: 'awaken', need: 1, gold: 40000, stones: 200 },
     { id: 'signin7', name: '七日之约', desc: '连续签到 7 天', metric: 'signin', need: 7, gold: 30000, stones: 150 },
-    { id: 'end100', name: '深渊百层', desc: '无尽深渊到达 100 层', metric: 'endless', need: 100, gold: 100000, stones: 500 }
+    { id: 'end100', name: '深渊百层', desc: '无尽深渊到达 100 层', metric: 'endless', need: 100, gold: 100000, stones: 500 },
+    { id: 'petstar3', name: '三星伙伴', desc: '任意伙伴升到 3 星', metric: 'petStar', need: 3, gold: 60000, stones: 300 },
+    { id: 'petstar5', name: '五星传说伙伴', desc: '任意伙伴升到 5 星', metric: 'petStar', need: 5, gold: 200000, stones: 1000 }
   ];
 
 

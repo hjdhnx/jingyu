@@ -285,6 +285,16 @@ test('新成就 metric 与悬赏过滤', () => {
   }
 });
 
+test('宠物升星与等级上限挂钩', () => {
+  assert.equal(E.petMaxLv(1), 20);
+  assert.equal(E.petMaxLv(5), 60);
+  assert.ok(E.petDamageMult(20, 5) > E.petDamageMult(20, 1) * 1.7);
+  const save = E.migrateSave({ v: 7, cls: 'mage', lv: 30, stage: 30, maxStage: 30 });
+  save.pet = { id: 'clown', lv: { clown: 20 }, star: { clown: 3 } };
+  assert.equal(E.achievementValue(save, 'petStar'), 3);
+  assert.equal(E.activePet(save).star, 3);
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);
@@ -366,8 +376,8 @@ test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
   assert.equal(rCap.hours, 12);
 });
 
-test('成就 42 个：解锁发奖、不重复发放', () => {
-  assert.equal(JY.ACHIEVEMENTS.length, 42);
+test('成就 44 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 44);
   const save = E.defaultSave(); save.cls = 'warrior';
   save.kills = 100; save.lv = 10;
   const goldBefore = save.gold, stonesBefore = save.stones;

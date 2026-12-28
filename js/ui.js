@@ -361,7 +361,7 @@
       '<div class="hpbar"><i id="jy-herohp"></i></div><div class="hpnum" id="jy-heronum"></div></div>' +
       (E.activePet(save) ? '<div class="pet-fighter" id="jy-petfighter">' +
         spriteImg(E.activePet(save).def.sprite, 'pet-arena-img' + (E.activePet(save).lv >= 10 ? ' awakened' : '')) +
-         '<div class="pet-name">' + E.activePet(save).def.name + (E.activePet(save).lv >= 10 ? '·觉醒' : '') + ' Lv' + E.activePet(save).lv +
+         '<div class="pet-name">' + E.activePet(save).def.name + ' ' + '★'.repeat(E.activePet(save).star) + (E.activePet(save).lv >= 10 ? '·觉醒' : '') + ' Lv' + E.activePet(save).lv +
         (B && B.mons && B.petMax > 0 ? '<br>生命 ' + Math.max(0, Math.ceil(B.petHp)) + '/' + B.petMax : '') + '</div></div>' : '') +
       '<div class="fighter mon" id="jy-mon"></div>';
     el.hero = document.getElementById('jy-hero');
@@ -767,7 +767,7 @@
       B.petTimer += dt;
       if (B.petTimer >= 2.8) {
         B.petTimer = 0;
-        var pdmg = Math.max(1, Math.round(st.atk * E.petDamageMult(pet.lv) * B.monster.dmgTakenMult * guardMult()));
+        var pdmg = Math.max(1, Math.round(st.atk * E.petDamageMult(pet.lv, pet.star) * B.monster.dmgTakenMult * guardMult()));
         B.monHp -= pdmg;
         floater('mon', pet.def.name + ' ' + pdmg, 'pet');
         var pf = document.getElementById('jy-petfighter');
@@ -1065,6 +1065,7 @@
         save.stones += JY.DUNGEON.clearStones;
         dailyProg('dungeon', 1);
         log('🎉 龙宫通关！珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones);
+        save.petShards = (save.petShards || 0) + 3; log('伙伴碎片+3（现有 ' + save.petShards + '）');
         artifactDrop(0.2, 2);
         gearTip('🎉 龙宫通关！东海龙王认输，珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones, 'ok');
       } else {
@@ -1085,6 +1086,7 @@
       B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
       renderHeroHp();
       save.stats.riftClears = (save.stats.riftClears || 0) + 1;
+      save.petShards = (save.petShards || 0) + 2;
       artifactDrop(0.1, 1);
     }
     if (inTrial) {

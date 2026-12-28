@@ -64,7 +64,7 @@
     if (adv2) add(adv2.mods, 1);
     if (save.buff && save.buff.killsLeft > 0) add(save.buff.mods, 1);
     var pet = E.activePet(save);
-    if (pet) add(pet.def.passive, pet.lv * (pet.lv >= 10 ? 1.5 : 1)); // 伙伴觉醒：被动x1.5
+    if (pet) add(pet.def.passive, pet.lv * (pet.lv >= 10 ? 1.5 : 1) * (1 + 0.2 * (pet.star - 1)));
     var abyss = E.abyssAffix(save.stage);
     if (abyss && abyss.id === 'swift') { m.spdPct += 15; m.crit += 8; }
     if (abyss && abyss.id === 'blood') m.lifesteal += 10;
@@ -464,10 +464,16 @@
     var def = null;
     JY.PETS.forEach(function (p) { if (p.id === save.pet.id) def = p; });
     if (!def || !E.petUnlocked(save, def)) return null;
-    return { def: def, lv: Math.max(1, (save.pet.lv || {})[def.id] || 1) };
+    return { def: def, lv: Math.max(1, (save.pet.lv || {})[def.id] || 1),
+      star: Math.max(1, (save.pet.star || {})[def.id] || 1) };
   };
-  E.petUpgradeCost = function (lv) { return { pearls: 2 + lv, gold: Math.round(200 * Math.pow(1.35, lv)) }; };
-  E.petDamageMult = function (lv) { return (0.25 + lv * 0.03) * (lv >= 10 ? 1.5 : 1); }; // Lv10觉醒
+  E.petMaxLv = function (star) { return JY.PET_MAX_LV + (star - 1) * 10; }; // 升星抬上限：1星20→5星60
+  E.petStarCost = function (star) { return { pearls: 30 * star, shards: 10 * star }; };
+  E.petUpgradeCost = function (lv) {
+    return { pearls: 2 + lv,
+      gold: Math.round(200 * Math.pow(1.35, Math.min(lv, 20)) * Math.pow(1.15, Math.max(0, lv - 20))) };
+  };
+  E.petDamageMult = function (lv, star) { return (0.25 + lv * 0.03) * (lv >= 10 ? 1.5 : 1) * (1 + 0.2 * ((star || 1) - 1)); };
 
   // ---- 每日悬赏 ----
   E.dailyQuests = function (dateStr, save) {
@@ -638,8 +644,9 @@
       case 'artifact': return (save.gear.weapon && save.gear.weapon.artifact && save.gear.weapon.artifact !== 'needle') ||
         save.bag.some(function (i) { return i.artifact && i.artifact !== 'needle'; }) ? 1 : 0;
       case 'golden': return save.stats.goldenKills || 0;
-      case 'awaken': return Object.keys(save.pets || {}).some(function (k) { return save.pets[k].lv >= 10; }) ? 1 : 0;
+      case 'awaken': return Object.values((save.pet || {}).lv || {}).some(function (lv) { return lv >= 10; }) ? 1 : 0;
       case 'signin': return (save.signin || {}).streak || 0;
+      case 'petStar': return Math.max.apply(null, [1].concat(Object.values((save.pet || {}).star || {})));
       default: return 0;
     }
   };
@@ -669,7 +676,7 @@
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
-      shards: 0, needle: { clues: [], done: false }, dex3: {},
+      shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0,
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -710,6 +717,8 @@
     if (!save.needle || typeof save.needle !== 'object') save.needle = { clues: [], done: false };
     if (!Array.isArray(save.needle.clues)) save.needle.clues = [];
     if (!save.dex3 || typeof save.dex3 !== 'object') save.dex3 = {};
+    save.petShards = save.petShards || 0;
+    if (save.pet && !save.pet.star) save.pet.star = {};
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

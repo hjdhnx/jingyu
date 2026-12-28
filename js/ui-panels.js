@@ -122,26 +122,46 @@
   // 伙伴面板：选择/升级（珍珠+金币）
   JY.Panels.renderPet = function (el, ctx, spriteImg) {
     var save = ctx.save;
-    var html = '<h4>🐾 伙伴（珍珠 ' + (save.pearls || 0) + '）</h4><div class="pets">';
+    var html = '<h4>🐾 伙伴（珍珠 ' + (save.pearls || 0) + ' · 伙伴碎片 ' + (save.petShards || 0) + '）</h4><div class="pets">';
     JY.PETS.forEach(function (pet) {
       var unlocked = E.petUnlocked(save, pet);
       var lv = Math.max(1, (save.pet.lv || {})[pet.id] || 1);
+      var star = Math.max(1, (save.pet.star || {})[pet.id] || 1);
+      var maxLv = E.petMaxLv(star);
       var active = save.pet.id === pet.id;
       html += '<div class="pet' + (active ? ' active' : '') + (unlocked ? '' : ' locked') + '">' +
         (unlocked ? spriteImg(pet.sprite, 'pet-img') : '<span class="dex-q">?</span>') +
         '<b>' + (unlocked ? pet.name + ' · ' + pet.species : '???') + '</b>' +
-        '<span>' + (unlocked ? 'Lv' + lv + (lv >= 10 ? ' ✨觉醒' : '') + ' ' + pet.desc + (lv >= 10 ? '（x1.5）' : lv >= 8 ? '（Lv10觉醒）' : '') : '到达第 ' + pet.unlockStage + ' 关解锁') + '</span>' +
+        '<span>' + (unlocked ? '★'.repeat(star) + ' Lv' + lv + '/' + maxLv + (lv >= 10 ? ' ✨觉醒' : '') + ' ' + pet.desc + (lv >= 10 ? '（x1.5）' : lv >= 8 ? '（Lv10觉醒）' : '') : '到达第 ' + pet.unlockStage + ' 关解锁') + '</span>' +
         (unlocked ? '<span class="pet-btns">' +
           (active ? '<button disabled>出战中</button>' : '<button data-pet="' + pet.id + '">出战</button>') +
-          (lv >= JY.PET_MAX_LV ? '<button disabled>满级</button>'
+          (lv >= maxLv
+            ? (star >= 5 ? '<button disabled>满星满级</button>'
+              : '<button data-petstar="' + pet.id + '">升' + (star + 1) + '星 ' + E.petStarCost(star).pearls + '珍珠+' + E.petStarCost(star).shards + '碎片（上限→' + E.petMaxLv(star + 1) + '）</button>')
             : '<button data-petup="' + pet.id + '">升级 ' + E.petUpgradeCost(lv).pearls + '珍珠+' + E.petUpgradeCost(lv).gold + '金币</button>') +
           '</span>' : '') + '</div>';
     });
-    el.innerHTML = html + '</div><div class="dex-tip">伙伴每 2.8 秒自动攻击（主人攻击的 25%+3%/级）；珍珠来自 Boss、黄金怪与每日悬赏</div>';
+    el.innerHTML = html + '</div><div class="dex-tip">伙伴每 2.8 秒自动攻击；满级可升星抬等级上限（1星20→5星60，每星被动/陪打+20%）；伙伴碎片来自龙宫/裂缝通关</div>';
     Array.prototype.forEach.call(el.querySelectorAll('[data-pet]'), function (btn) {
       btn.addEventListener('click', function () {
         save.pet.id = btn.getAttribute('data-pet');
         ctx.log('伙伴出战！'); ctx.persist(); ctx.refresh();
+        if (ctx.onPetChange) ctx.onPetChange();
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-petstar]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-petstar');
+        var star = Math.max(1, (save.pet.star || {})[id] || 1);
+        var cost = E.petStarCost(star);
+        if (save.pearls < cost.pearls || (save.petShards || 0) < cost.shards) {
+          ctx.log('升星材料不足：需 ' + cost.pearls + ' 珍珠 + ' + cost.shards + ' 伙伴碎片'); return;
+        }
+        save.pearls -= cost.pearls; save.petShards -= cost.shards;
+        if (!save.pet.star) save.pet.star = {};
+        save.pet.star[id] = star + 1;
+        ctx.log('⭐ 伙伴升到 ' + (star + 1) + ' 星！等级上限 ' + E.petMaxLv(star + 1));
+        ctx.persist(); ctx.refresh();
         if (ctx.onPetChange) ctx.onPetChange();
       });
     });
