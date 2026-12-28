@@ -56,6 +56,29 @@
     persist(); spawnMonster(); renderPanels(); renderHeroHp();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  function enterRift() {
+    B.mons = E.riftSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
+    B.focus = 0;
+    B.mons.forEach(function (x, i) { if (x.m.role === 'healer') B.focus = i; });
+    syncFocus();
+    var pet = E.activePet(save);
+    B.petMax = pet ? Math.round(stats().hp * 0.5 + pet.lv * 200) : 0;
+    B.petHp = B.petMax;
+    B.healTimer = 0; B.stun = 0; B.bossEnraged = false;
+    log('🌌 进入异次元海域！' + B.mons.length + ' 只数码怪兽围上来，集火 ' + B.monster.name + '（死了掉一关！）');
+    renderArena(); renderMonster();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function maybeRift() {
+    if (save.stage < JY.RIFT.minStage || B.mons || B.dungeonIdx >= 0) return;
+    if (Math.random() >= JY.RIFT.chance) return;
+    JY.Panels.queueChoice('🌌 空间裂缝出现！',
+      ['海面撕开一道裂缝，异次元海域的气息涌出。里面有数码怪兽和意想不到的奖励，但强度按当前关+5，死了会掉一关进度。'],
+      [
+        { text: '进入秘境（1-4 只数码怪兽）', onPick: function () { enterRift(); } },
+        { text: '绕开裂缝，继续推关', onPick: function () { log('绕开了空间裂缝'); } }
+      ]);
+  }
   function spawnMonster() {
     if (B.dungeonIdx >= 0) {
       B.mons = E.dungeonWave(save, B.dungeonIdx).map(function (m) {
@@ -317,6 +340,13 @@
     B.mons[B.focus].hp = 0;
     var down = B.monster;
     save.kills++;
+    if (JY.DIGI_SPECIES[down.sprite]) {
+      if (!save.dex2[down.sprite]) {
+        save.dex2[down.sprite] = 1;
+        gearTip('🌌 数码图鉴点亮「' + JY.DIGI_SPECIES[down.sprite][0] + '」技能伤害永久+0.5%！', 'ok');
+        renderControls();
+      } else save.dex2[down.sprite]++;
+    }
     if (JY.SPECIES[down.sprite] && !save.dex[down.sprite]) {
       save.dex[down.sprite] = 1; dailyProg('dex');
       gearTip('📖 图鉴点亮「' + JY.SPECIES[down.sprite][0] + '」：' + JY.SPECIES[down.sprite][1], 'ok');
@@ -886,11 +916,12 @@
       }
     } else B.noLoot++;
     var inDungeon = typeof m.dungeonIdx === 'number';
-    if (inDungeon) B.mons = null;
+    var inRift = !!m.rift;
+    if (inDungeon || inRift) B.mons = null;
     var wasFinalBoss = !inDungeon && save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
     var advanced = false;
-    if (inDungeon) {
-      // 副本内不推进关卡
+    if (inDungeon || inRift) {
+      // 副本/秘境内不推进关卡
     } else if (save.lockStage && !wasFinalBoss) {
       // 锁关刷怪：胜利不前进，也不回满（同关连刷靠吸血/技能续航）
     } else if (save.stage < save.maxStage) {
@@ -946,8 +977,18 @@
         renderHeroHp();
       }
     }
+    if (inRift) {
+      var rPearls = 3 + Math.floor(Math.random() * 6);
+      var rStones = 20 + Math.floor(Math.random() * 31);
+      save.pearls = (save.pearls || 0) + rPearls;
+      save.stones += rStones;
+      log('🌌 秘境通关！意想不到的奖励：珍珠+' + rPearls + ' 强化石+' + rStones);
+      gearTip('🌌 异次元秘境通关！珍珠+' + rPearls + ' 强化石+' + rStones, 'ok');
+      B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
+      renderHeroHp();
+    }
     persist(); renderTop(); renderPanels(); checkAchievements();
-    if (!inDungeon) maybeEvent();
+    if (!inDungeon && !inRift) { maybeEvent(); maybeRift(); }
     B.monHp = 0; renderMonHp();
     B.respawnAt = Date.now() + 650;
   }
@@ -1012,6 +1053,9 @@
     if (B.dungeonIdx >= 0) {
       log('龙宫挑战失败……被送回海面，生命回满');
       B.dungeonIdx = -1; B.mons = null;
+    } else if (B.monster && B.monster.rift) {
+      B.mons = null;
+      log('🌌 在异次元秘境倒下了……被裂缝吐回海面，关卡进度掉一关！');
     } else log('倒下了……退回上一关，生命回满再战');
     if (JY.Sound) JY.Sound.death();
     if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && typeof B.monster.dungeonIdx === 'number')) save.stage--;

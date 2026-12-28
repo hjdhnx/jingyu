@@ -223,6 +223,18 @@ test('神魔岛：80级上限、二转、龙宫副本', () => {
   assert.ok(E.dungeonWave(save, 3).some(m => m.role === 'assassin'));
 });
 
+test('异次元裂缝：1-4只数码怪兽、数码图鉴加成', () => {
+  assert.equal(Object.keys(JY.DIGI_SPECIES).length, 8);
+  const save = E.migrateSave({ v: 6, cls: 'mage', lv: 35, stage: 50, maxStage: 50 });
+  for (let i = 0; i < 20; i++) {
+    const w = E.riftSquad(save);
+    assert.ok(w.length >= 1 && w.length <= 4);
+    assert.ok(w.every(m => m.rift && JY.DIGI_SPECIES[m.sprite]));
+  }
+  save.dex2 = { 'digi-gear': 1, 'digi-pixel': 2 };
+  assert.ok(E.mods(save).skillPct >= 1);
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);

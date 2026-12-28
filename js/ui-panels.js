@@ -246,7 +246,26 @@
           '<span>' + JY.SPECIES[k][0] + '</span><i>×' + save.dex[k] + '</i></button>'
         : '<button class="dex-cell locked" data-dex="' + k + '"><span class="dex-q">?</span><span>???</span></button>';
     });
+    var keys2 = Object.keys(JY.DIGI_SPECIES);
+    var got2 = keys2.filter(function (k) { return save.dex2 && save.dex2[k]; }).length;
+    html += '</div><h4 style="margin-top:12px">🌌 异次元数码图鉴（' + got2 + ' / ' + keys2.length + '）</h4>' +
+      '<div class="dex-tip">战斗中随机出现空间裂缝，进入秘境打死数码怪兽点亮，每种技能伤害+0.5%</div><div class="dex">';
+    keys2.forEach(function (k) {
+      var seen = save.dex2 && save.dex2[k];
+      html += seen
+        ? '<button class="dex-cell" data-dex2="' + k + '">' + spriteImg(k, 'dex-img') +
+          '<span>' + JY.DIGI_SPECIES[k][0] + '</span><i>×' + save.dex2[k] + '</i></button>'
+        : '<button class="dex-cell locked" data-dex2="' + k + '"><span class="dex-q">?</span><span>???</span></button>';
+    });
     el.innerHTML = html + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-dex2]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var k = btn.getAttribute('data-dex2');
+        var tip = el.querySelector('#jy-dex-tip');
+        if (save.dex2 && save.dex2[k]) tip.textContent = '「' + JY.DIGI_SPECIES[k][0] + '」' + JY.DIGI_SPECIES[k][1];
+        else tip.textContent = '？？？异次元数码怪兽——等空间裂缝出现时进去打死它点亮';
+      });
+    });
     Array.prototype.forEach.call(el.querySelectorAll('[data-dex]'), function (btn) {
       btn.addEventListener('click', function () {
         var k = btn.getAttribute('data-dex');

@@ -68,6 +68,8 @@
     var abyss = E.abyssAffix(save.stage);
     if (abyss && abyss.id === 'swift') { m.spdPct += 15; m.crit += 8; }
     if (abyss && abyss.id === 'blood') m.lifesteal += 10;
+    var dex2N = Object.keys(save.dex2 || {}).length;
+    if (dex2N) add({ skillPct: dex2N * 0.5 }, 1); // 数码图鉴加成
     var dexN = Object.keys(save.dex || {}).length;
     if (dexN) add({ atkPct: dexN * 0.25, hpPct: dexN * 0.25 }, 1); // 图鉴收集加成
     var counts = E.setCounts(save);
@@ -530,6 +532,36 @@
     });
   };
 
+  // ---- 异次元裂缝：随机 1-4 只数码怪兽小队，强度按当前关+5，奖励丰厚
+  E.riftSquad = function (save, rng) {
+    rng = rng || Math.random;
+    var stage = save.stage + 5;
+    var base = E.monsterFor(stage, function () { return 0.5; });
+    var keys = Object.keys(JY.DIGI_SPECIES);
+    var roles = ['tank', 'dps', 'healer', 'assassin'];
+    var count = 1 + Math.floor(rng() * 4);
+    var roleStat = {
+      tank: { hp: 3.2, atk: 0.7, spd: 0.75 }, dps: { hp: 1.3, atk: 1.7, spd: 1.0 },
+      healer: { hp: 1.1, atk: 0.5, spd: 0.8 }, assassin: { hp: 1.2, atk: 1.35, spd: 1.25 }
+    };
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var sprite = keys[Math.floor(rng() * keys.length)];
+      var role = roles[Math.floor(rng() * roles.length)];
+      var rs = roleStat[role];
+      out.push({
+        name: JY.DIGI_SPECIES[sprite][0], sprite: sprite, role: role,
+        zone: '异次元海域·裂缝秘境', filter: 'hue-rotate(60deg) saturate(1.4)',
+        boss: false, elite: true, golden: false, endless: false, stage: stage,
+        affixes: [], abyss: null, rift: true,
+        hp: Math.round(base.hp * 0.28 * rs.hp), atk: Math.round(base.atk * 0.55 * rs.atk),
+        def: base.def, exp: Math.round(base.exp * 2), gold: Math.round(base.gold * 2),
+        spd: rs.spd, dmgTakenMult: 1
+      });
+    }
+    return out;
+  };
+
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -571,7 +603,7 @@
       buff: null, eventIn: 12, dex: {}, pearls: 0,
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
-      dungeon: { date: '', left: 0, clears: 0 }, adv2: null,
+      dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {},
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -606,6 +638,7 @@
     if (!save.signin || typeof save.signin !== 'object') save.signin = { last: '', streak: 0 };
     if (!save.dungeon || typeof save.dungeon !== 'object') save.dungeon = { date: '', left: 0, clears: 0 };
     if (save.adv2 === undefined) save.adv2 = null;
+    if (!save.dex2 || typeof save.dex2 !== 'object') save.dex2 = {};
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);
