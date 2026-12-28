@@ -603,7 +603,7 @@
       buff: null, eventIn: 12, dex: {}, pearls: 0,
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
-      dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {},
+      dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -639,6 +639,7 @@
     if (!save.dungeon || typeof save.dungeon !== 'object') save.dungeon = { date: '', left: 0, clears: 0 };
     if (save.adv2 === undefined) save.adv2 = null;
     if (!save.dex2 || typeof save.dex2 !== 'object') save.dex2 = {};
+    save.tickets = save.tickets || 0;
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

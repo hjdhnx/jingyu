@@ -16,7 +16,7 @@
 
 ## 铁律
 
-1. 零依赖、零构建；美术素材只放压缩 WebP（`assets/`，单张 < 80KB），仓库体积 < 2MB。
+1. 零依赖、零构建；美术素材只放压缩 WebP（`assets/`，单张 < 80KB），仓库体积 < 10MB（主人 2026-12-28 放宽，不要太限制大小）。
    美术管线：AI 生成精灵表放 `art-src/`（不入仓库）→ `python3 tools/slice-assets.py` 切图抠图 → `assets/`（本地原图）→ `node tools/build-assets-data.mjs` 编码为 `js/assets-data.js`（纯文本，随代码入 GitHub 仓库；连接器快照推送不支持二进制）。
    当前画风：Q 版卡通（主人 2026-12-26 选定，否决了代码画的占位小人）。
 2. 改 engine 必须同步加/改 `tests/engine.test.mjs`，`node --test` 全绿才提交。

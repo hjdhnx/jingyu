@@ -46,13 +46,16 @@
   function stats() { return E.totalStats(save); }
   function enterDungeon() {
     var st = E.dungeonState(save, panelCtx.today());
-    if (save.maxStage < JY.DUNGEON.unlockStage || st.left <= 0 || B.dungeonIdx >= 0) return;
-    st.left--; B.dungeonIdx = 0;
+    if (save.maxStage < JY.DUNGEON.unlockStage || B.dungeonIdx >= 0) return;
+    if (st.left > 0) st.left--;
+    else if (save.tickets > 0) { save.tickets--; log('🎫 使用挑战券进入龙宫（剩余 ' + save.tickets + ' 张）'); }
+    else return;
+    B.dungeonIdx = 0;
     B.heroHp = stats().hp; B.poisonT = 0;
     var pet = E.activePet(save);
     B.petMax = pet ? Math.round(stats().hp * 0.5 + pet.lv * 200) : 0;
     B.petHp = B.petMax;
-    log('🐉 进入龙宫副本！小队战：点怪切换集火，先杀奶妈/刺客，肉盾在场队友减伤50%');
+    log('🐉 进入龙宫副本！今日剩余 ' + st.left + ' 次，挑战券 ' + (save.tickets || 0) + ' 张');
     persist(); spawnMonster(); renderPanels(); renderHeroHp();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -340,6 +343,10 @@
     B.mons[B.focus].hp = 0;
     var down = B.monster;
     save.kills++;
+    if (JY.DIGI_SPECIES[down.sprite] && Math.random() < 0.15) {
+      save.tickets = (save.tickets || 0) + 1;
+      gearTip('🎫 数码怪兽掉落龙宫挑战券 ×1（现有 ' + save.tickets + ' 张）', 'ok');
+    }
     if (JY.DIGI_SPECIES[down.sprite]) {
       if (!save.dex2[down.sprite]) {
         save.dex2[down.sprite] = 1;
@@ -865,6 +872,12 @@
     if (m.elite || m.boss) dailyProg('boss');
     if (m.golden) dailyProg('golden');
     var pearlGain = (m.boss ? 2 : 0) + (m.golden ? 3 : 0);
+    // 副本挑战券：普通怪 1.5% 掉落（副本/秘境内不掉普通券，数码怪在 monDownCheck 高概率掉）
+    if (typeof m.dungeonIdx !== 'number' && !m.rift && Math.random() < 0.015) {
+      save.tickets = (save.tickets || 0) + 1;
+      gearTip('🎫 掉落龙宫挑战券 ×1（现有 ' + save.tickets + ' 张，副本次数用完可用券继续打）', 'ok');
+      log('🎫 掉落龙宫挑战券！现有 ' + save.tickets + ' 张');
+    }
     if (pearlGain) save.pearls = (save.pearls || 0) + pearlGain;
     var dexMsg = '';
     var sp = JY.SPECIES[m.sprite];

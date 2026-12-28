@@ -214,7 +214,7 @@
     var st = E.dungeonState(save, ctx.today());
     var unlocked = save.maxStage >= JY.DUNGEON.unlockStage;
     var html = '<h4>🐉 神魔岛·龙宫副本（今日剩余 ' + st.left + '/' + JY.DUNGEON.attemptsPerDay +
-      ' 次 · 已通关 ' + st.clears + ' 次）</h4><div class="pets">';
+      ' 次 · 🎫挑战券 ' + (save.tickets || 0) + ' 张 · 已通关 ' + st.clears + ' 次）</h4><div class="pets">';
     JY.DUNGEON.waves.forEach(function (wave, i) {
       html += '<div class="pet">' + spriteImg(wave[wave.length - 1].sprite, 'pet-img') +
         '<b>第' + (i + 1) + '波</b><span>' + wave.map(function (b) {
@@ -224,7 +224,9 @@
     html += '</div><div class="dex-tip">小队战：点怪切换集火顺序。肉盾在场队友减伤50%，奶妈每4秒回血，刺客绕后打宠物，脆皮输出伤害高——先打谁想清楚。战间回复30%，通关奖励珍珠+' +
       JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones + '，每只 Boss 必掉装备</div>' +
       (unlocked
-        ? '<button class="primary" data-dungeon="1"' + (st.left > 0 ? '' : ' disabled') + '>进入龙宫挑战</button>'
+        ? '<button class="primary" data-dungeon="1"' + (st.left > 0 || save.tickets > 0 ? '' : ' disabled') + '>' +
+          (st.left > 0 ? '进入龙宫挑战' : '用挑战券进入（' + (save.tickets || 0) + ' 张）') + '</button>' +
+          '<div class="dex-tip">挑战券：普通怪 1.5% 掉落，异次元数码怪兽 15% 掉落</div>'
         : '<div class="empty">到达第 ' + JY.DUNGEON.unlockStage + ' 关解锁（当前最高 ' + save.maxStage + ' 关）</div>');
     el.innerHTML = html;
     var btn = el.querySelector('[data-dungeon]');

@@ -10,10 +10,10 @@ jobs:
           node-version: 22
       - name: 引擎单测
         run: node --test
-      - name: 体积预算检查（仓库 < 4.5MB，含48种图鉴美术与SDK）
+      - name: 体积预算检查（仓库 < 10MB）
         run: |
           size=$(du -sb --exclude=.git . | cut -f1)
           echo "repo size: $size bytes"
-          test "$size" -lt 4718592
+          test "$size" -lt 10485760
       - name: 卡片原型可构建
         run: node tools/build-widget.mjs
