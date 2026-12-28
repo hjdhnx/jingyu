@@ -271,3 +271,12 @@
 .jy .controls button { white-space:nowrap; }
 .jy .hpbar { height:12px; }
 .jy .hpnum { font-variant-numeric:tabular-nums; font-weight:700; }
+.jy .fighter .fname { background:rgba(10,50,80,.55); border-radius:99px; padding:2px 12px; display:inline-block; }
+.jy .hpnum { background:rgba(10,50,80,.55); color:#fff; border-radius:99px; padding:1px 10px; display:inline-block; margin-top:3px; }
+.jy .shieldtag { color:#eaf6ff; text-shadow:0 1px 3px rgba(0,40,70,.7); font-weight:700; }
+.jy .skill { background:linear-gradient(180deg,#ffffff,#eef7fd); border:1.5px solid #cfe3ef; }
+.jy .skill.ready { border-color:#1593c4; background:linear-gradient(180deg,#e8f7ff,#d2efff); }
+.jy .skill.ult { border-color:#f2c94c; background:linear-gradient(180deg,#fff8e1,#ffeec2); }
+.jy .arena::after { content:''; position:absolute; left:0; right:0; bottom:0; height:90px;
+  background:linear-gradient(180deg,transparent,rgba(8,45,75,.35)); pointer-events:none; }
+.jy .fighter { z-index:2; }
