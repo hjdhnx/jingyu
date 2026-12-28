@@ -22,6 +22,17 @@
         html += '<div class="adv-cur"><b>' + adv.name + '</b><span>' + adv.desc + '</span>' +
           '<button id="jy-adv-reset">重置转职（' + E.advResetCost(save) + ' 金币）</button></div>';
       }
+      var adv2 = E.advancement2(save);
+      html += '<h4 style="margin-top:12px">二次转职（50 级解锁）</h4>';
+      if (save.lv < 50) {
+        html += '<div class="empty">达到 50 级后可二次转职（当前 Lv' + save.lv + '，等级上限 80）</div>';
+      } else if (!adv2) {
+        html += '<div class="adv-row">' + (JY.CLASSES[save.cls].adv2 || []).map(function (a) {
+          return '<button class="adv-card" data-adv2="' + a.id + '"><b>' + a.name + '</b><span>' + a.desc + '</span></button>';
+        }).join('') + '</div>';
+      } else {
+        html += '<div class="adv-cur"><b>' + adv2.name + '</b><span>' + adv2.desc + '</span></div>';
+      }
       var pts = E.talentPoints(save), spent = E.talentSpent(save);
       html += '<h4 style="margin-top:12px">天赋（可用 ' + (pts - spent) + ' / ' + pts + ' 点）' +
         (spent ? ' <button id="jy-talent-reset" class="mini">重置天赋</button>' : '') + '</h4><div class="talents">';
@@ -67,6 +78,15 @@
           ctx.persist(); ctx.refresh();
         });
       }
+      Array.prototype.forEach.call(el.querySelectorAll('[data-adv2]'), function (btn) {
+        btn.addEventListener('click', function () {
+          save.adv2 = btn.getAttribute('data-adv2');
+          var a = E.advancement2(save);
+          ctx.log('二次转职为「' + a.name + '」！');
+          if (JY.Sound) JY.Sound.levelup();
+          ctx.persist(); ctx.refresh();
+        });
+      });
       Array.prototype.forEach.call(el.querySelectorAll('[data-talent]'), function (btn) {
         btn.addEventListener('click', function () {
           var id = btn.getAttribute('data-talent');
@@ -188,6 +208,27 @@
     });
   };
 
+  // 龙宫副本面板
+  JY.Panels.renderDungeon = function (el, ctx, spriteImg) {
+    var save = ctx.save;
+    var st = E.dungeonState(save, ctx.today());
+    var unlocked = save.maxStage >= JY.DUNGEON.unlockStage;
+    var html = '<h4>🐉 神魔岛·龙宫副本（今日剩余 ' + st.left + '/' + JY.DUNGEON.attemptsPerDay +
+      ' 次 · 已通关 ' + st.clears + ' 次）</h4><div class="pets">';
+    JY.DUNGEON.bosses.forEach(function (b, i) {
+      html += '<div class="pet">' + spriteImg(b.sprite, 'pet-img') +
+        '<b>' + (i + 1) + '. ' + b.name + '</b></div>';
+    });
+    html += '</div><div class="dex-tip">五连战 Boss（战间回复 30%），通关奖励珍珠+' +
+      JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones + '，每只 Boss 必掉装备</div>' +
+      (unlocked
+        ? '<button class="primary" data-dungeon="1"' + (st.left > 0 ? '' : ' disabled') + '>进入龙宫挑战</button>'
+        : '<div class="empty">到达第 ' + JY.DUNGEON.unlockStage + ' 关解锁（当前最高 ' + save.maxStage + ' 关）</div>');
+    el.innerHTML = html;
+    var btn = el.querySelector('[data-dungeon]');
+    if (btn) btn.addEventListener('click', function () { if (ctx.onEnterDungeon) ctx.onEnterDungeon(); });
+  };
+
   // 海洋生物图鉴：48 种，打过解锁，点开看科普；未解锁显示剪影
   JY.Panels.renderDex = function (el, ctx, spriteImg) {
     var save = ctx.save;
@@ -209,7 +250,7 @@
         var k = btn.getAttribute('data-dex');
         var tip = el.querySelector('#jy-dex-tip');
         if (save.dex && save.dex[k]) tip.textContent = '「' + JY.SPECIES[k][0] + '」' + JY.SPECIES[k][1];
-        else tip.textContent = '？？？打死它才能点亮图鉴——去更深的海域找找吧（无尽深渊有全部 48 种）';
+        else tip.textContent = '？？？打死它才能点亮图鉴——去更深的海域找找吧（无尽深渊与龙宫有全部 56 种）';
       });
     });
   };

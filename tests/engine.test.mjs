@@ -13,11 +13,11 @@ function seeded(seed) {
   return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 }
 
-test('四职业齐全，各有 4 个技能（含 20 级大招）与 2 个转职分支', () => {
+test('四职业齐全，各有 5 个技能（含大招/神魔技）与一转二转分支', () => {
   assert.deepEqual(Object.keys(JY.CLASSES).sort(), ['archer', 'mage', 'priest', 'warrior']);
   for (const c of Object.values(JY.CLASSES)) {
-    assert.equal(c.skills.length, 4);
-    assert.deepEqual(c.skills.map(s => s.unlock), [1, 3, 5, 20]);
+    assert.equal(c.skills.length, 5);
+    assert.deepEqual(c.skills.map(s => s.unlock), [1, 3, 5, 20, 55]);
     assert.ok(c.skills[3].ult);
     assert.equal(c.adv.length, 2);
   }
@@ -35,14 +35,14 @@ test('6 区域 × 10 关 = 60 关，剧情与套装齐全', () => {
   assert.ok(JY.ENDING.length >= 2);
 });
 
-test('升级曲线、连升与 50 级上限', () => {
+test('升级曲线、连升与 80 级上限', () => {
   const save = E.defaultSave(); save.cls = 'warrior';
   assert.ok(E.expNeed(2) > E.expNeed(1));
   const ups = E.gainExp(save, E.expNeed(1) + E.expNeed(2) + 5);
   assert.equal(ups, 2); assert.equal(save.lv, 3); assert.equal(save.exp, 5);
-  save.lv = 49; save.exp = 0;
+  save.lv = 79; save.exp = 0;
   E.gainExp(save, 1e9);
-  assert.equal(save.lv, 50); assert.equal(save.exp, 0);
+  assert.equal(save.lv, 80); assert.equal(save.exp, 0);
   assert.equal(E.gainExp(save, 1000), 0);
 });
 
@@ -95,7 +95,7 @@ test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底�
 
 test('深海奇遇：选项/结算/增益进 mods，存档 v3 迁移', () => {
   const save = E.migrateSave({ v: 2, cls: 'warrior', lv: 41, stage: 52, maxStage: 52, gold: 99999 });
-  assert.equal(save.v, 6);
+  assert.equal(save.v, 7);
   assert.ok(save.eventIn > 0 && save.buff === null && save.stats.events === 0);
   for (const ev of JY.EVENTS) {
     const opts = E.eventOptions(save, ev);
@@ -126,8 +126,8 @@ test('装备洗练保留主属性与强化，战力为正', () => {
   assert.ok(E.powerScore(save) > 0);
 });
 
-test('图鉴 48 种：每区 8 种、无尽全图鉴、点亮加属性、黄金怪', () => {
-  assert.equal(Object.keys(JY.SPECIES).length, 48);
+test('图鉴 56 种：每区 8 种、无尽全图鉴、点亮加属性、黄金怪', () => {
+  assert.equal(Object.keys(JY.SPECIES).length, 56);
   for (const z of JY.ZONES) {
     assert.equal(z.monsters.length, 8);
     for (const m of z.monsters) assert.ok(JY.SPECIES[m.sprite], m.sprite);
@@ -151,7 +151,7 @@ test('图鉴 48 种：每区 8 种、无尽全图鉴、点亮加属性、黄金�
 
 test('伙伴：解锁/被动/升级成本，每日悬赏确定性与领取', () => {
   const save = E.migrateSave({ v: 4, cls: 'archer', lv: 10, stage: 10, maxStage: 10 });
-  assert.equal(save.v, 6);
+  assert.equal(save.v, 7);
   assert.equal(save.pearls, 0);
   assert.ok(E.petUnlocked(save, JY.PETS[0]));
   assert.ok(!E.petUnlocked(save, JY.PETS[5]));
@@ -182,7 +182,7 @@ test('深渊赛季词缀轮换、七日签到、伙伴觉醒', () => {
   assert.equal(E.abyssAffix(121).id, 'tide');
   assert.ok(E.lootChance(75, false, false) >= E.lootChance(65, false, false)); // 狂暴季+15%（可能触顶）
   const save = E.migrateSave({ v: 5, cls: 'archer', lv: 40, stage: 105, maxStage: 105 });
-  assert.equal(save.v, 6);
+  assert.equal(save.v, 7);
   assert.ok(E.mods(save).crit >= 8); // 疾风季
   const r1 = E.claimSignin(save, '2026-12-28', '2026-12-27');
   assert.equal(r1.day, 1);
@@ -190,6 +190,28 @@ test('深渊赛季词缀轮换、七日签到、伙伴觉醒', () => {
   assert.equal(E.claimSignin(save, '2026-12-29', '2026-12-28').day, 2);
   assert.equal(E.claimSignin(save, '2026-12-31', '2026-12-30').day, 1); // 断签重置
   assert.ok(E.petDamageMult(10) > E.petDamageMult(9) * 1.4);
+});
+
+test('神魔岛：80级上限、二转、龙宫副本', () => {
+  assert.equal(JY.BALANCE.maxLv, 80);
+  for (const k in JY.CLASSES) {
+    assert.equal(JY.CLASSES[k].adv2.length, 2);
+    assert.equal(JY.CLASSES[k].skills.length, 5);
+    assert.equal(JY.CLASSES[k].skills[4].unlock, 55);
+  }
+  const save = E.migrateSave({ v: 6, cls: 'warrior', lv: 50, stage: 60, maxStage: 60, adv: 'w-a' });
+  assert.equal(save.v, 7);
+  assert.equal(E.gainExp(save, E.expNeed(50)), 1);
+  assert.equal(save.lv, 51);
+  save.adv2 = 'w2-a';
+  assert.equal(E.advancement2(save).name, '东海战龙');
+  assert.ok(E.mods(save).atkPct >= 25);
+  const st = E.dungeonState(save, '2026-12-28');
+  assert.equal(st.left, 3);
+  const boss = E.dungeonMonster(save, 4);
+  assert.equal(boss.name, '东海龙王·敖广');
+  assert.equal(boss.dungeonIdx, 4);
+  assert.ok(boss.hp > E.dungeonMonster(save, 0).hp);
 });
 
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
@@ -273,8 +295,8 @@ test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
   assert.equal(rCap.hours, 12);
 });
 
-test('成就 23 个：解锁发奖、不重复发放', () => {
-  assert.equal(JY.ACHIEVEMENTS.length, 23);
+test('成就 25 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 25);
   const save = E.defaultSave(); save.cls = 'warrior';
   save.kills = 100; save.lv = 10;
   const goldBefore = save.gold, stonesBefore = save.stones;
@@ -287,7 +309,7 @@ test('成就 23 个：解锁发奖、不重复发放', () => {
   assert.ok(fresh2.includes('s60') && fresh2.includes('end75'));
 });
 
-test('存档迁移 v1 → v6：字段补全、老装备推断套装、不崩', () => {
+test('存档迁移 v1 → v7：字段补全、老装备推断套装、不崩', () => {
   const old = {
     v: 1, cls: 'mage', lv: 8, exp: 30, gold: 500, stage: 12, maxStage: 13,
     gear: {
@@ -298,7 +320,7 @@ test('存档迁移 v1 → v6：字段补全、老装备推断套装、不崩', (
     auto: true, speed: 2, kills: 321
   };
   const save = E.migrateSave(old);
-  assert.equal(save.v, 6);
+  assert.equal(save.v, 7);
   assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
   assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
   assert.equal(save.bag[0].set, 0);
@@ -310,7 +332,7 @@ test('存档迁移 v1 → v6：字段补全、老装备推断套装、不崩', (
   const st = E.totalStats(save);
   assert.ok(st.atk > 0 && st.hp > 0);
   // 空/坏存档不崩
-  assert.equal(E.migrateSave(null).v, 6);
+  assert.equal(E.migrateSave(null).v, 7);
   assert.equal(E.migrateSave('junk').cls, null);
   assert.equal(E.migrateSave({}).bag.length, 0);
 });

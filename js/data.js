@@ -5,8 +5,8 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.4.0';
-  JY.EDITION = '深渊赛季';
+  JY.VERSION = '1.5.0';
+  JY.EDITION = '神魔岛·龙宫';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
     monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
@@ -14,7 +14,7 @@
     expBase: 1.3, expGrowth: 1.035, expPerStage: 0.46,
     goldBase: 6, goldGrowth: 1.045, goldPerStage: 2.2,
     lootBase: 0.18, lootPerStage: 0.005, lootMax: 0.50, lootPity: 6,
-    gearGrowth: 1.038, enhPerLv: 0.07, maxLv: 50, maxStage: 60, bagCap: 40
+    gearGrowth: 1.038, enhPerLv: 0.07, maxLv: 80, maxStage: 60, bagCap: 40
   };
 
   JY.CLASSES = {
@@ -27,13 +27,18 @@
         { id: 'w1', name: '重击', cd: 5, cost: 25, mult: 2.3, hits: 1, unlock: 1, desc: '230% 伤害' },
         { id: 'w2', name: '旋风斩', cd: 9, cost: 40, mult: 1.1, hits: 3, unlock: 3, desc: '110%×3 伤害' },
         { id: 'w3', name: '鲸壁', cd: 14, cost: 50, mult: 0, hits: 0, shieldPct: 35, healPct: 12, unlock: 5, desc: '护盾+回复' },
-        { id: 'w4', name: '鲸吞天地', cd: 34, cost: 85, mult: 6.2, hits: 1, shieldPct: 30, unlock: 20, ult: true, desc: '大招 620%+护盾' }
+        { id: 'w4', name: '鲸吞天地', cd: 34, cost: 85, mult: 6.2, hits: 1, shieldPct: 30, unlock: 20, ult: true, desc: '大招 620%+护盾' },
+        { id: 'w5', name: '龙王怒', cd: 18, cost: 55, mult: 3.4, hits: 2, unlock: 55, desc: '神魔技 340%×2' }
       ],
       adv: [
         { id: 'w-a', name: '狂鲸战神', desc: '吸血+8%，攻速+12%，攻击+10%',
           mods: { lifesteal: 8, spdPct: 12, atkPct: 10 } },
         { id: 'w-b', name: '深海壁垒', desc: '防御+35%，生命+18%，护盾效果+60%',
           mods: { defPct: 35, hpPct: 18, shieldPct: 60 } }
+      ],
+      adv2: [
+        { id: 'w2-a', name: '东海战龙', desc: '攻击+25%，吸血+10%，暴伤+40%', mods: { atkPct: 25, lifesteal: 10, critDmg: 40 } },
+        { id: 'w2-b', name: '玄武真身', desc: '生命+35%，防御+50%，反伤25%', mods: { hpPct: 35, defPct: 50, reflectPct: 25 } }
       ]
     },
     mage: {
@@ -45,13 +50,18 @@
         { id: 'm1', name: '火球', cd: 5, cost: 25, mult: 2.45, hits: 1, unlock: 1, desc: '245% 伤害' },
         { id: 'm2', name: '冰封', cd: 11, cost: 40, mult: 1.3, hits: 1, stun: 3, unlock: 3, desc: '130%+冰冻3秒' },
         { id: 'm3', name: '陨石', cd: 15, cost: 60, mult: 1.75, hits: 3, unlock: 5, desc: '175%×3 伤害' },
-        { id: 'm4', name: '终焉陨星', cd: 36, cost: 90, mult: 4.6, hits: 2, stun: 2, unlock: 20, ult: true, desc: '大招 460%×2+冰冻' }
+        { id: 'm4', name: '终焉陨星', cd: 36, cost: 90, mult: 4.6, hits: 2, stun: 2, unlock: 20, ult: true, desc: '大招 460%×2+冰冻' },
+        { id: 'm5', name: '烛龙之瞳', cd: 18, cost: 55, mult: 2.6, hits: 3, stun: 1, unlock: 55, desc: '神魔技 260%×3+眩晕' }
       ],
       adv: [
         { id: 'm-a', name: '烈焰鲸巫', desc: '技能伤害+22%，暴击+10%，暴伤+30%',
           mods: { skillPct: 22, crit: 10, critDmg: 30 } },
         { id: 'm-b', name: '极寒鲸巫', desc: '冰冻延长+1.5秒，生命+15%，闪避+6%',
           mods: { stunBonus: 1.5, hpPct: 15, dodge: 6 } }
+      ],
+      adv2: [
+        { id: 'm2-a', name: '烛龙法神', desc: '技能伤害+35%，暴击+15%，暴伤+50%', mods: { skillPct: 35, crit: 15, critDmg: 50 } },
+        { id: 'm2-b', name: '凤凰涅槃', desc: '生命+30%，闪避+10%，技能伤害+15%', mods: { hpPct: 30, dodge: 10, skillPct: 15 } }
       ]
     },
     archer: {
@@ -63,13 +73,18 @@
         { id: 'a1', name: '穿心箭', cd: 6, cost: 25, mult: 3.1, hits: 1, critBonus: 40, unlock: 1, desc: '310%·必暴倾向' },
         { id: 'a2', name: '连射', cd: 9, cost: 40, mult: 0.95, hits: 4, unlock: 3, desc: '95%×4 伤害' },
         { id: 'a3', name: '疾风步', cd: 13, cost: 45, mult: 1.5, hits: 1, shieldPct: 25, unlock: 5, desc: '150%+护盾' },
-        { id: 'a4', name: '万箭鲸潮', cd: 32, cost: 85, mult: 2.3, hits: 6, critBonus: 25, unlock: 20, ult: true, desc: '大招 230%×6' }
+        { id: 'a4', name: '万箭鲸潮', cd: 32, cost: 85, mult: 2.3, hits: 6, critBonus: 25, unlock: 20, ult: true, desc: '大招 230%×6' },
+        { id: 'a5', name: '鲲鹏展翅', cd: 16, cost: 50, mult: 1.6, hits: 5, critBonus: 20, unlock: 55, desc: '神魔技 160%×5' }
       ],
       adv: [
         { id: 'a-a', name: '疾风猎手', desc: '攻速+20%，攻击+8%，闪避+5%',
           mods: { spdPct: 20, atkPct: 8, dodge: 5 } },
         { id: 'a-b', name: '狙击鲸手', desc: '暴击+15%，暴伤+45%，技能伤害+10%',
           mods: { crit: 15, critDmg: 45, skillPct: 10 } }
+      ],
+      adv2: [
+        { id: 'a2-a', name: '鲲鹏射手', desc: '攻速+30%，攻击+15%，闪避+8%', mods: { spdPct: 30, atkPct: 15, dodge: 8 } },
+        { id: 'a2-b', name: '九尾神射', desc: '暴击+20%，暴伤+70%，技能伤害+15%', mods: { crit: 20, critDmg: 70, skillPct: 15 } }
       ]
     },
     priest: {
@@ -81,19 +96,24 @@
         { id: 'p1', name: '圣光', cd: 5, cost: 25, mult: 2.4, hits: 1, healPct: 6, unlock: 1, desc: '240%+小回复' },
         { id: 'p2', name: '治愈', cd: 12, cost: 45, mult: 0, hits: 0, healPct: 38, unlock: 3, desc: '回复38%生命' },
         { id: 'p3', name: '审判', cd: 14, cost: 55, mult: 1.9, hits: 2, healPct: 10, unlock: 5, desc: '190%×2+回复' },
-        { id: 'p4', name: '神圣鲸歌', cd: 38, cost: 90, mult: 3.5, hits: 2, healPct: 55, unlock: 20, ult: true, desc: '大招 350%×2+大回复' }
+        { id: 'p4', name: '神圣鲸歌', cd: 38, cost: 90, mult: 3.5, hits: 2, healPct: 55, unlock: 20, ult: true, desc: '大招 350%×2+大回复' },
+        { id: 'p5', name: '麒麟赐福', cd: 18, cost: 55, mult: 2.8, hits: 2, healPct: 25, unlock: 55, desc: '神魔技 280%×2+回复' }
       ],
       adv: [
         { id: 'p-a', name: '圣光祭司', desc: '治疗效果+60%，生命+15%，防御+15%',
           mods: { healPct: 60, hpPct: 15, defPct: 15 } },
         { id: 'p-b', name: '审判祭司', desc: '技能伤害+20%，反伤20%，暴击+8%',
           mods: { skillPct: 20, reflectPct: 20, crit: 8 } }
+      ],
+      adv2: [
+        { id: 'p2-a', name: '麒麟圣者', desc: '治疗+80%，生命+30%，防御+25%', mods: { healPct: 80, hpPct: 30, defPct: 25 } },
+        { id: 'p2-b', name: '龙宫祭司', desc: '技能伤害+30%，吸血+12%，暴击+12%', mods: { skillPct: 30, lifesteal: 12, crit: 12 } }
       ]
     }
   };
 
 
-  // 海洋生物图鉴：48 种真实物种（sprite -> 名称/科普），打过即解锁
+  // 海洋生物图鉴：48 种真实物种 + 8 种山海经神兽（sprite -> 名称/科普），打过即解锁
   JY.SPECIES = {
     'mon-crab': ['螃蟹', '十足目甲壳动物，横着走路，钳子能夹碎贝壳。'],
     'mon-jelly': ['水母', '身体 95% 是水，没有大脑和心脏，靠触手毒刺捕食。'],
@@ -142,7 +162,15 @@
     'mon-manowar': ['僧帽水母', '其实是许多个体的群落，触手可长达 10 米。'],
     'mon-seaangel': ['裸海蝶', '海天使，半透明的小海螺，靠翅膀在水中飞翔。'],
     'mon-isopod': ['巨型等足虫', '深海大号潮虫，可长到 50 厘米，能几年不吃东西。'],
-    'mon-ammonite': ['菊石', '已灭绝的头足类，螺旋壳化石是古海洋的见证。']
+    'mon-ammonite': ['菊石', '已灭绝的头足类，螺旋壳化石是古海洋的见证。'],
+    'mon-dragonking': ['东海龙王·敖广', '四海龙王之首，司掌东海风雨，龙宫之主。'],
+    'mon-ninefox': ['九尾狐', '《山海经》青丘之兽，九尾，食之不蛊。'],
+    'mon-qilin': ['麒麟', '仁兽，出现预示祥瑞，蹄不践生草。'],
+    'mon-phoenix': ['凤凰', '百鸟之王，非梧桐不栖，非练实不食。'],
+    'mon-xuanwu': ['玄武', '北方之神，龟蛇合体，司掌水与长生。'],
+    'mon-kunpeng': ['鲲鹏', '北冥有鱼其名为鲲，化而为鸟其名为鹏，扶摇九万里。'],
+    'mon-taotie': ['饕餮', '《山海经》贪食之兽，有首无身，好吃好喝。'],
+    'mon-zhulong': ['烛龙', '睁眼为昼闭眼为夜，吹气为冬呼气为夏。']
   };
 
   // 6 区域 × 10 关，每区 8 种怪物（48 种物种图鉴），无尽深渊抽全图鉴。
@@ -277,7 +305,9 @@
     { id: 'end75', name: '无尽探索者', desc: '无尽深渊到达 75 层', metric: 'endless', need: 75, gold: 30000, stones: 150 },
     { id: 'dex12', name: '海洋观察员', desc: '图鉴解锁 12 种生物', metric: 'dex', need: 12, gold: 2000, stones: 30 },
     { id: 'dex24', name: '海洋博物家', desc: '图鉴解锁 24 种生物', metric: 'dex', need: 24, gold: 8000, stones: 80 },
-    { id: 'dex48', name: '深海全知者', desc: '图鉴集齐 48 种生物', metric: 'dex', need: 48, gold: 50000, stones: 300 }
+    { id: 'dex48', name: '深海全知者', desc: '图鉴集齐 48 种生物', metric: 'dex', need: 48, gold: 50000, stones: 300 },
+    { id: 'dex56', name: '山海全知者', desc: '图鉴集齐 56 种（含神兽）', metric: 'dex', need: 56, gold: 120000, stones: 600 },
+    { id: 'dragon1', name: '龙宫初探', desc: '通关龙宫副本 1 次', metric: 'dungeon', need: 1, gold: 20000, stones: 100 }
   ];
 
 
@@ -331,6 +361,20 @@
     { pearls: 0, stones: 60, gold: 5000 },
     { pearls: 15, stones: 50, gold: 8000 }
   ];
+
+
+  // 神魔岛·龙宫副本：30 关解锁，每日 3 次，五连战 Boss，通关大奖
+  JY.DUNGEON = {
+    name: '龙宫副本', unlockStage: 30, attemptsPerDay: 3,
+    bosses: [
+      { name: '虾兵统领', sprite: 'mon-kingcrab', hpMult: 1.6, atkMult: 1.0 },
+      { name: '饕餮', sprite: 'mon-taotie', hpMult: 2.2, atkMult: 1.1 },
+      { name: '玄武', sprite: 'mon-xuanwu', hpMult: 3.0, atkMult: 1.15 },
+      { name: '烛龙', sprite: 'mon-zhulong', hpMult: 3.6, atkMult: 1.3 },
+      { name: '东海龙王·敖广', sprite: 'mon-dragonking', hpMult: 5.0, atkMult: 1.45 }
+    ],
+    clearPearls: 12, clearStones: 60
+  };
 
   // 深海奇遇：每约 12 杀触发一次选择事件，给放置战斗加决策与惊喜。
   // 效果结算在 Engine.applyEvent，奖励/花费随关卡缩放。

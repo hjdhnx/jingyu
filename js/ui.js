@@ -39,12 +39,28 @@
     var st = E.totalStats(save);
     return {
       heroHp: st.hp, shield: 0, energy: 30, monster: null, monHp: 0,
-      heroTimer: 0, monTimer: 0, petTimer: 0, cds: {}, stun: 0, pendingLoot: null,
+      heroTimer: 0, monTimer: 0, petTimer: 0, dungeonIdx: -1, cds: {}, stun: 0, pendingLoot: null,
       over: false, poisonT: 0, poisonTick: 0, bossEnraged: false, respawnAt: 0, noLoot: 0, combo: 0
     };
   }
   function stats() { return E.totalStats(save); }
+  function enterDungeon() {
+    var st = E.dungeonState(save, panelCtx.today());
+    if (save.maxStage < JY.DUNGEON.unlockStage || st.left <= 0 || B.dungeonIdx >= 0) return;
+    st.left--; B.dungeonIdx = 0;
+    B.heroHp = stats().hp; B.poisonT = 0;
+    log('🐉 进入龙宫副本！五连战开始，今日剩余 ' + st.left + ' 次');
+    persist(); spawnMonster(); renderPanels(); renderHeroHp();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function spawnMonster() {
+    if (B.dungeonIdx >= 0) {
+      B.monster = E.dungeonMonster(save, B.dungeonIdx);
+      log('龙宫 ' + (B.dungeonIdx + 1) + '/5：' + B.monster.name + ' 现身！');
+      B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
+      renderArena(); renderMonster();
+      return;
+    }
     B.monster = E.monsterFor(save.stage);
     if (B.monster.golden) log('✨ 黄金怪出现：' + B.monster.name + '！打倒它奖励 5 倍！');
     B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
@@ -142,6 +158,7 @@
       '<div class="bag" id="jy-bag"></div></div>' +
       '<div class="panel" id="jy-daily"></div>' +
       '<div class="panel" id="jy-pet"></div>' +
+      '<div class="panel" id="jy-dungeon"></div>' +
       '<div class="panel" id="jy-growth"></div>' +
       '<div class="panel" id="jy-dex"></div>' +
       '<div class="panel" id="jy-ach"></div>' +
@@ -149,7 +166,7 @@
       '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'pearls', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'equip-best', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -206,7 +223,8 @@
       var d = new Date(Date.now() - 86400000);
       return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     },
-    onPetChange: function () { renderArena(); renderMonster(); }
+    onPetChange: function () { renderArena(); renderMonster(); },
+    onEnterDungeon: function () { enterDungeon(); }
   };
 
   function dailyProg(key, n) {
@@ -215,7 +233,7 @@
   }
   function renderTop() {
     var c = JY.CLASSES[save.cls];
-    var adv = E.advancement(save);
+    var adv = E.advancement2(save) || E.advancement(save);
     el.who.textContent = adv ? adv.name : c.name; el.who.style.color = c.color;
     el.lv.textContent = 'Lv' + save.lv + (save.lv >= JY.BALANCE.maxLv ? ' MAX' : '');
     el.exp.style.width = (save.lv >= JY.BALANCE.maxLv ? 100 :
@@ -243,7 +261,7 @@
     el.sound.textContent = '音效 ' + (save.sound ? '开' : '关');
     el.lock.textContent = '锁关刷怪 ' + (save.lockStage ? '开' : '关');
     el.lock.className = save.lockStage ? 'on' : '';
-    if (el.dexbtn) el.dexbtn.textContent = '📖 图鉴 ' + Object.keys(save.dex || {}).length + '/48';
+    if (el.dexbtn) el.dexbtn.textContent = '📖 图鉴 ' + Object.keys(save.dex || {}).length + '/56';
     el.sound.className = save.sound ? 'on' : '';
   }
   function renderArena() {
@@ -422,6 +440,7 @@
     if (el.dex) JY.Panels.renderDex(el.dex, panelCtx, spriteImg);
     if (el.pet) JY.Panels.renderPet(el.pet, panelCtx, spriteImg);
     if (el.daily) JY.Panels.renderDaily(el.daily, panelCtx);
+    if (el.dungeon) JY.Panels.renderDungeon(el.dungeon, panelCtx, spriteImg);
   }
   // 装备区专属提示：常驻在装备格下方，不会被战斗日志刷掉。
   function gearTip(html, kind) {
@@ -710,6 +729,7 @@
         if (el.dex) JY.Panels.renderDex(el.dex, panelCtx, spriteImg);
     if (el.pet) JY.Panels.renderPet(el.pet, panelCtx, spriteImg);
     if (el.daily) JY.Panels.renderDaily(el.daily, panelCtx);
+    if (el.dungeon) JY.Panels.renderDungeon(el.dungeon, panelCtx, spriteImg);
         renderControls();
       } else save.dex[m.sprite]++;
     }
@@ -723,6 +743,8 @@
       var unlocked = JY.CLASSES[save.cls].skills.filter(function (s) { return s.unlock === save.lv; });
       if (unlocked.length) msg += ' 解锁技能「' + unlocked[0].name + '」';
       if (save.lv === 15 && !save.adv) msg += ' 可以转职了（见成长面板）';
+      if (save.lv === 50 && !save.adv2) msg += ' 可以二次转职了（见成长面板）！';
+      if (save.lv === 55) msg += ' 解锁神魔技！';
       if (JY.Sound) JY.Sound.levelup();
       renderSkills(); renderArena(); renderMonster();
     }
@@ -745,9 +767,12 @@
         if (JY.Sound) JY.Sound.loot(item.rarity);
       }
     } else B.noLoot++;
-    var wasFinalBoss = save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
+    var inDungeon = typeof m.dungeonIdx === 'number';
+    var wasFinalBoss = !inDungeon && save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
     var advanced = false;
-    if (save.lockStage && !wasFinalBoss) {
+    if (inDungeon) {
+      // 副本内不推进关卡
+    } else if (save.lockStage && !wasFinalBoss) {
       // 锁关刷怪：胜利不前进，也不回满（同关连刷靠吸血/技能续航）
     } else if (save.stage < save.maxStage) {
       save.stage++; advanced = true; // 战败退关后，胜利自动爬回
@@ -786,8 +811,23 @@
         renderArena(); renderMonster();
       }
     });
+    if (inDungeon) {
+      if (m.dungeonIdx >= JY.DUNGEON.bosses.length - 1) {
+        B.dungeonIdx = -1;
+        save.dungeon.clears++;
+        save.pearls = (save.pearls || 0) + JY.DUNGEON.clearPearls;
+        save.stones += JY.DUNGEON.clearStones;
+        log('🎉 龙宫通关！珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones);
+        gearTip('🎉 龙宫通关！东海龙王认输，珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones, 'ok');
+      } else {
+        B.dungeonIdx = m.dungeonIdx + 1;
+        B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
+        log('龙宫进度 ' + B.dungeonIdx + '/5，回复 30% 生命，下一战！');
+        renderHeroHp();
+      }
+    }
     persist(); renderTop(); renderPanels(); checkAchievements();
-    maybeEvent();
+    if (!inDungeon) maybeEvent();
     B.monHp = 0; renderMonHp();
     B.respawnAt = Date.now() + 650;
   }
@@ -849,9 +889,12 @@
     el.loot.appendChild(pop);
   }
   function onDeath() {
-    log('倒下了……退回上一关，生命回满再战');
+    if (B.dungeonIdx >= 0) {
+      log('龙宫挑战失败……被送回海面，生命回满');
+      B.dungeonIdx = -1;
+    } else log('倒下了……退回上一关，生命回满再战');
     if (JY.Sound) JY.Sound.death();
-    if (save.stage > 1) save.stage--;
+    if (B.dungeonIdx < 0 && save.stage > 1 && !(B.monster && typeof B.monster.dungeonIdx === 'number')) save.stage--;
     B.heroHp = stats().hp;
     B.shield = 0; B.energy = 30; B.poisonT = 0; B.combo = 0; renderCombo();
     persist(); renderHeroHp();

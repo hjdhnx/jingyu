@@ -24,6 +24,12 @@
   };
 
   // 转职分支对象（未转职返回 null）
+  E.advancement2 = function (save) {
+    if (!save.cls || !save.adv2) return null;
+    var list = JY.CLASSES[save.cls].adv2 || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === save.adv2) return list[i];
+    return null;
+  };
   E.advancement = function (save) {
     if (!save.cls || !save.adv) return null;
     var list = JY.CLASSES[save.cls].adv;
@@ -54,6 +60,8 @@
     });
     var adv = E.advancement(save);
     if (adv) add(adv.mods, 1);
+    var adv2 = E.advancement2(save);
+    if (adv2) add(adv2.mods, 1);
     if (save.buff && save.buff.killsLeft > 0) add(save.buff.mods, 1);
     var pet = E.activePet(save);
     if (pet) add(pet.def.passive, pet.lv * (pet.lv >= 10 ? 1.5 : 1)); // 伙伴觉醒：被动x1.5
@@ -487,6 +495,28 @@
       pearls: r.pearls, stones: r.stones, gold: r.gold };
   };
 
+  // ---- 龙宫副本 ----
+  E.dungeonState = function (save, today) {
+    if (!save.dungeon) save.dungeon = { date: '', left: 0, clears: 0 };
+    if (save.dungeon.date !== today) {
+      save.dungeon.date = today;
+      save.dungeon.left = JY.DUNGEON.attemptsPerDay;
+    }
+    return save.dungeon;
+  };
+  E.dungeonMonster = function (save, idx) {
+    var boss = JY.DUNGEON.bosses[idx];
+    var base = E.monsterFor(Math.max(JY.DUNGEON.unlockStage, save.maxStage), function () { return 0.5; });
+    return {
+      name: boss.name, sprite: boss.sprite, zone: '神魔岛·龙宫 ' + (idx + 1) + '/5',
+      filter: 'hue-rotate(-18deg) saturate(1.25)', boss: true, elite: false, golden: false,
+      endless: false, stage: base.stage, affixes: [], abyss: null, dungeonIdx: idx,
+      hp: Math.round(base.hp * boss.hpMult), atk: Math.round(base.atk * boss.atkMult),
+      def: base.def, exp: Math.round(base.exp * 3), gold: Math.round(base.gold * 3),
+      spd: 0.85, dmgTakenMult: 1
+    };
+  };
+
   E.achievementValue = function (save, metric) {
     switch (metric) {
       case 'kills': return save.kills;
@@ -499,6 +529,7 @@
       case 'adv': return save.adv ? 1 : 0;
       case 'endless': return save.endlessBest;
       case 'dex': return Object.keys(save.dex || {}).length;
+      case 'dungeon': return (save.dungeon || {}).clears || 0;
       default: return 0;
     }
   };
@@ -518,7 +549,7 @@
 
   E.defaultSave = function () {
     return {
-      v: 6, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 7, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
@@ -527,6 +558,7 @@
       buff: null, eventIn: 12, dex: {}, pearls: 0,
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
+      dungeon: { date: '', left: 0, clears: 0 }, adv2: null,
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -537,7 +569,7 @@
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 6;
+    save.v = 7;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -559,6 +591,8 @@
     if (!save.pet.lv || typeof save.pet.lv !== 'object') save.pet.lv = {};
     if (!save.daily || typeof save.daily !== 'object') save.daily = { date: '', prog: {}, claimed: {} };
     if (!save.signin || typeof save.signin !== 'object') save.signin = { last: '', streak: 0 };
+    if (!save.dungeon || typeof save.dungeon !== 'object') save.dungeon = { date: '', left: 0, clears: 0 };
+    if (save.adv2 === undefined) save.adv2 = null;
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);
