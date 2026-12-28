@@ -1,10 +1,10 @@
 {
   "id": "io.github.hjdhnx.jingyu",
   "name": "鲸语",
-  "description": "深海打宝小游戏：四职业、60关、48种海洋生物图鉴、伙伴陪打、每日悬赏、黄金怪、深海奇遇、离线收益。存档保存在本机。",
+  "description": "深海打宝小游戏：四职业、60关+无尽深渊赛季词缀、48种海洋图鉴、伙伴陪打觉醒、每日悬赏、七日签到、黄金怪、深海奇遇。存档保存在本机。",
   "developer": "hjdhnx",
-  "version": "1.3.1",
-  "versionCode": 11,
+  "version": "1.4.0",
+  "versionCode": 12,
   "sdk": 12,
   "minSdk": 26,
   "kind": "ui",

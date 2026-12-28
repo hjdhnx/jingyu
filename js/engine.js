@@ -56,7 +56,10 @@
     if (adv) add(adv.mods, 1);
     if (save.buff && save.buff.killsLeft > 0) add(save.buff.mods, 1);
     var pet = E.activePet(save);
-    if (pet) add(pet.def.passive, pet.lv);
+    if (pet) add(pet.def.passive, pet.lv * (pet.lv >= 10 ? 1.5 : 1)); // 伙伴觉醒：被动x1.5
+    var abyss = E.abyssAffix(save.stage);
+    if (abyss && abyss.id === 'swift') { m.spdPct += 15; m.crit += 8; }
+    if (abyss && abyss.id === 'blood') m.lifesteal += 10;
     var dexN = Object.keys(save.dex || {}).length;
     if (dexN) add({ atkPct: dexN * 0.25, hpPct: dexN * 0.25 }, 1); // 图鉴收集加成
     var counts = E.setCounts(save);
@@ -111,6 +114,10 @@
 
   // stage 从 1 开始；每区 10 关，第 5 关精英（1 词缀），第 10 关 Boss（1 词缀+低血狂暴）。
   // 61 关起为无尽深渊，无限 scaling。
+  E.abyssAffix = function (stage) {
+    if (stage <= B().maxStage) return null;
+    return JY.ABYSS_AFFIXES[Math.floor((stage - B().maxStage - 1) / 10) % JY.ABYSS_AFFIXES.length];
+  };
   E.monsterFor = function (stage, rng) {
     rng = rng || Math.random;
     var bal = B();
@@ -126,7 +133,8 @@
       picked = { name: JY.SPECIES[sp][0], sprite: sp };
     } else picked = zone.monsters[Math.floor(rng() * zone.monsters.length)];
     // 黄金怪（捕鱼达人式）：3% 概率，金色大体型，血厚攻高，奖励 5 倍必掉好装备
-    var golden = !boss && rng() < 0.03;
+    var abyss = E.abyssAffix(stage);
+    var golden = !boss && rng() < (abyss && abyss.id === 'pearl' ? 0.09 : 0.03);
     var hp = (bal.monHpBase + Math.pow(stage, bal.monHpPow) * bal.monHpPerStage) *
       Math.pow(bal.monHpGrowth, stage - 1) * (boss ? bal.bossHp : elite ? bal.eliteHp : 1) * (golden ? 3 : 1);
     var atk = (bal.monAtkBase + Math.pow(stage, bal.monAtkPow) * bal.monAtkPerStage) *
@@ -142,15 +150,22 @@
     }
     var spd = boss ? 0.8 : elite ? 0.95 : 0.9 + rng() * 0.3;
     if (affixes.indexOf('frenzy') >= 0) spd *= 1.4;
+    if (abyss) {
+      if (abyss.id === 'frenzy') { atk *= 1.2; spd *= 1.2; }
+      if (abyss.id === 'shell') hp *= 1.35;
+      if (abyss.id === 'blood') atk *= 1.1;
+    }
     var exp = ((bal.expBase + bal.expPerStage * stage) * Math.pow(bal.expGrowth, stage)) *
-      (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1);
+      (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1) *
+      (abyss && abyss.id === 'tide' ? 1.5 : abyss && abyss.id === 'shell' ? 1.6 : 1);
     var gold = ((bal.goldBase + bal.goldPerStage * stage) * Math.pow(bal.goldGrowth, stage)) *
-      (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1);
+      (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1) *
+      (abyss && abyss.id === 'tide' ? 1.5 : 1);
     return {
       name: (golden ? '黄金·' : '') + (elite ? '精英·' : '') + picked.name, sprite: picked.sprite,
       zone: endless ? '无尽深渊' : zone.name,
       filter: endless ? 'brightness(.42) hue-rotate(40deg) saturate(1.2)' : zone.filter,
-      boss: boss, elite: elite, golden: golden, endless: endless, stage: stage, affixes: affixes,
+      boss: boss, elite: elite, golden: golden, endless: endless, stage: stage, affixes: affixes, abyss: abyss,
       hp: Math.round(hp), atk: Math.round(atk),
       def: Math.round((stage * 0.16 * (boss ? 1.5 : elite ? 1.25 : 1)) * 10) / 10,
       exp: Math.round(exp), gold: Math.round(gold), spd: spd,
@@ -210,7 +225,8 @@
   E.lootChance = function (stage, boss, elite) {
     if (boss || elite) return 1;
     var bal = B();
-    return Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage);
+    var bonus = (E.abyssAffix(stage) || {}).id === 'frenzy' ? 0.15 : 0;
+    return Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage + bonus);
   };
   E.sellPrice = function (item) {
     return Math.round((6 + item.lv * 3) * Math.pow(1.045, item.lv) *
@@ -428,7 +444,7 @@
     return { def: def, lv: Math.max(1, (save.pet.lv || {})[def.id] || 1) };
   };
   E.petUpgradeCost = function (lv) { return { pearls: 2 + lv, gold: Math.round(200 * Math.pow(1.35, lv)) }; };
-  E.petDamageMult = function (lv) { return 0.25 + lv * 0.03; };
+  E.petDamageMult = function (lv) { return (0.25 + lv * 0.03) * (lv >= 10 ? 1.5 : 1); }; // Lv10觉醒
 
   // ---- 每日悬赏 ----
   E.dailyQuests = function (dateStr) {
@@ -456,6 +472,19 @@
     save.pearls = (save.pearls || 0) + quest.pearls;
     save.gold += gold; save.stones += stones;
     return { pearls: quest.pearls, gold: gold, stones: stones };
+  };
+
+  // ---- 七日签到 ----
+  E.claimSignin = function (save, today, yesterday) {
+    if (!save.signin) save.signin = { last: '', streak: 0 };
+    if (save.signin.last === today) return null;
+    save.signin.streak = save.signin.last === yesterday ? save.signin.streak + 1 : 1;
+    save.signin.last = today;
+    var r = JY.SIGNIN[(save.signin.streak - 1) % 7];
+    save.pearls = (save.pearls || 0) + r.pearls;
+    save.stones += r.stones; save.gold += r.gold;
+    return { day: ((save.signin.streak - 1) % 7) + 1, streak: save.signin.streak,
+      pearls: r.pearls, stones: r.stones, gold: r.gold };
   };
 
   E.achievementValue = function (save, metric) {
@@ -489,7 +518,7 @@
 
   E.defaultSave = function () {
     return {
-      v: 5, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 6, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
@@ -497,6 +526,7 @@
       stats: { maxEnh: 0, legendaries: 0, decomposed: 0, events: 0 },
       buff: null, eventIn: 12, dex: {}, pearls: 0,
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
+      signin: { last: '', streak: 0 },
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
   };
@@ -507,7 +537,7 @@
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 5;
+    save.v = 6;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -528,6 +558,7 @@
     if (!save.pet || typeof save.pet !== 'object') save.pet = { id: null, lv: {} };
     if (!save.pet.lv || typeof save.pet.lv !== 'object') save.pet.lv = {};
     if (!save.daily || typeof save.daily !== 'object') save.daily = { date: '', prog: {}, claimed: {} };
+    if (!save.signin || typeof save.signin !== 'object') save.signin = { last: '', streak: 0 };
     save.lv = Math.max(1, Math.min(B().maxLv, save.lv || 1));
     save.stage = Math.max(1, save.stage || 1);
     save.maxStage = Math.max(save.stage, save.maxStage || 1);

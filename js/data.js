@@ -5,8 +5,8 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.3.1';
-  JY.EDITION = '伙伴与悬赏';
+  JY.VERSION = '1.4.0';
+  JY.EDITION = '深渊赛季';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
     monAtkBase: 6, monAtkPerStage: 5.0, monAtkPow: 1.2, monAtkGrowth: 1.040,
@@ -308,6 +308,28 @@
     { id: 'event', name: '深海探险', desc: '触发 2 次深海奇遇', need: 2, pearls: 4 },
     { id: 'dex', name: '图鉴收集', desc: '新点亮 1 种图鉴', need: 1, pearls: 6 },
     { id: 'golden', name: '黄金猎手', desc: '击败 1 只黄金怪', need: 1, pearls: 8 }
+  ];
+
+
+  // 无尽深渊赛季词缀：每 10 层轮换一种，改变打法与收益
+  JY.ABYSS_AFFIXES = [
+    { id: 'tide', name: '潮汐涌动', desc: '经验/金币+50%' },
+    { id: 'frenzy', name: '狂暴季', desc: '怪物攻击/攻速+20%，掉率+15%' },
+    { id: 'pearl', name: '珍珠雨', desc: '黄金怪概率 3%→9%' },
+    { id: 'shell', name: '坚壳季', desc: '怪物生命+35%，经验+60%' },
+    { id: 'swift', name: '疾风季', desc: '主人攻速+15%，暴击+8%' },
+    { id: 'blood', name: '血月', desc: '主人吸血+10%，怪物攻击+10%' }
+  ];
+
+  // 七日签到：连续登录奖励（断签重新计）
+  JY.SIGNIN = [
+    { pearls: 3, stones: 10, gold: 500 },
+    { pearls: 0, stones: 20, gold: 1000 },
+    { pearls: 5, stones: 0, gold: 1500 },
+    { pearls: 0, stones: 35, gold: 2000 },
+    { pearls: 8, stones: 20, gold: 3000 },
+    { pearls: 0, stones: 60, gold: 5000 },
+    { pearls: 15, stones: 50, gold: 8000 }
   ];
 
   // 深海奇遇：每约 12 杀触发一次选择事件，给放置战斗加决策与惊喜。

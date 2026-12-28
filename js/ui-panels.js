@@ -110,7 +110,7 @@
       html += '<div class="pet' + (active ? ' active' : '') + (unlocked ? '' : ' locked') + '">' +
         (unlocked ? spriteImg(pet.sprite, 'pet-img') : '<span class="dex-q">?</span>') +
         '<b>' + (unlocked ? pet.name + ' · ' + pet.species : '???') + '</b>' +
-        '<span>' + (unlocked ? 'Lv' + lv + ' ' + pet.desc : '到达第 ' + pet.unlockStage + ' 关解锁') + '</span>' +
+        '<span>' + (unlocked ? 'Lv' + lv + (lv >= 10 ? ' ✨觉醒' : '') + ' ' + pet.desc + (lv >= 10 ? '（x1.5）' : lv >= 8 ? '（Lv10觉醒）' : '') : '到达第 ' + pet.unlockStage + ' 关解锁') + '</span>' +
         (unlocked ? '<span class="pet-btns">' +
           (active ? '<button disabled>出战中</button>' : '<button data-pet="' + pet.id + '">出战</button>') +
           (lv >= JY.PET_MAX_LV ? '<button disabled>满级</button>'
@@ -153,7 +153,15 @@
         return q.id === 'dex' ? JY.QUESTS[0] : q;
       });
     }
-    var html = '<h4>📜 每日悬赏</h4><div class="quests">';
+    var si = save.signin || { last: '', streak: 0 };
+    var canSign = si.last !== today;
+    var nextDay = canSign ? ((si.last === ctx.yesterday() ? si.streak : 0) % 7) + 1 : (si.streak % 7 || 7);
+    var sr = JY.SIGNIN[nextDay - 1];
+    var html = '<h4>📅 七日签到' + (si.streak ? '（连签 ' + si.streak + ' 天）' : '') + '</h4>' +
+      '<div class="quest"><div class="grow"><b>第 ' + nextDay + ' 天奖励</b><span>珍珠+' + sr.pearls +
+      ' 强化石+' + sr.stones + ' 金币+' + sr.gold + '</span></div>' +
+      (canSign ? '<button data-signin="1">签到领取</button>' : '<button disabled>今日已签</button>') + '</div>' +
+      '<h4>📜 每日悬赏</h4><div class="quests">';
     quests.forEach(function (q) {
       var prog = Math.min(q.need, d.prog[q.id] || 0);
       var claimed = d.claimed[q.id], done = prog >= q.need;
@@ -163,6 +171,12 @@
           : '<button data-quest="' + q.id + '"' + (done ? '' : ' disabled') + '>领取</button>') + '</div>';
     });
     el.innerHTML = html + '</div>';
+    var signBtn = el.querySelector('[data-signin]');
+    if (signBtn) signBtn.addEventListener('click', function () {
+      var r = E.claimSignin(save, today, ctx.yesterday());
+      if (r) ctx.log('签到第 ' + r.day + ' 天：珍珠+' + r.pearls + ' 强化石+' + r.stones + ' 金币+' + r.gold);
+      ctx.persist(); ctx.refresh();
+    });
     Array.prototype.forEach.call(el.querySelectorAll('[data-quest]'), function (btn) {
       btn.addEventListener('click', function () {
         var q = null;

@@ -224,3 +224,4 @@
 .jy .quest { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .jy .quest .grow { flex: 1; display: flex; flex-direction: column; }
 .jy .quest span { opacity: .8; font-size: 12px; }
+.jy .pet-arena-img.awakened { width: 72px; height: 72px; filter: drop-shadow(0 0 10px rgba(242,185,60,.9)); }

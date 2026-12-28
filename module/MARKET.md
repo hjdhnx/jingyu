@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：1.3.1（versionCode 11）
+- 版本：1.4.0（versionCode 12）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.3.1/jingyu-v1.3.1-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.4.0/jingyu-v1.4.0-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v1.4.0 深渊赛季：无尽深渊每10层轮换赛季词缀（潮汐/狂暴/珍珠雨/坚壳/疾风/血月）；七日签到；伙伴Lv10觉醒（被动与伤害x1.5）。
 v1.3.1：伙伴升级按钮明示双花费；图鉴集齐后悬赏不再抽图鉴任务。
 v1.3.0 伙伴与悬赏：6只伙伴推关解锁陪打+被动，珍珠升级；每日悬赏3个；一键穿戴最强；死亡满血复活。
 v1.2.3：怪物分布去重，主线可见46种（蓝鲸/鲸鲨只在无尽深渊）。

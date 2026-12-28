@@ -95,7 +95,7 @@ test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底�
 
 test('深海奇遇：选项/结算/增益进 mods，存档 v3 迁移', () => {
   const save = E.migrateSave({ v: 2, cls: 'warrior', lv: 41, stage: 52, maxStage: 52, gold: 99999 });
-  assert.equal(save.v, 5);
+  assert.equal(save.v, 6);
   assert.ok(save.eventIn > 0 && save.buff === null && save.stats.events === 0);
   for (const ev of JY.EVENTS) {
     const opts = E.eventOptions(save, ev);
@@ -151,7 +151,7 @@ test('图鉴 48 种：每区 8 种、无尽全图鉴、点亮加属性、黄金�
 
 test('伙伴：解锁/被动/升级成本，每日悬赏确定性与领取', () => {
   const save = E.migrateSave({ v: 4, cls: 'archer', lv: 10, stage: 10, maxStage: 10 });
-  assert.equal(save.v, 5);
+  assert.equal(save.v, 6);
   assert.equal(save.pearls, 0);
   assert.ok(E.petUnlocked(save, JY.PETS[0]));
   assert.ok(!E.petUnlocked(save, JY.PETS[5]));
@@ -173,6 +173,23 @@ test('伙伴：解锁/被动/升级成本，每日悬赏确定性与领取', () 
   assert.equal(E.claimDaily(save, quest, '2026-12-28'), null);
   E.ensureDaily(save, '2026-12-29');
   assert.deepEqual(save.daily.prog, {});
+});
+
+test('深渊赛季词缀轮换、七日签到、伙伴觉醒', () => {
+  assert.equal(E.abyssAffix(60), null);
+  assert.equal(E.abyssAffix(61).id, 'tide');
+  assert.equal(E.abyssAffix(71).id, 'frenzy');
+  assert.equal(E.abyssAffix(121).id, 'tide');
+  assert.ok(E.lootChance(75, false, false) >= E.lootChance(65, false, false)); // 狂暴季+15%（可能触顶）
+  const save = E.migrateSave({ v: 5, cls: 'archer', lv: 40, stage: 105, maxStage: 105 });
+  assert.equal(save.v, 6);
+  assert.ok(E.mods(save).crit >= 8); // 疾风季
+  const r1 = E.claimSignin(save, '2026-12-28', '2026-12-27');
+  assert.equal(r1.day, 1);
+  assert.equal(E.claimSignin(save, '2026-12-28', '2026-12-27'), null);
+  assert.equal(E.claimSignin(save, '2026-12-29', '2026-12-28').day, 2);
+  assert.equal(E.claimSignin(save, '2026-12-31', '2026-12-30').day, 1); // 断签重置
+  assert.ok(E.petDamageMult(10) > E.petDamageMult(9) * 1.4);
 });
 
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
@@ -270,7 +287,7 @@ test('成就 23 个：解锁发奖、不重复发放', () => {
   assert.ok(fresh2.includes('s60') && fresh2.includes('end75'));
 });
 
-test('存档迁移 v1 → v5：字段补全、老装备推断套装、不崩', () => {
+test('存档迁移 v1 → v6：字段补全、老装备推断套装、不崩', () => {
   const old = {
     v: 1, cls: 'mage', lv: 8, exp: 30, gold: 500, stage: 12, maxStage: 13,
     gear: {
@@ -281,7 +298,7 @@ test('存档迁移 v1 → v5：字段补全、老装备推断套装、不崩', (
     auto: true, speed: 2, kills: 321
   };
   const save = E.migrateSave(old);
-  assert.equal(save.v, 5);
+  assert.equal(save.v, 6);
   assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
   assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
   assert.equal(save.bag[0].set, 0);
@@ -293,7 +310,7 @@ test('存档迁移 v1 → v5：字段补全、老装备推断套装、不崩', (
   const st = E.totalStats(save);
   assert.ok(st.atk > 0 && st.hp > 0);
   // 空/坏存档不崩
-  assert.equal(E.migrateSave(null).v, 5);
+  assert.equal(E.migrateSave(null).v, 6);
   assert.equal(E.migrateSave('junk').cls, null);
   assert.equal(E.migrateSave({}).bag.length, 0);
 });

@@ -202,6 +202,10 @@
       var d = new Date();
       return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     },
+    yesterday: function () {
+      var d = new Date(Date.now() - 86400000);
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    },
     onPetChange: function () { renderArena(); renderMonster(); }
   };
 
@@ -257,8 +261,8 @@
       '<div class="fname">' + c.name + ' Lv' + save.lv + '</div><div class="shieldtag" id="jy-shield"></div>' +
       '<div class="hpbar"><i id="jy-herohp"></i></div><div class="hpnum" id="jy-heronum"></div></div>' +
       (E.activePet(save) ? '<div class="pet-fighter" id="jy-petfighter">' +
-        spriteImg(E.activePet(save).def.sprite, 'pet-arena-img') +
-        '<div class="pet-name">' + E.activePet(save).def.name + ' Lv' + E.activePet(save).lv + '</div></div>' : '') +
+        spriteImg(E.activePet(save).def.sprite, 'pet-arena-img' + (E.activePet(save).lv >= 10 ? ' awakened' : '')) +
+        '<div class="pet-name">' + E.activePet(save).def.name + (E.activePet(save).lv >= 10 ? '·觉醒' : '') + ' Lv' + E.activePet(save).lv + '</div></div>' : '') +
       '<div class="fighter mon" id="jy-mon"></div>';
     el.hero = document.getElementById('jy-hero');
     document.getElementById('jy-prev').addEventListener('click', function () { gotoStage(save.stage - 1); });
@@ -274,7 +278,8 @@
     var m = B.monster;
     var aff = m.affixes.map(function (k) { return JY.MON_AFFIXES[k].name; }).join('·');
     document.getElementById('jy-zone').textContent =
-      m.zone + (m.boss ? ' · BOSS' : m.golden ? ' · ✨黄金怪' : m.elite ? ' · 精英' : '') + (aff ? ' · ' + aff : '');
+      m.zone + (m.abyss ? ' · ' + m.abyss.name + '（' + m.abyss.desc + '）' : '') +
+      (m.boss ? ' · BOSS' : m.golden ? ' · ✨黄金怪' : m.elite ? ' · 精英' : '') + (aff ? ' · ' + aff : '');
     var bgEl = document.getElementById('jy-arenabg');
     if (bgEl) bgEl.style.filter = m.filter || '';
     document.getElementById('jy-stage').textContent =
