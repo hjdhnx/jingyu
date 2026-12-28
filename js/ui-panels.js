@@ -186,7 +186,7 @@
   JY.Panels.renderSkin = function (el, ctx, spriteImg) {
     var save = ctx.save;
     var owned = Object.keys(save.skins || {}).length;
-    var html = '<h4>👗 鲸鱼娘衣橱（' + owned + '/8 · 霓裳碎片 ' + (save.silk || 0) + '）</h4><div class="pets">';
+    var html = '<h4>👗 鲸鱼娘时装衣橱（' + owned + '/8 · 霓裳碎片 ' + (save.silk || 0) + '）</h4><div class="pets">';
     JY.SKINS.forEach(function (skin) {
       var has = save.skins && save.skins[skin.id];
       var worn = save.skin === skin.id;
