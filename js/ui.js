@@ -376,6 +376,8 @@
     B.mons[B.focus].hp = 0;
     var down = B.monster;
     save.kills++;
+    if (m.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
+    if (JY.DRAGON_SPECIES[m.sprite] || m.sprite === 'mon-dragonking') dailyProg('dragon', 1);
     if (JY.DRAGON_SPECIES[down.sprite]) {
       if (!save.dex3[down.sprite]) {
         save.dex3[down.sprite] = 1;
@@ -921,6 +923,8 @@
     var expGain = Math.round(m.exp * (1 + mods.expGoldPct / 100));
     var goldGain = Math.round(m.gold * (1 + mods.expGoldPct / 100));
     save.kills++;
+    if (m.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
+    if (JY.DRAGON_SPECIES[m.sprite] || m.sprite === 'mon-dragonking') dailyProg('dragon', 1);
     dailyProg('kills');
     if (m.elite || m.boss) dailyProg('boss');
     if (m.golden) dailyProg('golden');
@@ -1041,6 +1045,7 @@
         save.dungeon.clears++;
         save.pearls = (save.pearls || 0) + JY.DUNGEON.clearPearls;
         save.stones += JY.DUNGEON.clearStones;
+        dailyProg('dungeon', 1);
         log('🎉 龙宫通关！珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones);
         artifactDrop(0.2, 2);
         gearTip('🎉 龙宫通关！东海龙王认输，珍珠+' + JY.DUNGEON.clearPearls + ' 强化石+' + JY.DUNGEON.clearStones, 'ok');
@@ -1061,6 +1066,7 @@
       gearTip('🌌 异次元秘境通关！珍珠+' + rPearls + ' 强化石+' + rStones, 'ok');
       B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3);
       renderHeroHp();
+      save.stats.riftClears = (save.stats.riftClears || 0) + 1;
       artifactDrop(0.1, 1);
     }
     if (inTrial) {

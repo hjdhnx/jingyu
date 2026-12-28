@@ -309,7 +309,23 @@
     { id: 'dex48', name: '深海全知者', desc: '图鉴集齐 48 种生物', metric: 'dex', need: 48, gold: 50000, stones: 300 },
     { id: 'dex56', name: '山海全知者', desc: '图鉴集齐 56 种（含神兽）', metric: 'dex', need: 56, gold: 120000, stones: 600 },
     { id: 'dragon1', name: '龙宫初探', desc: '通关龙宫副本 1 次', metric: 'dungeon', need: 1, gold: 20000, stones: 100 },
-    { id: 'needle', name: '定海神针', desc: '完成奇遇任务链并通过定海神针试炼', metric: 'needle', need: 1, gold: 80000, stones: 400 }
+    { id: 'needle', name: '定海神针', desc: '完成奇遇任务链并通过定海神针试炼', metric: 'needle', need: 1, gold: 80000, stones: 400 },
+    { id: 'l65', name: '神魔之境', desc: '达到 65 级', metric: 'lv', need: 65, gold: 60000, stones: 300 },
+    { id: 'l80', name: '鲸语之神', desc: '达到 80 级满级', metric: 'lv', need: 80, gold: 200000, stones: 1000 },
+    { id: 'adv2', name: '二次转职', desc: '完成 50 级二次转职', metric: 'adv2', need: 1, gold: 40000, stones: 200 },
+    { id: 'dungeon10', name: '龙宫常客', desc: '通关龙宫副本 10 次', metric: 'dungeon', need: 10, gold: 60000, stones: 300 },
+    { id: 'dungeon30', name: '龙宫之主', desc: '通关龙宫副本 30 次', metric: 'dungeon', need: 30, gold: 150000, stones: 800 },
+    { id: 'rift5', name: '裂缝行者', desc: '通关异次元裂缝 5 次', metric: 'rift', need: 5, gold: 40000, stones: 200 },
+    { id: 'rift20', name: '次元征服者', desc: '通关异次元裂缝 20 次', metric: 'rift', need: 20, gold: 120000, stones: 600 },
+    { id: 'dex2full', name: '数码全知者', desc: '集齐 8 种数码图鉴', metric: 'dex2', need: 8, gold: 80000, stones: 400 },
+    { id: 'dex3full', name: '神话龙收藏家', desc: '集齐 8 条神话龙图鉴', metric: 'dex3', need: 8, gold: 150000, stones: 800 },
+    { id: 'kings', name: '四海龙王', desc: '点亮四海龙王图鉴（敖广/敖钦/敖闰/敖顺）', metric: 'kings', need: 4, gold: 100000, stones: 500 },
+    { id: 'artifact1', name: '专武认主', desc: '获得职业专武', metric: 'artifact', need: 1, gold: 60000, stones: 300 },
+    { id: 'golden10', name: '黄金猎手', desc: '击败 10 只黄金怪', metric: 'golden', need: 10, gold: 30000, stones: 150 },
+    { id: 'golden50', name: '点金之手', desc: '击败 50 只黄金怪', metric: 'golden', need: 50, gold: 100000, stones: 500 },
+    { id: 'awaken', name: '伙伴觉醒', desc: '任意伙伴升到 10 级觉醒', metric: 'awaken', need: 1, gold: 40000, stones: 200 },
+    { id: 'signin7', name: '七日之约', desc: '连续签到 7 天', metric: 'signin', need: 7, gold: 30000, stones: 150 },
+    { id: 'end100', name: '深渊百层', desc: '无尽深渊到达 100 层', metric: 'endless', need: 100, gold: 100000, stones: 500 }
   ];
 
 
@@ -339,7 +355,10 @@
     { id: 'decompose', name: '回收利用', desc: '分解 8 件装备', need: 8, pearls: 3 },
     { id: 'event', name: '深海探险', desc: '触发 2 次深海奇遇', need: 2, pearls: 4 },
     { id: 'dex', name: '图鉴收集', desc: '新点亮 1 种图鉴', need: 1, pearls: 6 },
-    { id: 'golden', name: '黄金猎手', desc: '击败 1 只黄金怪', need: 1, pearls: 8 }
+    { id: 'golden', name: '黄金猎手', desc: '击败 1 只黄金怪', need: 1, pearls: 8 },
+    { id: 'dungeon', name: '龙宫探险', desc: '通关龙宫副本 1 次', need: 1, pearls: 8, minStage: 30 },
+    { id: 'rift', name: '裂缝探险', desc: '进入异次元裂缝 1 次', need: 1, pearls: 6, minStage: 10 },
+    { id: 'dragon', name: '屠龙者', desc: '击败 1 条神话龙/龙王', need: 1, pearls: 10, minStage: 30 }
   ];
 
 

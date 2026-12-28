@@ -470,10 +470,10 @@
   E.petDamageMult = function (lv) { return (0.25 + lv * 0.03) * (lv >= 10 ? 1.5 : 1); }; // Lv10觉醒
 
   // ---- 每日悬赏 ----
-  E.dailyQuests = function (dateStr) {
+  E.dailyQuests = function (dateStr, save) {
     var seed = 0;
     for (var i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) >>> 0;
-    var pool = JY.QUESTS.slice(), out = [];
+    var pool = JY.QUESTS.filter(function (q) { return !q.minStage || !save || save.maxStage >= q.minStage; }), out = [];
     while (out.length < 3 && pool.length) {
       seed = (seed * 1103515245 + 12345) >>> 0;
       out.push(pool.splice(seed % pool.length, 1)[0]);
@@ -629,6 +629,17 @@
       case 'dex': return Object.keys(save.dex || {}).length;
       case 'dungeon': return (save.dungeon || {}).clears || 0;
       case 'needle': return (save.needle || {}).done ? 1 : 0;
+      case 'adv2': return save.adv2 ? 1 : 0;
+      case 'rift': return save.stats.riftClears || 0;
+      case 'dex2': return Object.keys(save.dex2 || {}).length;
+      case 'dex3': return Object.keys(save.dex3 || {}).length;
+      case 'kings': return ['mon-dragonking','dragon-aoqin','dragon-aorun','dragon-aoshun']
+        .filter(function (k) { return (save.dex || {})[k] || (save.dex3 || {})[k]; }).length;
+      case 'artifact': return (save.gear.weapon && save.gear.weapon.artifact && save.gear.weapon.artifact !== 'needle') ||
+        save.bag.some(function (i) { return i.artifact && i.artifact !== 'needle'; }) ? 1 : 0;
+      case 'golden': return save.stats.goldenKills || 0;
+      case 'awaken': return Object.keys(save.pets || {}).some(function (k) { return save.pets[k].lv >= 10; }) ? 1 : 0;
+      case 'signin': return (save.signin || {}).streak || 0;
       default: return 0;
     }
   };

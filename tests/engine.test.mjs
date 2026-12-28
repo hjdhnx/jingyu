@@ -268,6 +268,23 @@ test('神话龙：图鉴8种、龙宫龙王按日轮换', () => {
   assert.ok(E.mods(save).critDmg >= 4);
 });
 
+test('新成就 metric 与悬赏过滤', () => {
+  const save = E.migrateSave({ v: 7, cls: 'warrior', lv: 80, stage: 65, maxStage: 65 });
+  save.adv2 = 'dragon'; save.stats.riftClears = 20; save.stats.goldenKills = 50;
+  save.dex3 = {}; Object.keys(JY.DRAGON_SPECIES).forEach(k => save.dex3[k] = 1);
+  save.dex = { 'mon-dragonking': 1 };
+  save.bag.push(E.makeArtifact(save, 'warrior'));
+  const fresh = E.checkAchievements(save).map(a => a.id);
+  ['l80','adv2','rift20','dex3full','kings','artifact1','golden50'].forEach(id =>
+    assert.ok(fresh.includes(id), id));
+  assert.equal(E.checkAchievements(save).length, 0, '不重复发奖');
+  const low = E.migrateSave({ v: 7, cls: 'mage', lv: 5, stage: 5, maxStage: 5 });
+  for (let d = 1; d <= 28; d++) {
+    E.dailyQuests('2026-12-' + d, low).forEach(q =>
+      assert.ok(!q.minStage || low.maxStage >= q.minStage));
+  }
+});
+
 test('穿装备提升总属性，套装 2/4 件加成生效', () => {
   const save = E.defaultSave(); save.cls = 'mage'; save.lv = 5;
   const before = E.totalStats(save);
@@ -349,8 +366,8 @@ test('离线收益：50% 效率、上限 12 小时、太短不结算', () => {
   assert.equal(rCap.hours, 12);
 });
 
-test('成就 26 个：解锁发奖、不重复发放', () => {
-  assert.equal(JY.ACHIEVEMENTS.length, 26);
+test('成就 42 个：解锁发奖、不重复发放', () => {
+  assert.equal(JY.ACHIEVEMENTS.length, 42);
   const save = E.defaultSave(); save.cls = 'warrior';
   save.kills = 100; save.lv = 10;
   const goldBefore = save.gold, stonesBefore = save.stones;

@@ -166,7 +166,7 @@
     var save = ctx.save;
     var today = ctx.today();
     var d = E.ensureDaily(save, today);
-    var quests = E.dailyQuests(today);
+    var quests = E.dailyQuests(today, save);
     // 图鉴集齐后不再抽图鉴任务，换成清剿海怪
     if (Object.keys(save.dex || {}).length >= Object.keys(JY.SPECIES).length) {
       quests = quests.map(function (q) {
