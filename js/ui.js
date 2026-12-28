@@ -222,7 +222,7 @@
       '<div class="buffbar" id="jy-buff"></div>' +
       '<div class="skills" id="jy-skills"></div>' +
       '<div class="controls"><button id="jy-auto"></button><button id="jy-speed"></button>' +
-      '<button id="jy-sound"></button><button id="jy-lock"></button>' +
+      '<button id="jy-sound"></button><button id="jy-lock"></button><button id="jy-dnd"></button>' +
       '<button id="jy-dexbtn" class="dexbtn"></button><span class="spacer"></span><span id="jy-kills"></span></div>' +
       '<div class="panel"><h4>属性 <span class="power" id="jy-power"></span></h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +

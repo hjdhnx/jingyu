@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：1.7.3（versionCode 19）
+- 版本：1.7.4（versionCode 20）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.7.3/jingyu-v1.7.3-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v1.7.4/jingyu-v1.7.4-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v1.7.4：紧急修复 VPM 版启动崩溃（免打扰按钮未插入控制栏导致界面半残）。
 v1.7.3：超级倍速全流程试玩修复——满包神器保护、狂暴季掉率、护盾上限、连击刷屏、一键穿戴神器优先、神器禁洗练、神龟再挑战入口等。
 v1.7.2：修复免打扰期间装备掉落弹窗——自动入包/满包自动分解（贵重装腾位保护），结束汇总。
 v1.7.1：免打扰开关（2分钟无视奇遇/裂缝弹窗，安心整理装备技能）。
