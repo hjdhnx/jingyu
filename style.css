@@ -288,3 +288,4 @@
 .jy .skill.ready { animation: none !important; }
 
 .jy .zone, #jy-zone { max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jy .log { height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; line-height: 1.3; }
