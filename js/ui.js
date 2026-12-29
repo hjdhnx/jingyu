@@ -669,10 +669,21 @@
 
   function renderBuff() {
     if (!el.buff) return;
-    if (save.buff && save.buff.killsLeft > 0) {
-      el.buff.textContent = '✨ ' + save.buff.name + '（剩余 ' + save.buff.killsLeft + ' 杀）';
-      el.buff.style.display = '';
-    } else el.buff.style.display = 'none';
+    var icons = [];
+    if (save.buff && save.buff.killsLeft > 0) icons.push(['✨', save.buff.name + '：剩余 ' + save.buff.killsLeft + ' 杀']);
+    if (B.shield > 0) icons.push(['🛡️', '护盾 ' + E.fmtNum(B.shield)]);
+    if (B.stun > 0) icons.push(['💫', '怪物晕眩 ' + B.stun.toFixed(1) + ' 秒']);
+    if (B.poisonT > 0) icons.push(['☠️', '中毒中，持续掉血']);
+    if (B.combo >= 15) icons.push(['🔥', '连击×' + B.combo + '，伤害+' + (B.combo * 0.5).toFixed(0) + '%']);
+    if (B.enrageAt) icons.push(['⚠️', '怪物暴走预警！1秒后10倍伤害']);
+    if (!icons.length) { el.buff.style.display = 'none'; return; }
+    el.buff.style.display = '';
+    el.buff.innerHTML = icons.map(function (x) {
+      return '<button class="buffico" title="' + x[1] + '">' + x[0] + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(el.buff.children, function (btn, i) {
+      btn.addEventListener('click', function () { log(icons[i][0] + ' ' + icons[i][1]); });
+    });
   }
   function renderPanels() {
     var st = stats();
