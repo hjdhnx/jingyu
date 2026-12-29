@@ -758,7 +758,8 @@
     enhResult = result || null; enhResultKind = resultKind || '';
     gearTip(
       (result ? '<b class="enh-result">' + result + '</b>' : '') +
-      '<b>强化 ' + item.name + ' +' + item.enh + ' → +' + (item.enh + 1) + '</b>' +
+      itemHtml(item) + '<br>' +
+      '<b>强化 ' + item.name + ' +' + item.enh + ' → +' + (item.enh + 1) + '（全属性 +' + Math.round((item.enh + 1) * 7) + '%，当前 +' + Math.round(item.enh * 7) + '%）</b>' +
       '<span class="enh-cost">需 <b class="' + (lackGold ? 'lack' : '') + '">金币 ' + cost + '</b>（现有 ' + save.gold + '）' +
       ' · <b class="' + (lackStones ? 'lack' : '') + '">强化石 ' + stones + '</b>（现有 ' + save.stones + '）' +
       ' · 成功率 <b>' + rate + '%</b>' + (lackStones ? '，分解装备可得强化石' : '') + '</span>' +
@@ -808,10 +809,18 @@
       return;
     }
     save.gold -= cost.gold; save.stones -= cost.stones;
+    var oldStats = JSON.parse(JSON.stringify(item.stats)), oldScore = E.gearScore(item);
     E.rerollAffixes(item);
     if (JY.Sound) JY.Sound.enhanceOk();
     persist(); renderTop(); renderPanels(); renderHeroHp();
-    showEnhance(item, '🔮 ' + item.name + ' 洗练完成：' + fmtStats(item), 'ok');
+    gearTip('<b>🔮 洗练对比</b><br><span style="color:#888">旧：' + fmtStats({ stats: oldStats }) + ' · 战力' + oldScore + '</span><br>' +
+      '<b>新：' + fmtStats(item) + ' · 战力' + E.gearScore(item) + '（' + (E.gearScore(item) - oldScore >= 0 ? '+' : '') + (E.gearScore(item) - oldScore) + '）</b>' +
+      '<span class="enh-row"><button class="primary" data-wash="keep">保留新词条</button><button data-wash="revert">还原旧词条</button></span>', 'ok');
+    el.enhance.querySelector('[data-wash="keep"]').addEventListener('click', function () { showEnhance(item, '已保留新词条', 'ok'); });
+    el.enhance.querySelector('[data-wash="revert"]').addEventListener('click', function () {
+      item.stats = oldStats; persist(); renderPanels(); renderHeroHp();
+      showEnhance(item, '已还原旧词条', 'ok');
+    });
   }
   function equip(item) {
     enhArmed = null; enhResult = null;
