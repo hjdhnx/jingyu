@@ -487,7 +487,7 @@
   };
   E.fmtNum = function (n) {
     n = Number(n) || 0;
-    var units = [[1e15,'P'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e4,'万']];
+    var units = [[1e30,'Q'],[1e27,'R'],[1e24,'Y'],[1e21,'Z'],[1e18,'E'],[1e15,'P'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e4,'万']];
     for (var i = 0; i < units.length; i++) {
       if (Math.abs(n) >= units[i][0]) return (n / units[i][0]).toFixed(2) + units[i][1];
     }
