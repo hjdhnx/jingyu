@@ -296,3 +296,5 @@
 .jy .fx-light{background:radial-gradient(circle,rgba(255,240,150,.9),transparent 65%)}
 .jy .fx-dark{background:radial-gradient(circle,rgba(140,80,220,.85),transparent 65%)}
 .jy .fx-heal{background:radial-gradient(circle,rgba(120,255,170,.8),transparent 65%)}
+.jy .item { flex-wrap: wrap; }
+.jy .item .grow { flex: 1 1 55%; min-width: 55%; }
