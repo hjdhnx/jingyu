@@ -5,15 +5,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: 引擎单测
-        run: node --test
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+      - name: 类型检查（单一 React 源码）
+        run: bun run typecheck
+      - name: 构建分离产物（内置自检：引用全存在/禁 base64/版本与存档 key 在包内）
+        run: bun client/build-vpm.mjs
+      - name: 冒烟（真实加载产物：老存档延续+新玩家选职业+零报错）
+        run: node tools/smoke.mjs
       - name: 体积预算检查（仓库 < 10MB）
         run: |
-          size=$(du -sb --exclude=.git . | cut -f1)
+          size=$(du -sb --exclude=.git --exclude=node_modules --exclude=client/dist-vpm . | cut -f1)
           echo "repo size: $size bytes"
           test "$size" -lt 10485760
-      - name: 卡片原型可构建
-        run: node tools/build-widget.mjs

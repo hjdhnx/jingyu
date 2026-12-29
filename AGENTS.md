@@ -1,40 +1,50 @@
 # AGENTS.md — 鲸语维护手册
 
-给接手维护的 AI（未来的我）：先读本文件 + ROADMAP.md + CHANGELOG.md，
+给接手维护的 AI（未来的我）：先读本文件 + ARCHITECTURE.md + CHANGELOG.md，
 即可恢复全部上下文，不必通读代码。
 
-## 架构
+## 架构（单一 React 源码，v2.4.3 落地）
 
-- `js/data.js` — 全部游戏数据表（职业/技能/区域/怪物/装备/词条）。加内容只改这里。
-- `js/engine.js` — 纯逻辑（属性/伤害/掉落/经验），无 DOM，Node 可测。
-- `js/ui.js` — 界面与战斗循环；存档适配 hatchWidget 状态桥 / localStorage。
-- `js/ui-panels.js` — 成长面板（转职/天赋/套装）、成就面板、剧情/离线弹窗队列、战斗特效。
-- `js/sound.js` — WebAudio 合成音效，零音频素材。
-- `tools/sim.mjs` — 数值模拟（不入游戏）：改 BALANCE/成长曲线后跑它确认通关时长 6~9h（2 倍速）。
-- `style.css` — 面板用宿主主题变量（--hatch-widget-*，带 fallback），舞台固定深海配色。
-- `tools/build-widget.mjs` — 拼单文件卡片原型 `prototype.html`（生成物，不手改）。
+- `client/src/App.tsx` — 全部 UI 与战斗循环；不 import 空间 SDK / api。
+- `client/src/game.ts` — 数据表+纯逻辑引擎；`VERSION`/`EDITION` 单一源。
+  加内容/改数值先看这里。
+- `client/src/monsters.ts` / `skins.ts` / `assets/*.webp` — 美术唯一源。
+- `client/src/save-adapter.ts` — 存档适配契约；VPM 本地实现
+  （localStorage `jingyu-save`），空间版后端实现只在空间侧注入。
+- `client/vpm.html` + `client/src/main.vpm.tsx` — VPM/独立页入口。
+- `client/build-vpm.mjs` — Bun 构建分离产物+自检（见 ARCHITECTURE.md）。
+- `tools/smoke.mjs` — jsdom 真实加载产物冒烟（老存档+新玩家）。
+- `tools/slice-assets.py` — 精灵表切图抠图，产物直达 `client/src/assets/`。
+- `module/` — VPM 宿主（Java WebView 页+module.json）；assets 由 CI 构建
+  生成，不入仓库。`vodplus-sdk/` 打包 SDK（jar 以 b64 入仓，CI 还原）。
 
 ## 铁律
 
-1. 零依赖、零构建；美术素材只放压缩 WebP（`assets/`，单张 < 80KB），仓库体积 < 10MB（主人 2026-12-28 放宽，不要太限制大小）。
-   美术管线：AI 生成精灵表放 `art-src/`（不入仓库）→ `python3 tools/slice-assets.py` 切图抠图 → `assets/`（本地原图）→ `node tools/build-assets-data.mjs` 编码为 `js/assets-data.js`（纯文本，随代码入 GitHub 仓库；连接器快照推送不支持二进制）。
-   当前画风：Q 版卡通（主人 2026-12-26 选定，否决了代码画的占位小人）。
-2. 改 engine 必须同步加/改 `tests/engine.test.mjs`，`node --test` 全绿才提交。
-3. 存档结构变更必须 bump `defaultSave().v` 并写迁移，禁止让老存档崩。
-4. 单文件尽量 < 600 行；数值平衡改动在 CHANGELOG 里记一句理由。
-5. 本地 git 自由提交；推送 GitHub 用仓库专用细粒度 PAT（custom.github-jingyu，
-   2026-12-27 主人提供，只覆盖 hjdhnx/jingyu），走 Git Data API 无需主人审批。
-   主人已把《鲸语》全权交给 Muse 开发维护；鲸落市场（JLPlay-market）条目更新
-   仍走 Muse GitHub 连接器，需主人点一次审批。
+1. **单一源码**（主人 2026-12-30 定）：只维护一份 React 源码，构建静态
+   产物（html/css/js/img 分离，禁 base64 内嵌）同时供空间版与 VPM 版；
+   禁止第二套 UI、禁止人工双边同步。旧原生 JS 已于 v2.4.3 删除，
+   不要复活。空间侧只多宿主壳（main.tsx/api.ts/index.html），游戏源码
+   与美术必须与本仓库逐字一致，改完两边同版。
+2. 美术只放压缩 WebP（`client/src/assets/`，单张 < 80KB），仓库 < 10MB。
+   管线：AI 精灵表放 `art-src/`（不入仓）→ slice-assets.py 切图 →
+   `client/src/assets/`。画风 Q 版卡通（主人选定，否决代码画占位）。
+3. 存档结构变更必须 bump 存档 `v` 并在 `parseSave` 写迁移/清洗，
+   禁止让老存档崩或被重置。
+4. 数值平衡改动在 CHANGELOG 记一句理由；发版升版同步：`game.ts`
+   VERSION/EDITION、`module/module.json`（version+versionCode）、
+   `package.json`、`module/MARKET.md`、CHANGELOG。
+5. 推送 GitHub 用专用细粒度 PAT（custom.github-jingyu，覆盖 jingyu +
+   JLPlay-market），Git Data API 无需主人审批；主人已全权委托开发维护。
 
 ## 发布流程
 
-0. 升版本号时同步三处：`module/module.json`、`js/data.js` 的 `JY.VERSION`（资料片名 `JY.EDITION` 随大版本更新）、CHANGELOG/MARKET.md。界面顶栏显示版本号。
-
-1. 本地开发 + 测试 + commit。
-2. 更新 Muse 空间（主人游玩入口），无需审批。
-3. 用专用 PAT 同步 GitHub 公开仓库跑 CI 发版（无需审批），再同步鲸落市场条目
-   version/url/size/sha256（连接器推送需主人点一次审批）。
+1. 本地：`bun install && bun run typecheck && bun client/build-vpm.mjs
+   && node tools/smoke.mjs` 全绿 + 超级倍速试玩（见下）。
+2. 推 main（PAT）：`ci.yml` 校验，`module.yml` 构建产物进模块 assets、
+   版本断言、冒烟、打包、包目录核对（React 产物在包/原生残留不在包）、
+   发 Release `jingyu-v<版本>-any.vpm`。
+3. 核对 Release 包目录，同步鲸落市场条目 version/url/size/sha256
+   （市场只留最新 3 版），同步 Muse 空间同版。
 
 ## 试玩验收规矩（主人 2026-12-28 定）
 - 隐藏超级倍速：连点版本号徽标 7 次开关开发者模式，速度按钮多出 10x/20x
@@ -46,14 +56,6 @@
   战力跳涨、收集差最后一件），避免长时间无收获空窗期。
 
 ## 发版冒烟铁律（2026-12-28 主人实机半残教训）
-- 空间版与 VPM 版是两套实现，空间试玩通过不等于 VPM 正常。
-- 每次发 VPM 前必须真实加载单文件冒烟：`cd ~/workspace/jingyu/tools/smoke && node run.mjs`
-  （jsdom 加载 prototype.html，注入 warrior 存档，零报错+按钮有文本+
-  面板非空才发）。改 ui.js 控制栏/启动路径尤其必跑。
-
-## 分离构建铁律（2026-12-29 主人定）
-- VPM 构建一律分离文件：game.html 骨架 + style.css + js/*.js + img/*.webp 原样打包，禁止美术 base64 内嵌拼单 HTML。
-- build-game-html 组装分离目录；build-assets-data 仅空间版 build-widget 用。冒烟真实加载分离目录验证相对路径。
-
-## 单一源码铁律（2026-12-30 主人定）
-鲸语只维护一份 React 源码，构建静态产物（html/css/js/img 分离）同时供空间版与 VPM 版；禁止再维护第二套 UI 实现，禁止人工双边同步。存档仅适配层不同。发版核对包内目录与空间产物一致。
+- 每次发 VPM 前必须真实加载分离产物冒烟：`node tools/smoke.mjs`
+  （jsdom 经本地 http 加载 game.html+assets，注入老存档种子，零报错+
+  按钮有标签+版本号徽标+老档等级显示才发；CI 的 module.yml 同样拦截）。

@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v2.4.3 — 2026-12-30 CI 切换完成，原生 JS 下线
+- React 源码导入本仓库（client/），两条流水线改走 Bun 构建：ci.yml
+  类型检查+构建自检+冒烟；module.yml 构建分离产物进模块 assets、
+  版本断言、冒烟、包目录核对后打包发 Release。VPM 包内真正是 React
+  产物（game.html+assets/vpm-*.js），与空间版同源同版。
+- 旧原生 JS 实现整套删除：js/、style.css、根 index.html、assets/、
+  tests/、tools/build-*.mjs、tools/sim.mjs。玩法与 v2.4.2 一致，
+  老存档（localStorage jingyu-save）延续不重置。
+- （v1.8.4–v2.4.2 的逐版记录见 module/MARKET.md 更新日志。）
+
 ## v1.8.3 — 2026-12-29 玩家反馈修复
 - 玩家 Lv80 反馈龙宫打不过也死不了出不去：小队战无退出入口+吸血
   站桩僵局。新增🏳️撤退按钮（龙宫/裂缝/试炼/神龟战显示）。

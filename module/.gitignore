@@ -1,5 +1,4 @@
 .keys/
 build/
 local.properties
-src/main/assets/game.html
-src/main/assets/module-icon.png
+src/main/assets/

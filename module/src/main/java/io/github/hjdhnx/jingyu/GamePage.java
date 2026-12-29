@@ -1,4 +1,4 @@
-/* 游戏页：WebView 承载随包单文件游戏，存档走 DOM Storage 本机保存。
+/* 游戏页：WebView 承载随包分离产物游戏（React 构建，game.html+assets/），存档走 DOM Storage 本机保存。
  * 模块 assets 不会合并进宿主 APK 的 android_asset，需从模块包目录读取。 */
 package io.github.hjdhnx.jingyu;
 

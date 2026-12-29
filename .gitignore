@@ -1,4 +1,6 @@
-prototype.html
+node_modules/
+client/dist-vpm/
+module/src/main/assets/
 art-concepts/
 art-src/
 module/.keys/

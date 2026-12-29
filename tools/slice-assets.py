@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把 AI 生成的精灵表切成单张透明素材（白底边缘洪水填充抠图）。
 
-源图放 art-src/（不入仓库），产物放 assets/（入仓库，压缩 WebP）。
+源图放 art-src/（不入仓库），产物放 client/src/assets/（入仓库，压缩 WebP）。
 换美术时重新生成精灵表、改下面的 SHEETS 映射再跑一遍即可。
 """
 import os
@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "art-src")
-OUT = os.path.join(ROOT, "assets")
+OUT = os.path.join(ROOT, "client", "src", "assets")
 os.makedirs(OUT, exist_ok=True)
 
 # (源文件, 列, 行, [名字...], 最大边长)

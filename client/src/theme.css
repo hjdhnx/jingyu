@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 28px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #dff3fa;
+  --surface: #ffffff;
+  --text: #10344d;
+  --dim: #5b7d92;
+  --border: #bfe0ee;
+  --accent: #0b6fa4;
+  --on-accent: #ffffff;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #06283f;
+    --surface: #0b3d5c;
+    --text: #eaf7fd;
+    --dim: #9cc4d8;
+    --border: #17557a;
+    --accent: #38b6e3;
+    --on-accent: #04263a;
+  }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+  body { font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+}
+
+@keyframes jy-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes jy-lunge-r { 0% { transform: translateX(0); } 40% { transform: translateX(46px) scale(1.06); } 100% { transform: translateX(0); } }
+@keyframes jy-lunge-l { 0% { transform: translateX(0); } 40% { transform: translateX(-46px) scale(1.06); } 100% { transform: translateX(0); } }
+@keyframes jy-hit { 0%,100% { filter: none; } 30% { filter: brightness(2.2) saturate(.3); } }
+@keyframes jy-floater {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); }
+  18% { opacity: 1; transform: translate(-50%, -8px) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
+}
+@keyframes jy-pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.jy-float { animation: jy-float 2.6s ease-in-out infinite; }
+.jy-float-slow { animation: jy-float 3.4s ease-in-out infinite; }
+.jy-lunge-r { animation: jy-lunge-r .32s ease-out; }
+.jy-lunge-l { animation: jy-lunge-l .32s ease-out; }
+.jy-hit { animation: jy-hit .3s ease-out; }
+.jy-floater { animation: jy-floater .95s ease-out forwards; }
+.jy-pop { animation: jy-pop .22s ease-out; }
+/* 大招就绪：v2.0.4 去掉金色脉冲动画（静态金框+金底），防技能卡闪烁抽动；
+   充能过程靠按钮内金色填充自下而上上涨（无高度过渡） */
+/* 图鉴入口按钮定位后高亮闪烁（v1.2.1） */
+@keyframes jy-flash { 0%, 60% { box-shadow: 0 0 0 3px #f2b93c; } 100% { box-shadow: none; } }
+.jy-flash { animation: jy-flash 1.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .jy-float, .jy-float-slow, .jy-lunge-r, .jy-lunge-l, .jy-hit, .jy-pop, .jy-flash { animation: none; }
+}
+/* 伙伴陪打突进（v1.3.0） */
+@keyframes jy-pet-lunge { 0% { transform: translateX(0); } 40% { transform: translateX(30px) scale(1.08); } 100% { transform: translateX(0); } }
+.jy-pet-lunge { animation: jy-pet-lunge .34s ease-out; }
+@media (prefers-reduced-motion: reduce) { .jy-pet-lunge { animation: none; } }
+
+/* 技能特效光圈（v2.0.18）：火/冰/光/暗/治疗元素环扩散+符号上浮 */
+@keyframes jy-fx-ring {
+  0% { transform: translate(-50%, -50%) scale(.35); opacity: .95; }
+  70% { opacity: .7; }
+  100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+@keyframes jy-fx-glyph {
+  0% { transform: translate(-50%, -30%) scale(.7); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(-50%, -130%) scale(1.15); opacity: 0; }
+}
+.jy-fx-ring { animation: jy-fx-ring .65s ease-out forwards; }
+.jy-fx-glyph { animation: jy-fx-glyph .65s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .jy-fx-ring, .jy-fx-glyph { animation: none; opacity: 0; }
+}

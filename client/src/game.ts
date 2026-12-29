@@ -1,0 +1,2401 @@
+// 《鲸语》v2.4.1 单源码双产物：React 源码一份，构建出的静态产物
+// （html/css/js/img 分离）同时供空间托管与 VPM 打包，存档只差一层
+// SaveAdapter（空间后端 DB / VPM localStorage 'jingyu-save'），彻底消除
+// 两套 UI 人工同步不一致。玩法与 v2.4.0（VPM 补齐至空间 v2.3.0 内容）一致。
+// 《鲸语》v2.3.0《每周悬赏》：四项提案全做——每周悬赏（周一刷新抽3个周任务，
+// 大额珍珠/潮晶/霓裳/伙伴碎片，按解锁过滤、锁定本周不中途换题）；天赋溢出
+// 「精通」（已解锁天赋全满后多余点数投入精通，每点攻击/生命/防御+0.5%、
+// 技能+0.25%，100级满天赋后39点全有去处）；二次转职重置（30珍珠、双击确认，
+// 重置后可重选分支）；空间版龙宫难度单独收紧（基准封顶75→95关、血系数
+// 0.10→0.12、攻系数1.32→1.50，终局装通关约25秒满血平推→约65-75秒且
+// 暴走/怪攻有实际掉血压力，中期档仅+20%血/+14%攻；通关珍珠12→15、
+// 强化石60→80补偿）。存档v13迁移（weekly/mastery补字段，老档不重置）。
+// 《鲸语》v2.1.0《归墟潮汐》资料片：鲸语唱响后归墟海眼开启，8 种归墟异兽
+// 混入六海域/龙宫/无尽深渊/魔域（图鉴第四套，每种攻速+0.75%），击杀掉归墟潮晶
+// （首点亮+5、龙宫通关+6、裂缝+5、魔域奖励层+4、悬赏归墟猎手+5）；潮晶兑换
+// 4 件非武器神器（潮冠/鲸铠/潮靴/潮心，头盔/铠甲/鞋子/饰品，2 件共鸣攻命+5%、
+// 4 件技能+10%暴伤+20）与 4 套新时装（星潮歌姬/鲸落守望/归墟祭司/混沌轮回，
+// 衣橱扩到 12 套）——打异兽攒潮晶换神装时装，变强再深入刷异兽，闭环成立。
+// 《鲸语》v1.7.0《瑶池仙宫·二周目》游戏数据与纯逻辑引擎（同步本地版 8367a74）
+// 五行龙珠：屠对应神话龙 30% 掉落（金敖闰/木青龙/水敖广/火敖钦/土虬龙），重复转精华，
+// 3 精华换缺珠；集齐挑战通天神龟小队（云鹤奶妈+神龟+雷公刺客），胜利开启二周目：
+// 神龟脚下存档点往返上下界、进度分开存；天界四区域推关（60+关强度血×8 攻×3.2 奖励×5，v2.0.11），
+// 天界胜利攒仙力，回下界 10% 反哺攻击/生命（上限+60%）。
+// 职业专武（龙王戟/烛龙杖/鲲鹏弓/麒麟杖，神器品质）：龙宫通关 20% 掉专武否则碎片+2、
+// 裂缝通关 10% 否则碎片+1，10 碎片龙宫面板兑换；隐藏神器定海神针：深海奇遇三线索
+// （救小鲸/祭坛献祭/开沉船宝箱参与即得）集齐解锁试炼，通关必得（副本增伤+30%，定海一击）。
+// 等级上限 80；50 级二次转职（每职业 2 分支）；55 级神魔技；
+// 山海经 8 神兽入图鉴共 56 种；龙宫副本（30 关解锁，每日 3 次五连战小队战）；
+// 异次元海域：推关胜利 3% 刷空间裂缝（10 关后），秘境 1-4 只数码怪兽小队
+// （强度当前关+5），通关珍珠/强化石大奖，死了掉一关；第二套数码图鉴 8 种。
+// 无尽深渊赛季词缀每 10 层轮换；七日签到；伙伴 Lv10 觉醒（被动/陪打×1.5）。
+// 伙伴：6 只推关解锁陪打+被动，珍珠升级；每日悬赏 3 任务；一键穿戴最强。
+// 主线 6 区域 × 10 关 = 60 关 + 无尽深渊；48 种真实海洋生物怪物（每区 8 种，
+// 主线可见 46 种，蓝鲸/鲸鲨只在无尽深渊，无尽全图鉴随机）；
+// 海洋生物图鉴（打死点亮，每种永久攻击/生命+0.25%）；
+// 黄金怪 3%（奖励 5 倍必掉史诗以上）；等级上限 80；15 级转职、50 级二次转职；天赋；套装；
+// 分解/强化石；成就；离线收益。数值经模拟校准：2 倍速积极游玩主线约 6~8 小时。
+export type StatKey = "hp" | "atk" | "def" | "crit" | "critDmg" | "spd" | "lifesteal" | "dodge";
+export type Stats = Record<StatKey, number>;
+export type SlotKey = "weapon" | "helm" | "armor" | "boots" | "charm";
+export type ClassKey = "warrior" | "mage" | "archer" | "priest";
+export type AffixKey = "poison" | "rage" | "shell" | "vamp" | "shield" | "summon";
+export type SquadRole = "tank" | "dps" | "healer" | "assassin" | "boss";
+
+export interface Skill {
+  id: string; name: string; cd: number; cost: number; mult: number; hits: number;
+  unlock: number; desc: string;
+  stun?: number; shieldPct?: number; healPct?: number; critBonus?: number;
+}
+export interface JobDef {
+  id: string; name: string; desc: string;
+  pct?: Partial<Record<"hp" | "atk" | "def", number>>;
+  flat?: Partial<Stats>;
+  healMult?: number; frost?: boolean; reflect?: number; skillPct?: number;
+}
+export interface ClassDef {
+  name: string; desc: string; color: string;
+  base: Stats; grow: Partial<Stats>; skills: Skill[]; jobs: [JobDef, JobDef]; jobs2: [JobDef, JobDef];
+}
+export type ArtifactKey = ClassKey | "needle" | "tidecrown" | "whalearmor" | "tideboots" | "tideheart";
+export interface Item {
+  id: string; slot: SlotKey; rarity: number; lv: number; enh: number;
+  stats: Partial<Record<StatKey, number>>; name: string;
+  set: number | null; // 套装归属 = 区域序号 0..5，老存档装备为 null
+  artifact?: ArtifactKey; // v8：职业专武/定海神针（神器品质，专属特效见 ARTIFACTS）
+  icon?: string; // v8：神器专属图标 sprite 名（weapon-*）
+  locked?: boolean; // v2.0.16：玩家手动锁定，防卖/分解/自动出售/满包腾位误处理（神器恒锁定）
+}
+export interface Counters {
+  bossKills: number; eliteKills: number; enhanceOk: number; legendFound: number;
+  decomposed: number; deaths: number; goldEarned: number; skillsCast: number;
+  events: number; // 深海奇遇结算次数（v3 新增）
+  goldenKills: number; // v8：黄金怪击杀（成就）
+  riftClears: number; // v8：异次元裂缝通关（成就）
+  weeklyClaims: number; // v13：每周悬赏累计领取（成就）
+}
+/** 深海奇遇临时增益：按击杀数倒计时 */
+export interface Buff {
+  name: string;
+  mods: { atkPct?: number; crit?: number; expGoldPct?: number };
+  killsLeft: number;
+}
+export interface Save {
+  v: number; cls: ClassKey | null; job: string | null; job2: string | null; // v7：50 级二次转职
+  lv: number; exp: number; gold: number; stones: number;
+  stage: number; maxStage: number; progress: number;
+  gear: Record<SlotKey, Item | null>; bag: Item[];
+  auto: boolean; speed: number; kills: number;
+  talents: Record<string, number>;
+  seenStory: string[]; claimed: string[];
+  counters: Counters;
+  autoSell: number; // -1 关闭；0..2 品质 <= 该值自动出售；3=卖所有不如已穿同部位的掉落（v2.0.16）
+  sound: boolean;
+  lastSeen: number; // 上次在线时间戳（离线收益）
+  cleared: boolean; endlessBest: number;
+  buff: Buff | null; // v3：奇遇临时增益
+  eventIn: number; // v3：还差几杀触发下一次深海奇遇
+  dex: Record<string, number>; // v4：海洋生物图鉴，sprite -> 击杀数（>0 已点亮）
+  pearls: number; // v5：珍珠（Boss/黄金怪/悬赏产出，伙伴升级用）
+  pet: { id: string | null; lv: Record<string, number>; star: Record<string, number>;
+    evo?: Record<string, number> }; // v5/v8/v12：出战伙伴/等级/星级/超进化（5星满级超进化解锁100级+专属技能）
+  petShards: number; // v8：伙伴碎片（悬赏+2/Boss50%掉1/黄金怪必掉1/龙宫+3/裂缝+2，升星用）
+  petShardGift: boolean; // v1.8.6：老玩家（30关或30级）一次性补发15碎片是否已发（新存档默认已发=不补）
+  daily: { date: string; prog: Record<string, number>; claimed: Record<string, number>; questIds?: string[] }; // v5：每日悬赏（v1.8.8 锁定当日抽中的任务，防跨关/图鉴集齐后中途换题）
+  weekly: { week: string; prog: Record<string, number>; claimed: Record<string, number>; questIds?: string[] }; // v13：每周悬赏（week=本周周一日期，周一刷新，锁定本周3任务）
+  mastery: number; // v13：天赋溢出精通层数（已解锁天赋全满后投入，每点攻/血/防+0.5% 技能+0.25%）
+  signin: { last: string; streak: number }; // v6：七日签到（断签重置）
+  dungeon: { date: string; left: number; clears: number }; // v7：龙宫副本每日次数/通关数
+  dex2: Record<string, number>; // v7：异次元数码图鉴，sprite -> 击杀数（>0 已点亮）
+  tickets: number; // v7：龙宫挑战券（普通怪 1.5%/数码怪兽 15% 掉落，次数用完可用券进龙宫）
+  shards: number; // v8：专武碎片（龙宫/裂缝通关产出，10 个兑换本职业专武）
+  needle: { clues: string[]; done: boolean }; // v8：定海神针奇遇线索（whale/altar/chest）与试炼通关
+  dex3: Record<string, number>; // v8：神话龙图鉴（第三套），sprite -> 击杀数（>0 已点亮）
+  dex4: Record<string, number>; // v2.1.0：归墟异兽图鉴（第四套），sprite -> 击杀数（>0 已点亮）
+  tide: number; // v2.1.0：归墟潮晶（杀归墟异兽/龙宫/裂缝/魔域/悬赏产出，兑换非武器神器与新时装）
+  skins: Record<string, number>; // v8：已收集皮肤 id -> 1（每套攻击/生命+1%）
+  skin: string | null; // v8：当前穿戴皮肤 id（null=默认立绘）
+  silk: number; // v8：霓裳碎片（龙宫通关+5/裂缝通关+4，兑换皮肤）
+  orbs: Record<string, number>; // v9：五行龙珠 id -> 1（屠神话龙 30% 掉落）
+  essence: number; // v9：龙珠精华（重复龙珠转化，3 个换缺珠）
+  realm: number; // v9：当前周目 1=下界 2=二周目瑶池仙宫
+  ng: { unlocked: boolean; stage: number; maxStage: number; xianli: number;
+    homeStage?: number; homeMax?: number }; // v9：二周目进度/仙力/下界进度备份
+  demon: { best: number; clears: number; rewardDate?: string; rewardLayers?: number; milestones?: number[] }; // milestones=v2.2.0 已领魔王里程碑层数 // v10：无尽魔域最高通关层/总通关层数；v2.0.14 每日奖励层数上限防连点刷
+  reinc: number; // v10：轮回档位 0=普通，1..15=噩梦1→…→混沌5（100 级开启，从 1 级重开）
+  // v2.0.3 洗练待确认：新词条先不生效，玩家对比新旧后保留/还原；入存档防刷新丢候选
+  pendingReroll?: { itemId: string; oldStats: Partial<Record<StatKey, number>>;
+    newStats: Partial<Record<StatKey, number>> } | null;
+  rev?: number; // v2.0.31 存档版本号：双开两页时旧页保存会被服务器拒绝，防回档覆盖
+}
+export interface Monster {
+  name: string; sprite: string; zone: string; filter: string;
+  boss: boolean; elite: boolean; golden: boolean; stage: number; affixes: AffixKey[];
+  abyss: AbyssAffix | null; // v1.4.0：无尽深渊赛季词缀
+  hp: number; maxHp: number; atk: number; def: number; exp: number; gold: number; spd: number;
+  scale: number; // 贴图缩放：精英放大、Boss 更大、黄金怪最大
+  dungeonIdx?: number; // v1.5.0：龙宫副本五波序号 0..4（普通怪无此字段）
+  role?: SquadRole; // v1.5.0 小队战职业：肉盾/输出/奶妈/刺客/龙王
+  rift?: boolean; // v1.5.0：异次元裂缝秘境数码怪兽（死了掉一关）
+  trial?: boolean; // v1.6.0：定海神针试炼小队（失败可重试，不掉关）
+  turtle?: boolean; // v1.7.0：通天神龟挑战小队（失败回存档点，龙珠不消耗）
+  demonLayer?: number; // v2.0.0：无尽魔域层数（小队战冲层，通关珍珠+5 伙伴碎片+2）
+  shieldHp?: number; // v2.2.0 护盾词缀：先于生命吸收伤害的护盾池（25%最大生命）
+  summoned?: boolean; // v2.2.0 召唤词缀：半血召唤援军是否已触发（回血25%+攻击+20%，只触发一次）
+}
+
+// 版本号单一源（v2.4.1 单源码双产物）：空间徽标与 VPM 包版本都读这里，
+// 发版只改这一处。v2.4.3：CI 切换完成——React 源码导入 jingyu 仓库，
+// 两条流水线改走 Bun 构建本源码，VPM 包内真正是 React 分离产物，
+// 旧原生 JS 实现（js/ 等）整套删除下线；玩法与 v2.4.2 一致。
+export const VERSION = "2.4.3";
+export const EDITION = "每周悬赏";
+
+/** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
+ *  所有存活怪物各造成 10 倍攻击伤害（必中、护盾可吸收）；预警内晕眩可打断。
+ *  计时按真实秒结算，2 倍速不缩短玩家反应时间（结算见 App tickStep）。 */
+export const RAMPAGE = { interval: 18, warning: 1, mult: 10 } as const;
+/** 定海神针主动技能（v2.0.15）：穿戴后玩家手动释放，全场群体晕眩 3 秒、
+ *  打断暴走预警，冷却 30 秒；自动技能不会代放，必须玩家自己点。 */
+export const NEEDLE_ACTIVE = { stun: 3, cd: 30 } as const;
+/** 自动出售「卖所有不如身上的」档位值（v2.0.16） */
+export const AUTO_SELL_WORSE = 3;
+/** 低关刷装备爆率衰减（v2.0.17）：当前关低于最高关 50 关起开始衰减，
+ *  差 200 关及以上只剩 10%，中间线性过渡；Boss/精英/黄金怪必掉也同乘。 */
+export const LOW_STAGE_LOOT = { startGap: 50, fullGap: 200, minMult: 0.1 } as const;
+
+/** 大数值缩写（v2.0.9，v2.1.1 单位续排）：<1万原样整数；≥1万依次
+ *  万/M/B/T/P/E/Z/Y，之后 aa/ab/ac… 每档 ×1000，系数恒 <1000、保留两位
+ *  小数（1.23万、1.23M、32.36E、16.10Z、1.00aa）。此前单位封顶 P，
+ *  后期金币成 32357.66P、怪物血量糊满屏（VPM 版甚至露科学计数法）。
+ *  金币/生命/战力/装备战力/伤害飘字统一走这里，数值再爆炸也只占一小截。 */
+const FMT_UNITS = ["万", "M", "B", "T", "P", "E", "Z", "Y"] as const;
+function fmtUnit(tier: number): string {
+  if (tier < FMT_UNITS.length) return FMT_UNITS[tier] ?? "万";
+  const i = tier - FMT_UNITS.length; // Y 之后 aa/ab/…/az/ba…（放置游戏惯例）
+  return String.fromCharCode(97 + (Math.floor(i / 26) % 26)) + String.fromCharCode(97 + (i % 26));
+}
+export function fmtNum(n: number): string {
+  if (!Number.isFinite(n)) return n > 0 ? "∞" : n < 0 ? "-∞" : "0";
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  if (abs < 10000) return `${sign}${Math.round(abs)}`;
+  // tier0=万(1e4)，tier≥1 指数=3*tier+3（M=1e6、B=1e9、…、Y=1e24、aa=1e27）
+  const expOf = (tier: number) => (tier === 0 ? 4 : 3 * tier + 3);
+  let tier = abs < 1e6 ? 0 : Math.floor((Math.log10(abs) - 3) / 3);
+  while (tier > 0 && abs < 10 ** expOf(tier)) tier -= 1; // 修 log10 浮点误差
+  while (abs >= 10 ** (expOf(tier) + (tier === 0 ? 2 : 3))) tier += 1;
+  let v = abs / 10 ** expOf(tier);
+  // 四舍五入进位：99.999万→1.00M、999.999M→1.00B，不出现 100.00万/1000.00M
+  if (Number(v.toFixed(2)) >= (tier === 0 ? 100 : 1000)) {
+    tier += 1;
+    v = abs / 10 ** expOf(tier);
+  }
+  return `${sign}${v.toFixed(2)}${fmtUnit(tier)}`;
+}
+export const LV_CAP = 100; // v2.0.0 仙阶 81-100
+export const BAG_CAP = 40;
+export const ENH_CAP = 20; // v2.2.0 强化上限+15→+20（+16起另耗仙力，天界产出）
+
+export const CLASSES: Record<ClassKey, ClassDef> = {
+  warrior: {
+    name: "战士", desc: "血厚防高，吸血站桩", color: "#e0653a",
+    base: { hp: 160, atk: 14, def: 8, crit: 5, critDmg: 150, spd: 1.0, lifesteal: 6, dodge: 2 },
+    grow: { hp: 26, atk: 2.6, def: 1.4 },
+    skills: [
+      { id: "w1", name: "重击", cd: 5, cost: 25, mult: 2.3, hits: 1, unlock: 1, desc: "230% 伤害" },
+      { id: "w2", name: "旋风斩", cd: 9, cost: 40, mult: 1.1, hits: 3, unlock: 3, desc: "110%×3 伤害" },
+      { id: "w3", name: "鲸壁", cd: 14, cost: 50, mult: 0, hits: 0, shieldPct: 35, healPct: 12, unlock: 5, desc: "护盾+回复" },
+      { id: "w4", name: "鲸吞", cd: 18, cost: 70, mult: 4.4, hits: 1, healPct: 15, unlock: 20, desc: "大招 440%+回复15%" },
+      { id: "w5", name: "龙王怒", cd: 18, cost: 55, mult: 3.4, hits: 2, unlock: 55, desc: "神魔技 340%×2" },
+    ],
+    jobs: [
+      { id: "w-job-a", name: "狂鲸战神", desc: "吸血+8% 攻速+0.15 攻击+10%", pct: { atk: 10 }, flat: { lifesteal: 8, spd: 0.15 } },
+      { id: "w-job-b", name: "深海壁垒", desc: "防御+25% 生命+15%", pct: { def: 25, hp: 15 } },
+    ],
+    jobs2: [
+      { id: "w2-a", name: "东海战龙", desc: "攻击+25% 吸血+10% 暴伤+40%", pct: { atk: 25 }, flat: { lifesteal: 10, critDmg: 40 } },
+      { id: "w2-b", name: "玄武真身", desc: "生命+35% 防御+50% 反伤25%", pct: { hp: 35, def: 50 }, reflect: 25 },
+    ],
+  },
+  mage: {
+    name: "法师", desc: "脆皮爆发，冰冻控制", color: "#7a5fd0",
+    base: { hp: 105, atk: 20, def: 3, crit: 8, critDmg: 160, spd: 0.9, lifesteal: 0, dodge: 3 },
+    grow: { hp: 16, atk: 3.8, def: 0.7 },
+    skills: [
+      { id: "m1", name: "火球", cd: 5, cost: 25, mult: 2.7, hits: 1, unlock: 1, desc: "270% 伤害" },
+      { id: "m2", name: "冰封", cd: 11, cost: 40, mult: 1.3, hits: 1, stun: 3, unlock: 3, desc: "130%+冰冻3秒" },
+      { id: "m3", name: "陨石", cd: 15, cost: 60, mult: 1.9, hits: 3, unlock: 5, desc: "190%×3 伤害" },
+      { id: "m4", name: "深海新星", cd: 18, cost: 70, mult: 2.6, hits: 2, stun: 2, unlock: 20, desc: "大招 260%×2+冰冻2秒" },
+      { id: "m5", name: "烛龙之瞳", cd: 18, cost: 55, mult: 2.6, hits: 3, stun: 1, unlock: 55, desc: "神魔技 260%×3+眩晕" },
+    ],
+    jobs: [
+      { id: "m-job-a", name: "烈焰鲸巫", desc: "暴击+12% 暴伤+40% 攻击+8%", pct: { atk: 8 }, flat: { crit: 12, critDmg: 40 } },
+      { id: "m-job-b", name: "极寒鲸巫", desc: "普攻15%冰冻1秒 暴击+5% 防御+10%", pct: { def: 10 }, flat: { crit: 5 }, frost: true },
+    ],
+    jobs2: [
+      { id: "m2-a", name: "烛龙法神", desc: "技能伤害+35% 暴击+15% 暴伤+50%", flat: { crit: 15, critDmg: 50 }, skillPct: 35 },
+      { id: "m2-b", name: "凤凰涅槃", desc: "生命+30% 闪避+10% 技能伤害+15%", pct: { hp: 30 }, flat: { dodge: 10 }, skillPct: 15 },
+    ],
+  },
+  archer: {
+    name: "弓手", desc: "暴击连击，单体天花板", color: "#3f9e5f",
+    base: { hp: 120, atk: 16, def: 4, crit: 18, critDmg: 180, spd: 1.25, lifesteal: 0, dodge: 10 },
+    grow: { hp: 18, atk: 3.0, def: 0.8 },
+    skills: [
+      { id: "a1", name: "穿心箭", cd: 6, cost: 25, mult: 3.1, hits: 1, critBonus: 40, unlock: 1, desc: "310%·必暴倾向" },
+      { id: "a2", name: "连射", cd: 9, cost: 40, mult: 0.95, hits: 4, unlock: 3, desc: "95%×4 伤害" },
+      { id: "a3", name: "疾风步", cd: 13, cost: 45, mult: 1.5, hits: 1, shieldPct: 25, unlock: 5, desc: "150%+护盾" },
+      { id: "a4", name: "万箭潮汐", cd: 18, cost: 70, mult: 1.35, hits: 6, unlock: 20, desc: "大招 135%×6" },
+      { id: "a5", name: "鲲鹏展翅", cd: 16, cost: 50, mult: 1.6, hits: 5, critBonus: 20, unlock: 55, desc: "神魔技 160%×5" },
+    ],
+    jobs: [
+      { id: "a-job-a", name: "疾风猎手", desc: "攻速+0.25 闪避+8%", flat: { spd: 0.25, dodge: 8 } },
+      { id: "a-job-b", name: "狙击鲸手", desc: "暴击+15% 暴伤+60% 攻速-0.1", flat: { crit: 15, critDmg: 60, spd: -0.1 } },
+    ],
+    jobs2: [
+      { id: "a2-a", name: "鲲鹏射手", desc: "攻速+0.35 攻击+15% 闪避+8%", pct: { atk: 15 }, flat: { spd: 0.35, dodge: 8 } },
+      { id: "a2-b", name: "九尾神射", desc: "暴击+20% 暴伤+70% 技能伤害+15%", flat: { crit: 20, critDmg: 70 }, skillPct: 15 },
+    ],
+  },
+  priest: {
+    name: "牧师", desc: "治疗反伤，磨王最稳", color: "#d9a441",
+    base: { hp: 135, atk: 13, def: 6, crit: 5, critDmg: 150, spd: 0.95, lifesteal: 0, dodge: 3 },
+    grow: { hp: 21, atk: 2.4, def: 1.1 },
+    skills: [
+      { id: "p1", name: "圣光", cd: 5, cost: 25, mult: 2.0, hits: 1, healPct: 6, unlock: 1, desc: "200%+小回复" },
+      { id: "p2", name: "治愈", cd: 12, cost: 45, mult: 0, hits: 0, healPct: 38, unlock: 3, desc: "回复38%生命" },
+      { id: "p3", name: "审判", cd: 14, cost: 55, mult: 1.6, hits: 2, healPct: 10, unlock: 5, desc: "160%×2+回复" },
+      { id: "p4", name: "神圣潮汐", cd: 20, cost: 70, mult: 3.2, hits: 1, healPct: 30, unlock: 20, desc: "大招 320%+回复30%" },
+      { id: "p5", name: "麒麟赐福", cd: 18, cost: 55, mult: 2.8, hits: 2, healPct: 25, unlock: 55, desc: "神魔技 280%×2+回复" },
+    ],
+    jobs: [
+      { id: "p-job-a", name: "圣光祭司", desc: "治疗效果+50% 生命+12% 防御+10%", pct: { hp: 12, def: 10 }, healMult: 1.5 },
+      { id: "p-job-b", name: "审判祭司", desc: "攻击+15% 吸血+5% 反伤20%", pct: { atk: 15 }, flat: { lifesteal: 5 }, reflect: 20 },
+    ],
+    jobs2: [
+      { id: "p2-a", name: "麒麟圣者", desc: "治疗+80% 生命+30% 防御+25%", pct: { hp: 30, def: 25 }, healMult: 1.8 },
+      { id: "p2-b", name: "龙宫祭司", desc: "技能伤害+30% 吸血+12% 暴击+12%", flat: { lifesteal: 12, crit: 12 }, skillPct: 30 },
+    ],
+  },
+};
+
+export function jobOf(save: Save): JobDef | null {
+  if (!save.cls || !save.job) return null;
+  return CLASSES[save.cls].jobs.find((j) => j.id === save.job) ?? null;
+}
+/** 50 级二次转职分支（未二转返回 null） */
+export function job2Of(save: Save): JobDef | null {
+  if (!save.cls || !save.job2) return null;
+  return CLASSES[save.cls].jobs2.find((j) => j.id === save.job2) ?? null;
+}
+export const JOB2_LV = 50;
+/** 技能伤害倍率（一转/二转 skillPct + 数码图鉴每种+0.5% + 专武 skillPct，施放技能时乘到倍率上） */
+export const skillMult = (save: Save) =>
+  1 + ((jobOf(save)?.skillPct ?? 0) + (job2Of(save)?.skillPct ?? 0) +
+    Object.keys(save.dex2 ?? {}).length * 0.5 +
+    artifactMods(save).skillPct + (wornSkin(save)?.mods.skillPct ?? 0) +
+    (relicWornCount(save) >= 4 ? 10 : 0) +
+    (save.lv >= 95 ? (save.talents["xianSkill"] ?? 0) * 3 : 0) +
+    (save.mastery ?? 0) * MASTERY_SKILL_PCT) / 100; // 归墟4件共鸣技能+10%；仙阶御法+3%/级；v2.3.0 精通技能+0.25%/点
+export const JOB_RESET_COST = (lv: number) => 2000 + lv * 100;
+/** 二次转职重置（v2.3.0）：花珍珠重置二转分支，重置后可重选（UI 双击确认防误触） */
+export const JOB2_RESET_PEARLS = 30;
+export function resetJob2(save: Save): boolean {
+  if (!save.job2 || (save.pearls || 0) < JOB2_RESET_PEARLS) return false;
+  save.pearls -= JOB2_RESET_PEARLS;
+  save.job2 = null;
+  return true;
+}
+
+// —— 海洋生物图鉴：48 种真实物种 + 8 种山海经神兽（sprite -> 名称/科普），打死才点亮 ——
+export const SPECIES: Record<string, { name: string; fact: string }> = {
+  "mon-crab": { name: "螃蟹", fact: "十足目甲壳动物，横着走路，钳子能夹碎贝壳。" },
+  "mon-jelly": { name: "水母", fact: "身体 95% 是水，没有大脑和心脏，靠触手毒刺捕食。" },
+  "mon-puffer": { name: "河豚", fact: "受惊时吸水膨胀成刺球，体内含剧毒河豚毒素。" },
+  "mon-shark": { name: "鲨鱼", fact: "软骨鱼类，牙齿一生不断更换，嗅觉极其灵敏。" },
+  "mon-squid": { name: "鱿鱼", fact: "十条腕足，会喷墨逃跑，眼睛结构与人类惊人相似。" },
+  "mon-turtle": { name: "海龟", fact: "在地球上生活了上亿年，雌龟会回到出生地沙滩产卵。" },
+  "mon-angler": { name: "鮟鱇鱼", fact: "深海鱼，头顶的发光诱饵用来吸引猎物自投罗网。" },
+  "mon-octopus": { name: "章鱼", fact: "有三个心脏、蓝色血液，智商高，会开瓶盖和伪装。" },
+  "mon-eel": { name: "电鳗", fact: "能放出最高约 860 伏电压，足以电晕一匹马。" },
+  "mon-seahorse": { name: "海马", fact: "雄性海马负责怀孕生子，尾巴能卷住海草固定身体。" },
+  "mon-lobster": { name: "龙虾", fact: "寿命可达上百年，靠触须和腿上的味觉感受器找食物。" },
+  "mon-starfish": { name: "海星", fact: "没有大脑，断掉的腕足能再生，靠管足缓慢爬行。" },
+  "mon-manta": { name: "蝠鲼", fact: "翼展可达 7 米，性情温顺，以浮游生物为食。" },
+  "mon-urchin": { name: "海胆", fact: "浑身长刺保护自己，口器在身体下方，叫亚里士多德提灯。" },
+  "mon-swordfish": { name: "剑鱼", fact: "上颌如长剑，游泳速度可达每小时 100 公里。" },
+  "mon-hermit": { name: "寄居蟹", fact: "腹部柔软，要借住空贝壳，换壳是它一生大事。" },
+  "mon-seasnake": { name: "海蛇", fact: "用肺呼吸却能在水下憋气数小时，毒性比陆地蛇更强。" },
+  "mon-clam": { name: "砗磲贝", fact: "最大的双壳贝类可达 1 米多，体内能孕育珍珠。" },
+  "mon-anemone": { name: "海葵", fact: "看似花朵其实是动物，触手有毒刺，与小丑鱼共生。" },
+  "mon-orca": { name: "虎鲸", fact: "海豚科最大成员，智商高，家族群居，是海洋顶级猎手。" },
+  "mon-mantis": { name: "螳螂虾", fact: "出拳速度如子弹，能击碎贝壳和水族箱玻璃。" },
+  "mon-stonefish": { name: "石头鱼", fact: "伪装成礁石，背鳍毒刺是世界上最毒的鱼毒之一。" },
+  "mon-hatchet": { name: "斧头鱼", fact: "深海鱼，腹部的发光器用来消除影子、躲避天敌。" },
+  "mon-vampire": { name: "吸血乌贼", fact: "名字吓人，其实吃海洋雪，眼睛在深海中发蓝光。" },
+  "mon-dolphin": { name: "海豚", fact: "用回声定位探路，睡觉时大脑一半休息一半清醒。" },
+  "mon-narwhal": { name: "独角鲸", fact: "长牙其实是螺旋状的犬齿，可长达 3 米。" },
+  "mon-bluewhale": { name: "蓝鲸", fact: "地球史上最大动物，心脏有一辆小汽车那么大。" },
+  "mon-spermwhale": { name: "抹香鲸", fact: "潜水可达 2000 米深，与巨型乌贼在深海搏斗。" },
+  "mon-whaleshark": { name: "鲸鲨", fact: "最大的鱼，性情温顺，张大嘴过滤浮游生物。" },
+  "mon-greatwhite": { name: "大白鲨", fact: "顶级猎手，跃出水面捕食海豹的画面十分震撼。" },
+  "mon-hammerhead": { name: "锤头鲨", fact: "锤形头让眼睛视野更广，还能感应猎物的电场。" },
+  "mon-giantsquid": { name: "巨型乌贼", fact: "深海巨兽，眼睛直径可达 30 厘米，是已知最大。" },
+  "mon-clownfish": { name: "小丑鱼", fact: "与海葵共生，群体里最大的那条会变成雌性。" },
+  "mon-tang": { name: "蓝倒吊", fact: "尾柄有锋利的棘刺，受惊时会竖起来自卫。" },
+  "mon-sunfish": { name: "翻车鱼", fact: "最重的硬骨鱼，常侧躺在海面晒太阳。" },
+  "mon-oarfish": { name: "皇带鱼", fact: "最长的硬骨鱼可达 11 米，古人以为它是海龙。" },
+  "mon-flyingfish": { name: "飞鱼", fact: "用大胸鳍滑翔出水面，能飞数百米躲避天敌。" },
+  "mon-tuna": { name: "金枪鱼", fact: "一生不停游泳，速度极快，体温高于海水。" },
+  "mon-moray": { name: "裸胸鳝", fact: "躲在礁洞里，喉咙里还有第二副咽颌帮忙吞食。" },
+  "mon-nautilus": { name: "鹦鹉螺", fact: "活化石，螺旋壳内有许多气室调节浮力。" },
+  "mon-kingcrab": { name: "帝王蟹", fact: "其实不是真螃蟹，只有六条步足，栖息在冷水海底。" },
+  "mon-horseshoe": { name: "鲎", fact: "4 亿年前的活化石，蓝色血液能检测细菌毒素。" },
+  "mon-seacucumber": { name: "海参", fact: "受惊时会吐出内脏迷惑天敌，之后还能再生。" },
+  "mon-moonjelly": { name: "海月水母", fact: "伞盖上有四个马蹄形生殖腺，毒性很弱。" },
+  "mon-manowar": { name: "僧帽水母", fact: "其实是许多个体的群落，触手可长达 10 米。" },
+  "mon-seaangel": { name: "裸海蝶", fact: "海天使，半透明的小海螺，靠翅膀在水中飞翔。" },
+  "mon-isopod": { name: "巨型等足虫", fact: "深海大号潮虫，可长到 50 厘米，能几年不吃东西。" },
+  "mon-ammonite": { name: "菊石", fact: "已灭绝的头足类，螺旋壳化石是古海洋的见证。" },
+  "mon-dragonking": { name: "东海龙王·敖广", fact: "四海龙王之首，司掌东海风雨，龙宫之主。" },
+  "mon-ninefox": { name: "九尾狐", fact: "《山海经》青丘之兽，九尾，食之不蛊。" },
+  "mon-qilin": { name: "麒麟", fact: "仁兽，出现预示祥瑞，蹄不践生草。" },
+  "mon-phoenix": { name: "凤凰", fact: "百鸟之王，非梧桐不栖，非练实不食。" },
+  "mon-xuanwu": { name: "玄武", fact: "北方之神，龟蛇合体，司掌水与长生。" },
+  "mon-kunpeng": { name: "鲲鹏", fact: "北冥有鱼其名为鲲，化而为鸟其名为鹏，扶摇九万里。" },
+  "mon-taotie": { name: "饕餮", fact: "《山海经》贪食之兽，有首无身，好吃好喝。" },
+  "mon-zhulong": { name: "烛龙", fact: "睁眼为昼闭眼为夜，吹气为冬呼气为夏。" },
+};
+export const SPECIES_KEYS = Object.keys(SPECIES);
+/** 已点亮图鉴种数；每种永久攻击/生命 +0.25%，集齐 56 种 +14% */
+export const dexCount = (save: Save) => SPECIES_KEYS.filter((k) => (save.dex[k] ?? 0) > 0).length;
+
+// —— 异次元海域·数码图鉴（第二套）：裂缝秘境专属，打死点亮，技能伤害+0.5%/种 ——
+export const DIGI_SPECIES: Record<string, { name: string; fact: string }> = {
+  "digi-gear": { name: "齿轮兽", fact: "异次元机械生命，齿轮转速决定心情。" },
+  "digi-pixel": { name: "像素龙", fact: "由发光方块拼成的龙，掉帧时会闪烁。" },
+  "digi-circuit": { name: "电路章鱼", fact: "触手是 USB 接口，插上就能充电。" },
+  "digi-ghost": { name: "数据幽灵", fact: "被删除文件的怨念，身上写满二进制。" },
+  "digi-virus": { name: "病毒蜘蛛", fact: "异次元病毒实体化，眼睛是感染标志。" },
+  "digi-mechawhale": { name: "机械鲸", fact: "异次元的鲸鱼机甲，喷气推进巡游数据海。" },
+  "digi-neon": { name: "霓虹蝶", fact: "翅膀是全息投影，扇动时掉落光尘。" },
+  "digi-cube": { name: "核心魔方兽", fact: "异次元核心守卫，魔方转对了会开门。" },
+};
+export const DIGI_KEYS = Object.keys(DIGI_SPECIES);
+/** 已点亮数码图鉴种数；每种技能伤害 +0.5%，集齐 8 种 +4% */
+export const dex2Count = (save: Save) => DIGI_KEYS.filter((k) => (save.dex2?.[k] ?? 0) > 0).length;
+/** 空间裂缝：推关胜利后 3% 概率出现（10 关后），可选进入秘境或绕开 */
+export const RIFT = { chance: 0.03, minStage: 10 };
+
+// —— 职业专武 + 隐藏神器定海神针（v1.6.0《双神器》）——
+// 专武：龙宫通关 20% 掉本职业专武、否则碎片+2；裂缝通关 10%、否则碎片+1；10 碎片兑换。
+// 定海神针：奇遇三线索集齐后龙宫面板解锁试炼，通关必得，全职业可装。
+export interface ArtifactDef {
+  name: string; icon: string; cls: ClassKey | null; desc: string;
+  slot: SlotKey; // v2.1.0：神器所在部位（专武/定海神针=武器，其余为头盔/铠甲/鞋子/饰品）
+  costTide?: number; // v2.1.0：归墟潮晶兑换价（非武器神器，龙宫面板兑换，每件限购 1 件）
+  mods: { skillPct?: number; crit?: number; critDmg?: number; spdPct?: number; healPct?: number; bossPct?: number;
+    atkPct?: number; hpPct?: number; defPct?: number; dodge?: number; lifesteal?: number; expGoldPct?: number };
+}
+export const ARTIFACTS: Record<ArtifactKey, ArtifactDef> = {
+  warrior: { slot: "weapon", name: "龙王戟", icon: "weapon-warrior", cls: "warrior",
+    desc: "战士专武：技能伤害+25%，暴伤+30%", mods: { skillPct: 25, critDmg: 30 } },
+  mage: { slot: "weapon", name: "烛龙杖", icon: "weapon-mage", cls: "mage",
+    desc: "法师专武：技能伤害+30%，暴击+10%", mods: { skillPct: 30, crit: 10 } },
+  archer: { slot: "weapon", name: "鲲鹏弓", icon: "weapon-archer", cls: "archer",
+    desc: "弓手专武：攻速+15%，暴伤+40%", mods: { spdPct: 15, critDmg: 40 } },
+  priest: { slot: "weapon", name: "麒麟杖", icon: "weapon-priest", cls: "priest",
+    desc: "牧师专武：治疗+50%，技能伤害+20%", mods: { healPct: 50, skillPct: 20 } },
+  needle: { slot: "weapon", name: "定海神针", icon: "weapon-needle", cls: null,
+    desc: "隐藏神器：对Boss/副本/秘境增伤+30%，每12秒定海一击500%；主动释放群体晕眩3秒打断暴走（冷却30秒）", mods: { bossPct: 30 } },
+  // v2.1.0《归墟潮汐》非武器神器：杀归墟异兽攒潮晶在龙宫面板兑换，每件限购 1 件；
+  // 穿戴 2 件共鸣攻击/生命+5%，4 件再加技能伤害+10%、暴伤+20%
+  tidecrown: { slot: "helm", name: "归墟潮冠", icon: "artifact-tidecrown", cls: null, costTide: 60,
+    desc: "归墟神器·头盔：生命+12%，暴击+5%", mods: { hpPct: 12, crit: 5 } },
+  whalearmor: { slot: "armor", name: "鲸落神铠", icon: "artifact-whalearmor", cls: null, costTide: 60,
+    desc: "归墟神器·铠甲：防御+20%，生命+8%，吸血+3%", mods: { defPct: 20, hpPct: 8, lifesteal: 3 } },
+  tideboots: { slot: "boots", name: "逐潮神靴", icon: "artifact-tideboots", cls: null, costTide: 60,
+    desc: "归墟神器·鞋子：攻速+10%，闪避+6%", mods: { spdPct: 10, dodge: 6 } },
+  tideheart: { slot: "charm", name: "潮汐之心", icon: "artifact-tideheart", cls: null, costTide: 80,
+    desc: "归墟神器·饰品：技能伤害+8%，经验/金币+10%，暴伤+20%", mods: { skillPct: 8, expGoldPct: 10, critDmg: 20 } },
+};
+/** v2.1.0 非武器神器清单（龙宫面板兑换区按此序展示） */
+export const RELIC_KEYS: ArtifactKey[] = ["tidecrown", "whalearmor", "tideboots", "tideheart"];
+/** 身上穿戴的全部神器（武器+四部位，v2.1.0 起神器特效全部位叠加结算） */
+export function wornArtifacts(save: Save): { key: ArtifactKey; def: ArtifactDef }[] {
+  const out: { key: ArtifactKey; def: ArtifactDef }[] = [];
+  for (const slot of SLOT_KEYS) {
+    const kind = save.gear?.[slot]?.artifact;
+    if (kind && ARTIFACTS[kind]) out.push({ key: kind, def: ARTIFACTS[kind] });
+  }
+  return out;
+}
+/** 全部穿戴神器的特效合计（缺省 0，结算处直接取数不用判空） */
+export function artifactMods(save: Save): Required<ArtifactDef["mods"]> {
+  const out: Required<ArtifactDef["mods"]> = {
+    skillPct: 0, crit: 0, critDmg: 0, spdPct: 0, healPct: 0, bossPct: 0,
+    atkPct: 0, hpPct: 0, defPct: 0, dodge: 0, lifesteal: 0, expGoldPct: 0,
+  };
+  for (const { def } of wornArtifacts(save)) {
+    for (const k of Object.keys(out) as (keyof typeof out)[]) out[k] += def.mods[k] ?? 0;
+  }
+  return out;
+}
+/** 穿戴中的非武器神器件数（共鸣：2 件攻/命+5%，4 件技能+10%暴伤+20%） */
+export const relicWornCount = (save: Save) =>
+  wornArtifacts(save).filter(({ key }) => RELIC_KEYS.includes(key)).length;
+/** 是否已拥有某件非武器神器（身上或背包，限购判定；神器恒锁定卖不掉，不会重复买） */
+export const hasRelic = (save: Save, key: ArtifactKey) =>
+  [...SLOT_KEYS.map((slot) => save.gear?.[slot]), ...(save.bag ?? [])]
+    .some((i) => i?.artifact === key);
+export const relicOwnedCount = (save: Save) => RELIC_KEYS.filter((k) => hasRelic(save, k)).length;
+/** 装备是否锁定（v2.0.16）：玩家手动锁定或神器恒锁定；锁定只防卖/分解/
+ *  自动出售/满包腾位，不妨碍穿戴、强化与洗练。 */
+export const isItemLocked = (item: Item | null | undefined): boolean =>
+  !!item && (!!item.locked || !!item.artifact);
+/** 当前穿戴的武器神器定义（专武/定海神针），没穿返回 null；全部位合计见 artifactMods */
+export function artifactOf(save: Save): ArtifactDef | null {
+  const kind = save.gear?.weapon?.artifact;
+  return kind && ARTIFACTS[kind] ? ARTIFACTS[kind] : null;
+}
+/** 神器治疗倍率（麒麟杖 healPct，技能治疗结算时乘） */
+/** 身上/背包里是否持有定海神针（v2.0.14：误卖后试炼可再得，结算按持有判定而非首通标记） */
+export const hasNeedle = (save: Save) =>
+  [save.gear?.weapon, ...(save.bag ?? [])].some((i) => i?.artifact === "needle");
+export const artifactHealMult = (save: Save) => 1 + artifactMods(save).healPct / 100;
+/** 定海神针副本增伤：对 Boss/精英/小队战（龙宫/秘境/试炼）目标 +30% */
+export const artifactBossMult = (save: Save, mon: Monster, inSquad: boolean) =>
+  mon.boss || mon.elite || inSquad
+    ? 1 + (artifactMods(save).bossPct + (wornSkin(save)?.mods.bossPct ?? 0)) / 100 : 1;
+/** 定海神针奇遇线索：深海奇遇选第一项参与即得（救小鲸/祭坛献祭/开沉船宝箱） */
+export const NEEDLE_CLUES: Record<string, string> = {
+  whale: "鲸群报恩", altar: "祭坛铭文", chest: "航海图残页",
+};
+export const NEEDLE_CLUE_KEYS = Object.keys(NEEDLE_CLUES);
+
+// —— 鲸鱼娘皮肤衣橱（v1.6.1）：8 套主题×四职业立绘，霓裳碎片兑换，部分带解锁条件 ——
+// 每收集 1 套攻击/生命+1%；穿戴套另有专属加成（进 totalStats/skillMult/greedMult/boss 增伤结算）
+export interface SkinDef {
+  id: string; name: string; cost: number; desc: string; modDesc: string;
+  mods: { expGoldPct?: number; dodge?: number; bossPct?: number; critDmg?: number;
+    hpPct?: number; skillPct?: number; atkPct?: number;
+    crit?: number; lifesteal?: number; spdPct?: number; defPct?: number };
+  costTide?: number; // v2.1.0：新时装另需归墟潮晶（杀归墟异兽攒）
+  cond?: string; condKey?: "dungeon" | "dex2" | "dex3" | "dex4" | "reinc" | "dungeon10";
+}
+export const SKINS: SkinDef[] = [
+  { id: "coral", name: "珊瑚公主", cost: 30, desc: "粉色珊瑚裙+贝壳皇冠", mods: { expGoldPct: 5 }, modDesc: "经验/金币+5%" },
+  { id: "abyss", name: "深渊夜行", cost: 60, desc: "深蓝夜行装+灯笼鱼提灯", mods: { dodge: 3 }, modDesc: "闪避+3%" },
+  { id: "dragon", name: "龙宫华服", cost: 100, desc: "红金龙纹华服+龙角发饰", mods: { bossPct: 3 }, modDesc: "副本/Boss增伤+3%", cond: "通关龙宫副本", condKey: "dungeon" },
+  { id: "flame", name: "烛龙炎舞", cost: 100, desc: "火焰羽衣+烛龙尾饰", mods: { critDmg: 10 }, modDesc: "暴伤+10%" },
+  { id: "ice", name: "北海冰雪", cost: 80, desc: "冰蓝毛绒斗篷+雪花发卡", mods: { hpPct: 5 }, modDesc: "生命+5%" },
+  { id: "neon", name: "异次元霓虹", cost: 120, desc: "数码赛博霓虹外套+耳机", mods: { skillPct: 5 }, modDesc: "技能伤害+5%", cond: "点亮全部数码图鉴", condKey: "dex2" },
+  { id: "golden", name: "黄金鲸歌", cost: 200, desc: "金色礼服+黄金鲸尾", mods: { expGoldPct: 10 }, modDesc: "经验/金币+10%" },
+  { id: "yaochi", name: "瑶池仙子", cost: 300, desc: "仙气飘带+蟠桃花饰", mods: { atkPct: 5, hpPct: 5 }, modDesc: "攻击/生命+5%", cond: "集齐神话龙图鉴", condKey: "dex3" },
+  // v2.1.0《归墟潮汐》新时装 4 套：霓裳碎片+归墟潮晶双币兑换，衣橱扩到 12 套
+  { id: "starlight", name: "星潮歌姬", cost: 150, costTide: 30, desc: "星月礼服+鲸尾裙摆", mods: { expGoldPct: 10, critDmg: 15 }, modDesc: "经验/金币+10% 暴伤+15%" },
+  { id: "whalefall", name: "鲸落守望", cost: 180, costTide: 50, desc: "鲸骨华服+浮游微光", mods: { hpPct: 8, defPct: 10, dodge: 3 }, modDesc: "生命+8% 防御+10% 闪避+3%", cond: "通关龙宫副本10次", condKey: "dungeon10" },
+  { id: "tide", name: "归墟祭司", cost: 120, costTide: 40, desc: "潮纹祭袍+贝壳冠饰", mods: { skillPct: 8, bossPct: 5, spdPct: 5 }, modDesc: "技能伤害+8% 副本/Boss增伤+5% 攻速+5%", cond: "集齐归墟异兽图鉴", condKey: "dex4" },
+  { id: "chaos", name: "混沌轮回", cost: 200, costTide: 60, desc: "黑红魔装+轮回魔角", mods: { atkPct: 8, crit: 8, lifesteal: 4 }, modDesc: "攻击+8% 暴击+8% 吸血+4%", cond: "完成1次轮回", condKey: "reinc" },
+];
+export function skinCount(save: Save): number {
+  return SKINS.filter((k) => save.skins?.[k.id]).length;
+}
+export function wornSkin(save: Save): SkinDef | null {
+  return SKINS.find((k) => k.id === save.skin && save.skins?.[k.id]) ?? null;
+}
+export function skinUnlocked(save: Save, skin: SkinDef): boolean {
+  if (!skin.condKey) return true;
+  if (skin.condKey === "dungeon") return (save.dungeon?.clears ?? 0) >= 1;
+  if (skin.condKey === "dungeon10") return (save.dungeon?.clears ?? 0) >= 10;
+  if (skin.condKey === "dex2") return Object.keys(save.dex2 ?? {}).length >= 8;
+  if (skin.condKey === "dex4") return dex4Count(save) >= GUIXU_KEYS.length;
+  if (skin.condKey === "reinc") return (save.reinc ?? 0) >= 1;
+  return Object.keys(save.dex3 ?? {}).length >= 8;
+}
+
+// —— 神话龙图鉴（第三套）：无尽深渊怪物池 + 龙宫龙王轮换，打死点亮，每种暴伤+2% ——
+export const DRAGON_SPECIES: Record<string, { name: string; fact: string }> = {
+  "dragon-aoqin": { name: "南海龙王·敖钦", fact: "四海龙王之一，司掌南海，性烈如火。" },
+  "dragon-aorun": { name: "西海龙王·敖闰", fact: "四海龙王之一，司掌西海，雷电随行。" },
+  "dragon-aoshun": { name: "北海龙王·敖顺", fact: "四海龙王之一，司掌北海，冰封万里。" },
+  "dragon-yinglong": { name: "应龙", fact: "有翼之龙，曾助黄帝战蚩尤，司掌风雨。" },
+  "dragon-qinglong": { name: "青龙", fact: "四象之首，东方木神，春生万物。" },
+  "dragon-chilong": { name: "螭龙", fact: "无角水龙，潜行深海，迅捷如刺客。" },
+  "dragon-qiulong": { name: "虬龙", fact: "有角幼龙，力大无穷，憨态可掬。" },
+  "dragon-yazi": { name: "睚眦", fact: "龙之九子，嗜杀好斗，口衔宝剑。" },
+};
+export const DRAGON_KEYS = Object.keys(DRAGON_SPECIES);
+/** 已点亮神话龙图鉴种数；每种暴伤 +2%，集齐 8 种 +16% */
+export const dex3Count = (save: Save) => DRAGON_KEYS.filter((k) => (save.dex3?.[k] ?? 0) > 0).length;
+
+// —— 归墟异兽图鉴（第四套，v2.1.0《归墟潮汐》）：鲸语唱响后归墟海眼开启，
+// 8 种异兽混入六海域（每区 1 种）/龙宫（樽链祭司、不死水母祭司）/无尽深渊/魔域，
+// 打死点亮每种攻速+0.75%（集齐+6%）；击杀掉归墟潮晶，兑换非武器神器与新时装 ——
+export const GUIXU_SPECIES: Record<string, { name: string; fact: string }> = {
+  "guixu-axolotl": { name: "六角潮龙", fact: "六角恐龙能再生四肢、心脏甚至部分大脑，一生保持幼体模样。" },
+  "guixu-seadragon": { name: "叶海龙", fact: "浑身叶状附肢伪装成海藻漂浮，游动时几乎看不见它在动。" },
+  "guixu-blanket": { name: "毯章鱼", fact: "雌性毯子章鱼腕间有毯状薄膜，张开如披风，还会借用水母触手防身。" },
+  "guixu-fangtooth": { name: "尖牙鱼", fact: "深海尖牙鱼的牙齿相对身体比例为所有鱼类最大，长到合不拢嘴。" },
+  "guixu-jelly": { name: "不死水母", fact: "灯塔水母能返老还童变回水螅体，理论上可以永生不死。" },
+  "guixu-ghostshark": { name: "幽灵鲨", fact: "银鲛生活在深海，头顶有可伸缩的棒状发光器，眼睛像幽灵。" },
+  "guixu-salp": { name: "樽链兽", fact: "樽海鞘首尾相连成发光长链，整条链一起过滤海水吃浮游生物。" },
+  "guixu-tidebeast": { name: "归墟海眼兽", fact: "守望归墟海眼的潮汐巨兽，额头漩涡眼能看穿一切洋流，潮晶由它守护。" },
+};
+export const GUIXU_KEYS = Object.keys(GUIXU_SPECIES);
+/** 已点亮归墟异兽图鉴种数；每种攻速 +0.75%，集齐 8 种 +6% */
+export const dex4Count = (save: Save) => GUIXU_KEYS.filter((k) => (save.dex4?.[k] ?? 0) > 0).length;
+/** 归墟潮晶掉落：普通异兽+1，精英/Boss+2，黄金异兽再+2（首点亮另+5，结算见 App） */
+export const tideDropFor = (mon: Monster): number =>
+  GUIXU_SPECIES[mon.sprite] ? (mon.boss || mon.elite ? 2 : 1) + (mon.golden ? 2 : 0) : 0;
+/** 四海龙王：龙宫第 5 波按日期种子轮换 */
+export const DRAGON_KINGS = [
+  { name: "东海龙王·敖广", sprite: "mon-dragonking" },
+  { name: "南海龙王·敖钦", sprite: "dragon-aoqin" },
+  { name: "西海龙王·敖闰", sprite: "dragon-aorun" },
+  { name: "北海龙王·敖顺", sprite: "dragon-aoshun" },
+];
+export function dragonKingOf(today: string) {
+  let seed = 0;
+  for (let i = 0; i < today.length; i++) seed = (seed * 31 + today.charCodeAt(i)) >>> 0;
+  return DRAGON_KINGS[seed % DRAGON_KINGS.length] ?? DRAGON_KINGS[0]!;
+}
+
+// —— 五行龙珠 + 二周目瑶池仙宫（v1.7.0）——
+// 屠对应神话龙 30% 掉龙珠，重复转龙珠精华（3 精华换缺珠）；集齐挑战通天神龟，
+// 胜利开启二周目：神龟脚下存档点往返上下界，天界按 60+关强度血×8 攻×3.2 奖励×5（v2.0.11），
+// 天界胜利攒仙力，回下界 10% 反哺攻击/生命（上限 +60%）。
+export interface OrbDef { id: string; name: string; sprite: string; from: string; color: string }
+export const ORBS: OrbDef[] = [
+  { id: "metal", name: "金龙珠", sprite: "dragon-aorun", from: "西海龙王·敖闰", color: "#f2c94c" },
+  { id: "wood", name: "木龙珠", sprite: "dragon-qinglong", from: "青龙", color: "#4caf6d" },
+  { id: "water", name: "水龙珠", sprite: "mon-dragonking", from: "东海龙王·敖广", color: "#3f8fd2" },
+  { id: "fire", name: "火龙珠", sprite: "dragon-aoqin", from: "南海龙王·敖钦", color: "#e8574d" },
+  { id: "earth", name: "土龙珠", sprite: "dragon-qiulong", from: "虬龙", color: "#c98a3d" },
+];
+export const orbCount = (save: Save) => ORBS.filter((o) => save.orbs?.[o.id]).length;
+export const HEAVEN_ZONES = ["云海天门", "瑶池", "蟠桃园", "凌霄宝殿"];
+export const HEAVEN_MONSTERS = [
+  { name: "云鹤仙使", sprite: "heaven-crane" }, { name: "蟠桃仙子", sprite: "heaven-peach" },
+  { name: "雷公童子", sprite: "heaven-thunder" }, { name: "月宫玉兔", sprite: "heaven-rabbit" },
+  { name: "跃龙门锦鲤", sprite: "heaven-koi" }, { name: "风伯", sprite: "heaven-wind" },
+  { name: "星官", sprite: "heaven-star" },
+];
+/** 仙力反哺下界的攻击/生命百分比（仙力×10%，上限 +60%） */
+export const xianliBackPct = (save: Save) => Math.min(60, (save.ng?.xianli ?? 0) * 0.1);
+/** 有效最高关：二周目期间 stage/maxStage 是天界进度，下界解锁判定用备份的下界最高关 */
+export const effectiveMaxStage = (save: Save) =>
+  Math.max(save.maxStage, save.ng?.homeMax ?? 0);
+/** 奖励关卡：二周目天界关卡从 1 重新计，掉落/奇遇/悬赏等奖励按 60+天界关 结算，
+ *  免得天界前期掉 Lv1 装备、奇遇奖励缩水（v1.8.8 试玩修复） */
+export const rewardStage = (save: Save) => (save.realm === 2 ? 60 + save.stage : save.stage);
+
+// —— 区域与关卡：6 区域 × 10 关，每区 8 种怪物，无尽深渊抽全图鉴 48 种 ——
+export interface ZoneDef {
+  name: string; filter: string; setName: string;
+  boss: { name: string; sprite: string };
+  monsters: { name: string; sprite: string }[];
+  intro: string[]; bossStory: string[];
+}
+export const ZONES: ZoneDef[] = [
+  {
+    name: "浅滩", filter: "", setName: "潮汐",
+    boss: { name: "浅滩帝王蟹", sprite: "mon-kingcrab" },
+    monsters: [
+      { name: "礁石蟹", sprite: "mon-crab" }, { name: "浪花水母", sprite: "mon-jelly" },
+      { name: "刺豚", sprite: "mon-puffer" }, { name: "寄居蟹", sprite: "mon-hermit" },
+      { name: "海星", sprite: "mon-starfish" }, { name: "小丑鱼", sprite: "mon-clownfish" },
+      { name: "蓝倒吊", sprite: "mon-tang" }, { name: "飞鱼", sprite: "mon-flyingfish" },
+      { name: "潮汐六角龙", sprite: "guixu-axolotl" },
+    ],
+    intro: ["鲸语——巨鲸与大海对话的歌——在一夜之间失落了，潮汐变得狂暴。", "鲸鱼娘睁开眼睛，浅滩的海怪全都红了眼。她握紧武器：先把浅滩夺回来。"],
+    bossStory: ["帝王蟹堵在浅滩出口，巨钳里夹着一枚发光的碎片。", "那是鲸语的碎片！打败它，夺回第一块碎片。"],
+  },
+  {
+    name: "珊瑚林", filter: "hue-rotate(-38deg) saturate(1.25)", setName: "珊瑚",
+    boss: { name: "章鱼女王", sprite: "mon-octopus" },
+    monsters: [
+      { name: "珊瑚鱿", sprite: "mon-squid" }, { name: "毒水母", sprite: "mon-jelly" },
+      { name: "珊瑚龟", sprite: "mon-turtle" }, { name: "海葵", sprite: "mon-anemone" },
+      { name: "珍珠贝", sprite: "mon-clam" }, { name: "海马骑士", sprite: "mon-seahorse" },
+      { name: "海蛇", sprite: "mon-seasnake" }, { name: "海月水母", sprite: "mon-moonjelly" },
+      { name: "叶海龙", sprite: "guixu-seadragon" },
+    ],
+    intro: ["珊瑚林深处传来女王的笑声，她扣押了第二枚鲸语碎片。", "毒水母的触须在暗处摇曳，鲸鱼娘深吸一口气，游了进去。"],
+    bossStory: ["章鱼女王戴着王冠，八条腕足卷着碎片与财宝。", "「想要鲸语？先问问我的腕足答不答应！」"],
+  },
+  {
+    name: "沉船墓场", filter: "sepia(.55) hue-rotate(-18deg) brightness(.82)", setName: "沉船",
+    boss: { name: "沉船船长·大白鲨", sprite: "mon-greatwhite" },
+    monsters: [
+      { name: "沉船海参", sprite: "mon-seacucumber" }, { name: "裸海蝶", sprite: "mon-seaangel" },
+      { name: "沉船翻车鱼", sprite: "mon-sunfish" }, { name: "骸骨鲨", sprite: "mon-shark" },
+      { name: "石头鱼", sprite: "mon-stonefish" }, { name: "沉船鹦鹉螺", sprite: "mon-nautilus" },
+      { name: "鲎", sprite: "mon-horseshoe" }, { name: "菊石", sprite: "mon-ammonite" },
+      { name: "沉船毯章鱼", sprite: "guixu-blanket" },
+    ],
+    intro: ["无数沉船躺在海底，宝藏与诅咒一起沉睡。", "碎片的光在船舱深处闪烁，亡者的低语在耳边徘徊。"],
+    bossStory: ["大白鲨从旗舰残骸中冲出，齿间卡着第三枚碎片。", "船长的诅咒：夺宝者，永沉海底！"],
+  },
+  {
+    name: "深渊", filter: "brightness(.52) hue-rotate(28deg) saturate(1.1)", setName: "深渊",
+    boss: { name: "深渊灯笼王", sprite: "mon-angler" },
+    monsters: [
+      { name: "灯笼鱼", sprite: "mon-angler" }, { name: "深海鱿", sprite: "mon-squid" },
+      { name: "深渊皇带鱼", sprite: "mon-oarfish" }, { name: "深渊抹香鲸", sprite: "mon-spermwhale" },
+      { name: "斧头鱼", sprite: "mon-hatchet" }, { name: "吸血乌贼", sprite: "mon-vampire" },
+      { name: "巨型等足虫", sprite: "mon-isopod" }, { name: "巨型乌贼", sprite: "mon-giantsquid" },
+      { name: "深渊尖牙鱼", sprite: "guixu-fangtooth" },
+    ],
+    intro: ["光在这里被黑暗吞没，只剩灯笼鱼的诱饵在闪烁。", "第四枚碎片的光，是深渊里唯一不属于猎食者的光。"],
+    bossStory: ["深渊灯笼王的巨口张开，碎片就挂在它的灯笼上。", "黑暗中，只有一战能夺回光明。"],
+  },
+  {
+    name: "熔岩海沟", filter: "hue-rotate(-62deg) saturate(1.5) brightness(.9)", setName: "熔核",
+    boss: { name: "熔核螳螂虾", sprite: "mon-mantis" },
+    monsters: [
+      { name: "熔岩锤头鲨", sprite: "mon-hammerhead" }, { name: "火水母", sprite: "mon-jelly" },
+      { name: "熔核刺豚", sprite: "mon-puffer" }, { name: "熔岩龙虾", sprite: "mon-lobster" },
+      { name: "海胆", sprite: "mon-urchin" }, { name: "电鳗", sprite: "mon-eel" },
+      { name: "裸胸鳝", sprite: "mon-moray" }, { name: "僧帽水母", sprite: "mon-manowar" },
+      { name: "熔核不死水母", sprite: "guixu-jelly" },
+    ],
+    intro: ["海沟正在喷发，熔岩与海水相撞，蒸汽冲天。", "第五枚碎片被熔核螳螂虾拖进了滚烫的巢穴。"],
+    bossStory: ["熔核螳螂虾的铁拳裹着熔岩，碎片在它头顶发光。", "海水在沸腾——速战速决！"],
+  },
+  {
+    name: "鲸落圣殿", filter: "brightness(1.12) hue-rotate(18deg) saturate(.85)", setName: "鲸落",
+    boss: { name: "虎鲸守望者", sprite: "mon-orca" },
+    monsters: [
+      { name: "圣殿龟", sprite: "mon-turtle" }, { name: "星辉水母", sprite: "mon-jelly" },
+      { name: "圣殿独角鲸", sprite: "mon-narwhal" }, { name: "守殿鲨", sprite: "mon-shark" },
+      { name: "蝠鲼", sprite: "mon-manta" }, { name: "剑鱼", sprite: "mon-swordfish" },
+      { name: "金枪鱼", sprite: "mon-tuna" }, { name: "海豚", sprite: "mon-dolphin" },
+      { name: "圣殿幽灵鲨", sprite: "guixu-ghostshark" },
+    ],
+    intro: ["巨鲸的骸骨化作圣殿，最后一枚碎片供奉在鲸骨之心。", "守望者不会轻易交出碎片——它要确认来者配得上鲸语。"],
+    bossStory: ["虎鲸守望者缓缓睁眼，整座圣殿都在震动。", "「集齐碎片者，证明你听得懂大海的歌。」"],
+  },
+];
+export const STAGES_PER_ZONE = 10;
+export const MAX_STAGE = ZONES.length * STAGES_PER_ZONE; // 60，之后无尽深渊
+export const ENDING_STORY = [
+  "六枚碎片合而为一，鲸语重新在海底响起，潮汐恢复了温柔。",
+  "海怪们眼中的红光散去，巨鲸的歌声传遍每一个角落。",
+  "鲸鱼娘笑了：这首歌，以后由我来唱。（无尽深渊已解锁，继续挑战更高层！）",
+];
+
+export const zoneOf = (stage: number) => Math.min(ZONES.length - 1, Math.floor((stage - 1) / STAGES_PER_ZONE));
+export const isBossStage = (stage: number) => stage % STAGES_PER_ZONE === 0;
+export const isEliteStage = (stage: number) => stage % STAGES_PER_ZONE === 5;
+/** 本关需要击败的怪物数（精英/Boss 关最后一只为精英/Boss） */
+export const stageNeed = (stage: number) => (isBossStage(stage) || isEliteStage(stage) ? 9 : 12);
+export const recLv = (stage: number) => Math.min(LV_CAP, Math.round(2 + stage * 0.72));
+
+// —— 装备 ——
+export const SLOTS: Record<SlotKey, { name: string; main: StatKey; names: string[] }> = {
+  weapon: { name: "武器", main: "atk", names: ["潮汐刃", "鲸骨剑", "珊瑚杖", "浪纹弓", "深海锤", "熔核矛", "圣殿权杖"] },
+  helm: { name: "头盔", main: "hp", names: ["贝壳盔", "鲸须冠", "礁石帽", "珍珠冠", "熔岩盔"] },
+  armor: { name: "铠甲", main: "def", names: ["鳞甲", "鲸皮甲", "珊瑚铠", "浪纹袍", "骨甲", "熔核铠"] },
+  boots: { name: "鞋子", main: "dodge", names: ["踏浪靴", "礁行鞋", "流沙履", "疾风鳍"] },
+  charm: { name: "饰品", main: "crit", names: ["鲸语坠", "珍珠链", "潮汐戒", "深海瞳", "熔核珠"] },
+};
+export const SLOT_KEYS = Object.keys(SLOTS) as SlotKey[];
+
+export const RARITIES = [
+  { name: "普通", color: "#9aa3ad", mult: 1.0, affixes: 0, weight: 45 },
+  { name: "优秀", color: "#4caf6d", mult: 1.25, affixes: 1, weight: 30 },
+  { name: "稀有", color: "#3f8fd2", mult: 1.6, affixes: 2, weight: 16 },
+  { name: "史诗", color: "#9b59d0", mult: 2.1, affixes: 3, weight: 7 },
+  { name: "传说", color: "#e8912d", mult: 2.8, affixes: 4, weight: 2 },
+  { name: "神器", color: "#ff4757", mult: 3.2, affixes: 4, weight: 0 }, // 专武/定海神针专属，不随机掉落
+];
+
+const AFFIXES: { key: StatKey; min: number; max: number; perLv: number }[] = [
+  { key: "atk", min: 2, max: 6, perLv: 0.35 },
+  { key: "hp", min: 15, max: 40, perLv: 3 },
+  { key: "def", min: 1, max: 4, perLv: 0.3 },
+  { key: "crit", min: 2, max: 6, perLv: 0.12 },
+  { key: "critDmg", min: 6, max: 16, perLv: 0.4 },
+  { key: "lifesteal", min: 2, max: 5, perLv: 0.08 },
+  { key: "dodge", min: 2, max: 5, perLv: 0.08 },
+  { key: "spd", min: 0.03, max: 0.09, perLv: 0.003 },
+];
+
+export const STAT_NAMES: Record<StatKey, string> = {
+  hp: "生命", atk: "攻击", def: "防御", crit: "暴击%", critDmg: "暴伤%",
+  spd: "攻速", lifesteal: "吸血%", dodge: "闪避%",
+};
+/** 装备详情逐行展示顺序（主属性永远排第一行，其余按此序） */
+export const STAT_ORDER: StatKey[] = ["atk", "hp", "def", "crit", "critDmg", "spd", "lifesteal", "dodge"];
+export interface ItemStatRow {
+  key: StatKey; isMain: boolean; base: number; value: number; // value = 计入强化加成后的生效值
+}
+/** 装备属性逐行：主属性在前、副词条在后；enhOverride 用于强化预览（+1 后的生效值） */
+export function itemStatRows(item: Item, enhOverride?: number): ItemStatRow[] {
+  const enh = enhOverride ?? item.enh;
+  const main = SLOTS[item.slot].main;
+  const keys = STAT_ORDER.filter((k) => (item.stats[k] ?? 0) > 0)
+    .sort((a, b) => (a === main ? -1 : b === main ? 1 : 0));
+  return keys.map((key) => {
+    const base = item.stats[key] ?? 0;
+    return { key, isMain: key === main, base, value: base * (1 + enh * 0.12) };
+  });
+}
+
+/** 套装加成：2 件 / 4 件，按区域档位递增 */
+export function setBonus(setIdx: number, count: number): Partial<Stats> {
+  const t = setIdx;
+  const out: Partial<Stats> = {};
+  if (count >= 2) { out.atk = 3 + 4 * t; out.hp = 30 + 55 * t; }
+  if (count >= 4) { out.crit = 2 + t; out.critDmg = 8 + 7 * t; out.def = 2 + 3 * t; }
+  return out;
+}
+export function setCounts(save: Save): number[] {
+  const counts = ZONES.map(() => 0);
+  for (const slot of SLOT_KEYS) {
+    const item = save.gear[slot];
+    if (item && item.set !== null && counts[item.set] !== undefined) counts[item.set] = (counts[item.set] ?? 0) + 1;
+  }
+  return counts;
+}
+export const setBonusText = (setIdx: number) =>
+  `2件 攻击+${3 + 4 * setIdx} 生命+${30 + 55 * setIdx}；4件 暴击+${2 + setIdx}% 暴伤+${8 + 7 * setIdx}% 防御+${2 + 3 * setIdx}`;
+
+// —— 天赋 ——
+export interface TalentDef { id: string; name: string; desc: string; unlockLv?: number }
+export const TALENTS: TalentDef[] = [
+  { id: "atk", name: "攻击强化", desc: "攻击+3%/级" },
+  { id: "hp", name: "生命强化", desc: "生命+4%/级" },
+  { id: "def", name: "防御强化", desc: "防御+4%/级" },
+  { id: "crit", name: "暴击强化", desc: "暴击+1.5%/级" },
+  { id: "critDmg", name: "暴伤强化", desc: "暴伤+6%/级" },
+  { id: "lifesteal", name: "吸血强化", desc: "吸血+1%/级" },
+  { id: "dodge", name: "闪避强化", desc: "闪避+1.2%/级" },
+  { id: "greed", name: "寻宝直觉", desc: "经验与金币+4%/级" },
+  // v2.2.0 仙阶天赋层（ROADMAP v1.9 规划）：85/90/95/100 级逐层解锁，每层5级
+  { id: "xianAtk", name: "仙阶·破军", desc: "攻击+2%/级（85级解锁）", unlockLv: 85 },
+  { id: "xianHp", name: "仙阶·长生", desc: "生命+2%/级（90级解锁）", unlockLv: 90 },
+  { id: "xianSkill", name: "仙阶·御法", desc: "技能伤害+3%/级（95级解锁）", unlockLv: 95 },
+  { id: "xianGod", name: "仙阶·神魔", desc: "神魔技伤害+10%/级（100级解锁，另100级神魔技本身强化×1.5）", unlockLv: 100 },
+];
+export const TALENT_MAX = 5;
+/** 天赋溢出「精通」（v2.3.0）：12 天赋全满共 60 点，100 级共 99 点，
+ *  此前 39 点无处可用、面板只显示无用剩余点。现已解锁天赋全满后，
+ *  多余点数可投入精通：每点攻击/生命/防御 +0.5%、技能伤害 +0.25%
+ *  （39 点满精通 = 攻/血/防 +19.5%、技能 +9.75%）。重置天赋同时退还精通。 */
+export const MASTERY_PCT_PER_POINT = 0.5;
+export const MASTERY_SKILL_PCT = 0.25;
+export const talentPoints = (save: Save) =>
+  (save.lv - 1) - TALENTS.reduce((sum, t) => sum + (save.talents[t.id] ?? 0), 0) -
+  Math.max(0, Math.floor(save.mastery ?? 0));
+/** 当前等级已解锁的天赋是否全部满级（精通投入门槛） */
+export const unlockedTalentsMaxed = (save: Save) =>
+  TALENTS.filter((t) => (t.unlockLv ?? 0) <= save.lv)
+    .every((t) => (save.talents[t.id] ?? 0) >= TALENT_MAX);
+/** 现在可投入精通的溢出点数（天赋未全满时为 0，先点天赋） */
+export const masteryAvailable = (save: Save) =>
+  unlockedTalentsMaxed(save) ? Math.max(0, talentPoints(save)) : 0;
+/** 投入 n 点精通（自动夹到可用溢出点），返回实际投入数 */
+export function investMastery(save: Save, n: number): number {
+  const use = Math.max(0, Math.min(Math.floor(n) || 0, masteryAvailable(save)));
+  if (use > 0) save.mastery = Math.max(0, Math.floor(save.mastery ?? 0)) + use;
+  return use;
+}
+export const greedMult = (save: Save) => {
+  const pet = activePet(save);
+  return 1 + (save.talents["greed"] ?? 0) * 0.04 +
+    (save.buff && save.buff.killsLeft > 0 ? (save.buff.mods.expGoldPct ?? 0) / 100 : 0) +
+    (pet ? ((pet.def.passive.expGoldPct ?? 0) * petEffLv(pet.lv) * petAwakenMult(pet.lv) * petStarMult(pet.star) * (pet.evo ? 1.3 : 1)) / 100 : 0) +
+    (wornSkin(save)?.mods.expGoldPct ?? 0) / 100 + artifactMods(save).expGoldPct / 100;
+};
+
+// —— 伙伴：推关解锁，舞台陪打+被动加成，用珍珠升级（Boss/黄金怪/悬赏产出）——
+export interface PetDef {
+  id: string; name: string; species: string; sprite: string; unlockStage: number;
+  passive: { expGoldPct?: number; crit?: number; hpPct?: number; atkPct?: number;
+    dodge?: number; defPct?: number; lifesteal?: number };
+  desc: string;
+  // v2.2.0 超进化：进化名/新立绘 sprite/专属技能（5星Lv60满级后超进化，解锁100级）
+  evoName: string; evoSprite: string;
+  evoSkill: { name: string; icon: string; cd: number; desc: string };
+}
+export const PETS: PetDef[] = [
+  { id: "clown", name: "泡泡", species: "小丑鱼", sprite: "mon-clownfish", unlockStage: 5,
+    passive: { expGoldPct: 0.5 }, desc: "经验/金币+0.5%/级", evoName: "珊瑚泡泡皇", evoSprite: "pet-evo-clown",
+    evoSkill: { name: "泡泡守护", icon: "🫧", cd: 12, desc: "每12秒给主人套最大生命25%护盾" } },
+  { id: "seahorse", name: "岚岚", species: "海马", sprite: "mon-seahorse", unlockStage: 15,
+    passive: { crit: 0.4 }, desc: "暴击+0.4%/级", evoName: "潮汐龙马", evoSprite: "pet-evo-seahorse",
+    evoSkill: { name: "群体嘲讽", icon: "📣", cd: 12, desc: "每12秒嘲讽全场4秒：怪物普攻改打岚岚（岚岚减伤50%，暴走不吃嘲讽）" } },
+  { id: "star", name: "派星", species: "海星", sprite: "mon-starfish", unlockStage: 25,
+    passive: { hpPct: 0.8 }, desc: "生命+0.8%/级", evoName: "星辉冰星", evoSprite: "pet-evo-star",
+    evoSkill: { name: "群体冰冻", icon: "❄️", cd: 14, desc: "每14秒冰冻全场2.5秒（可打断暴走预警）" } },
+  { id: "octo", name: "墨墨", species: "小章鱼", sprite: "mon-octopus", unlockStage: 35,
+    passive: { atkPct: 0.8 }, desc: "攻击+0.8%/级", evoName: "墨影章鱼王", evoSprite: "pet-evo-octo",
+    evoSkill: { name: "群体中毒", icon: "☠️", cd: 12, desc: "每12秒让全场中毒6秒，每秒受主人攻击80%毒伤" } },
+  { id: "turtle", name: "慢慢", species: "小海龟", sprite: "mon-turtle", unlockStage: 45,
+    passive: { dodge: 0.3, defPct: 1 }, desc: "闪避+0.3%/级 防御+1%/级", evoName: "玄甲神龟", evoSprite: "pet-evo-turtle",
+    evoSkill: { name: "群体诅咒", icon: "🌀", cd: 12, desc: "每12秒诅咒全场6秒：怪物攻击/防御-30%" } },
+  { id: "dolphin", name: "跳跳", species: "小海豚", sprite: "mon-dolphin", unlockStage: 55,
+    passive: { lifesteal: 0.3 }, desc: "吸血+0.3%/级", evoName: "沧海灵豚", evoSprite: "pet-evo-dolphin",
+    evoSkill: { name: "沧海回春", icon: "💚", cd: 14, desc: "每14秒回复主人30%生命并救起倒下伙伴；主人致命伤时自动复活保留30%生命（冷却60秒）" } },
+];
+export const PET_MAX_LV = 20;
+export const PET_MAX_STAR = 5;
+/** 升星抬等级上限：1星20 → 2星30 → 3星40 → 4星50 → 5星60；超进化后100（v2.2.0） */
+export const PET_EVO_MAX_LV = 100;
+export const petMaxLv = (star: number, evo = 0) =>
+  evo > 0 ? PET_EVO_MAX_LV : PET_MAX_LV + (Math.max(1, Math.min(PET_MAX_STAR, star)) - 1) * 10;
+/** 超进化花费（5星Lv60满级后）：珍珠+伙伴碎片，与升星同一材料闭环 */
+export const PET_EVO_COST = { pearls: 150, shards: 60 };
+/** 伙伴有效等级：60级后被动/陪打按半效成长（防100级数值爆炸，技能才是超进化核心） */
+export const petEffLv = (lv: number) => (lv <= 60 ? lv : 60 + (lv - 60) * 0.5);
+/** 升星花费（满级后，v1.8.6 降价）：1→2星 15珍珠+5碎片，2→3星 30+10，3→4星 60+20，4→5星 100+40 */
+const PET_STAR_COSTS = [
+  { pearls: 15, shards: 5 }, { pearls: 30, shards: 10 },
+  { pearls: 60, shards: 20 }, { pearls: 100, shards: 40 },
+];
+export const petStarCost = (star: number) =>
+  PET_STAR_COSTS[Math.max(0, Math.min(PET_STAR_COSTS.length - 1, star - 1))] ?? PET_STAR_COSTS[0]!;
+/** v1.8.6 老玩家补发：30 关或 30 级一次性补 15 伙伴碎片（只发一次，返回是否刚发） */
+export function maybePetShardGift(save: Save): boolean {
+  if (save.petShardGift) return false;
+  const homeMax = typeof save.ng?.homeMax === "number" ? save.ng.homeMax : 0;
+  if (save.lv < 30 && save.maxStage < 30 && homeMax < 30) return false;
+  save.petShardGift = true;
+  save.petShards = (save.petShards || 0) + 15;
+  return true;
+}
+/** 每星被动/陪打 +20% */
+export const petStarMult = (star: number) => 1 + 0.2 * (Math.max(1, star) - 1);
+export const petUnlocked = (save: Save, pet: PetDef) => effectiveMaxStage(save) >= pet.unlockStage;
+export function activePet(save: Save): { def: PetDef; lv: number; star: number; evo: number } | null {
+  if (!save.pet?.id) return null;
+  const def = PETS.find((p) => p.id === save.pet.id);
+  if (!def || !petUnlocked(save, def)) return null;
+  const star = Math.max(1, Math.min(PET_MAX_STAR, save.pet.star?.[def.id] ?? 1));
+  const evo = (save.pet.evo?.[def.id] ?? 0) > 0 ? 1 : 0;
+  return { def, star, evo, lv: Math.max(1, Math.min(petMaxLv(star, evo), save.pet.lv[def.id] ?? 1)) };
+}
+export const petUpgradeCost = (lv: number) => ({
+  pearls: 2 + lv,
+  gold: Math.round(200 * Math.pow(1.35, Math.min(lv, 20)) * Math.pow(1.15, Math.max(0, lv - 20))),
+});
+/** 伙伴 Lv10 觉醒：被动与陪打伤害 ×1.5 */
+export const PET_AWAKEN_LV = 10;
+export const petAwakenMult = (lv: number) => (lv >= PET_AWAKEN_LV ? 1.5 : 1);
+/** 伙伴每 2.8 秒攻击一次，伤害 = 主人攻击 ×（25% + 3%/有效级），觉醒 ×1.5，每星 +20%，超进化再 ×1.3 */
+export const petDamageMult = (lv: number, star = 1, evo = 0) =>
+  (0.25 + petEffLv(lv) * 0.03) * petAwakenMult(lv) * petStarMult(star) * (evo > 0 ? 1.3 : 1);
+
+// —— 每日悬赏：每天随机 3 个任务，奖励珍珠+金币+强化石 ——
+export interface QuestDef { id: string; name: string; desc: string; need: number; pearls: number; minStage?: number; tide?: number }
+export const QUESTS: QuestDef[] = [
+  { id: "kills", name: "清剿海怪", desc: "击杀 60 只怪物", need: 60, pearls: 4 },
+  { id: "boss", name: "挑战强敌", desc: "击败 2 只精英或 Boss", need: 2, pearls: 5 },
+  { id: "enhance", name: "锻造装备", desc: "强化装备 3 次", need: 3, pearls: 3 },
+  { id: "decompose", name: "回收利用", desc: "分解 8 件装备", need: 8, pearls: 3 },
+  { id: "event", name: "深海探险", desc: "触发 2 次深海奇遇", need: 2, pearls: 4 },
+  { id: "dex", name: "图鉴收集", desc: "新点亮 1 种图鉴", need: 1, pearls: 6 },
+  { id: "golden", name: "黄金猎手", desc: "击败 1 只黄金怪", need: 1, pearls: 8 },
+  { id: "dungeon", name: "龙宫探险", desc: "通关龙宫副本 1 次", need: 1, pearls: 8, minStage: 30 },
+  { id: "rift", name: "裂缝探险", desc: "进入异次元裂缝 1 次", need: 1, pearls: 6, minStage: 10 },
+  { id: "dragon", name: "屠龙者", desc: "击败 1 条神话龙/龙王", need: 1, pearls: 10, minStage: 30 },
+  { id: "guixu", name: "归墟猎手", desc: "击败 3 只归墟异兽（掉潮晶）", need: 3, pearls: 8, tide: 5 }, // v2.1.0
+];
+export const localDateStr = (d = new Date()) =>
+  `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+/** 按日期种子确定性抽 3 个；exclude 剔除已不可能完成的任务（如图鉴集齐后），
+ *  minStage 任务按最高关过滤（没解锁龙宫/裂缝不抽对应悬赏） */
+export function dailyQuests(dateStr: string, exclude: string[] = [], maxStage = Infinity): QuestDef[] {
+  let seed = 0;
+  for (let i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) >>> 0;
+  const pool = QUESTS.filter((q) => !exclude.includes(q.id) && (!q.minStage || maxStage >= q.minStage));
+  const out: QuestDef[] = [];
+  while (out.length < 3 && pool.length) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    const picked = pool.splice(seed % pool.length, 1)[0];
+    if (picked) out.push(picked);
+  }
+  return out;
+}
+export function ensureDaily(save: Save, dateStr: string) {
+  if (!save.daily || save.daily.date !== dateStr) {
+    save.daily = { date: dateStr, prog: {}, claimed: {} };
+  }
+  return save.daily;
+}
+/** 当日悬赏（v1.8.8）：第一次生成时按当时解锁状态抽 3 个并锁定 questIds，
+ *  当天之后推过 10/30 关或集齐图鉴都不再换题，进度/已领状态不会被抽题变化吞掉 */
+export function dailyQuestsFor(save: Save, dateStr: string): QuestDef[] {
+  const d = ensureDaily(save, dateStr);
+  if (!d.questIds || d.questIds.length !== 3) {
+    // 四套图鉴全集齐后「图鉴收集」不可能完成，抽题时剔除（v2.1.0 含归墟图鉴）
+    const allDexFull = dexCount(save) >= SPECIES_KEYS.length && dex2Count(save) >= DIGI_KEYS.length &&
+      dex3Count(save) >= DRAGON_KEYS.length && dex4Count(save) >= GUIXU_KEYS.length;
+    d.questIds = dailyQuests(dateStr,
+      allDexFull ? ["dex"] : [], effectiveMaxStage(save)).map((q) => q.id);
+  }
+  return d.questIds
+    .map((id) => QUESTS.find((q) => q.id === id))
+    .filter((q): q is QuestDef => !!q);
+}
+export const dailyReward = (save: Save, quest: QuestDef) => ({
+  pearls: quest.pearls,
+  gold: Math.round((30 + rewardStage(save) * 6) * Math.pow(1.04, rewardStage(save)) * reincRewardMult(save.reinc ?? 0)),
+  stones: 5 + Math.floor(rewardStage(save) / 5),
+  petShards: 2, // v1.8.6：每个悬赏固定伙伴碎片+2
+  tide: quest.tide ?? 0, // v2.1.0：归墟猎手悬赏另给潮晶+5
+});
+export function claimDaily(
+  save: Save, quest: QuestDef, dateStr: string,
+): { pearls: number; gold: number; stones: number; petShards: number; tide: number } | null {
+  const d = ensureDaily(save, dateStr);
+  if (d.questIds && !d.questIds.includes(quest.id)) return null; // 只认当日锁定的悬赏
+  if (d.claimed[quest.id] || (d.prog[quest.id] ?? 0) < quest.need) return null;
+  d.claimed[quest.id] = 1;
+  const r = dailyReward(save, quest);
+  save.pearls = (save.pearls || 0) + r.pearls;
+  save.gold += r.gold;
+  save.stones += r.stones;
+  save.petShards = (save.petShards || 0) + r.petShards;
+  save.tide = (save.tide || 0) + r.tide;
+  return r;
+}
+
+// —— 每周悬赏（v2.3.0）：每周一刷新，随机抽 3 个周任务锁定本周，
+// 奖励大额（珍珠/潮晶/霓裳碎片/伙伴碎片+金币强化石按关卡缩放）；
+// 按最高关/等级过滤防抽到做不了的（没解锁龙宫/魔域不抽对应周任务），
+// 图鉴全集齐后剔除图鉴任务。进度 key 与每日悬赏共用同一套计数
+// （kills/boss/dungeon/demon/guixu/…），App 的 questProg 同时推进日/周。 ——
+export interface WeeklyQuestDef {
+  id: string; name: string; desc: string; need: number; pearls: number;
+  tide?: number; silk?: number; petShards?: number; minStage?: number; minLv?: number;
+}
+export const WEEKLY_QUESTS: WeeklyQuestDef[] = [
+  { id: "kills", name: "海域清剿", desc: "本周击杀 500 只怪物", need: 500, pearls: 40, silk: 10 },
+  { id: "boss", name: "强敌讨伐", desc: "本周击败 20 只精英或 Boss", need: 20, pearls: 45, petShards: 8 },
+  { id: "dungeon", name: "龙宫周常", desc: "本周通关龙宫副本 5 次", need: 5, pearls: 60, tide: 15, silk: 20, minStage: 30 },
+  { id: "demon", name: "魔域远征", desc: "本周通关无尽魔域 15 层", need: 15, pearls: 70, tide: 20, petShards: 15, minLv: 100 },
+  { id: "guixu", name: "归墟围猎", desc: "本周击败 20 只归墟异兽（掉潮晶）", need: 20, pearls: 50, tide: 20, minStage: 20 },
+  { id: "dragon", name: "屠龙周常", desc: "本周击败 5 条神话龙/龙王", need: 5, pearls: 60, silk: 15, minStage: 30 },
+  { id: "golden", name: "黄金周猎", desc: "本周击败 5 只黄金怪", need: 5, pearls: 55, petShards: 8 },
+  { id: "rift", name: "裂缝周探", desc: "本周进入异次元裂缝 3 次", need: 3, pearls: 45, tide: 10, minStage: 10 },
+  { id: "dex", name: "图鉴周展", desc: "本周新点亮 3 种图鉴", need: 3, pearls: 60, silk: 15 },
+  { id: "enhance", name: "锻造周常", desc: "本周强化装备 20 次", need: 20, pearls: 40, petShards: 6 },
+  { id: "decompose", name: "回收周常", desc: "本周分解 60 件装备", need: 60, pearls: 40, silk: 10 },
+  { id: "event", name: "深海周游", desc: "本周触发 10 次深海奇遇", need: 10, pearls: 45, silk: 10 },
+];
+/** 本周周一的本地日期串（每周悬赏刷新锚点，周一 0 点换周） */
+export function localWeekStr(d = new Date()): string {
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return localDateStr(monday);
+}
+export function ensureWeekly(save: Save, weekStr: string) {
+  if (!save.weekly || save.weekly.week !== weekStr) {
+    save.weekly = { week: weekStr, prog: {}, claimed: {} };
+  }
+  return save.weekly;
+}
+/** 本周悬赏：第一次生成时按当时解锁状态抽 3 个并锁定 questIds，
+ *  本周之后推关/升级/集齐图鉴都不再换题（同每日悬赏 v1.8.8 口径） */
+export function weeklyQuestsFor(save: Save, weekStr: string): WeeklyQuestDef[] {
+  const w = ensureWeekly(save, weekStr);
+  if (!w.questIds || w.questIds.length !== 3) {
+    const allDexFull = dexCount(save) >= SPECIES_KEYS.length && dex2Count(save) >= DIGI_KEYS.length &&
+      dex3Count(save) >= DRAGON_KEYS.length && dex4Count(save) >= GUIXU_KEYS.length;
+    const maxStage = effectiveMaxStage(save);
+    const pool = WEEKLY_QUESTS.filter((q) =>
+      !(allDexFull && q.id === "dex") &&
+      (!q.minStage || maxStage >= q.minStage) &&
+      (!q.minLv || save.lv >= q.minLv));
+    let seed = 0;
+    const seedStr = `week:${weekStr}`;
+    for (let i = 0; i < seedStr.length; i++) seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
+    const bag = [...pool];
+    const out: string[] = [];
+    while (out.length < 3 && bag.length) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      const picked = bag.splice(seed % bag.length, 1)[0];
+      if (picked) out.push(picked.id);
+    }
+    w.questIds = out;
+  }
+  return w.questIds
+    .map((id) => WEEKLY_QUESTS.find((q) => q.id === id))
+    .filter((q): q is WeeklyQuestDef => !!q);
+}
+export const weeklyReward = (save: Save, quest: WeeklyQuestDef) => ({
+  pearls: quest.pearls,
+  gold: Math.round((30 + rewardStage(save) * 6) * Math.pow(1.04, rewardStage(save)) *
+    reincRewardMult(save.reinc ?? 0)) * 7,
+  stones: (5 + Math.floor(rewardStage(save) / 5)) * 7,
+  petShards: quest.petShards ?? 6,
+  tide: quest.tide ?? 0,
+  silk: quest.silk ?? 0,
+});
+export function claimWeekly(
+  save: Save, quest: WeeklyQuestDef, weekStr: string,
+): { pearls: number; gold: number; stones: number; petShards: number; tide: number; silk: number } | null {
+  const w = ensureWeekly(save, weekStr);
+  if (w.questIds && !w.questIds.includes(quest.id)) return null; // 只认本周锁定的悬赏
+  if (w.claimed[quest.id] || (w.prog[quest.id] ?? 0) < quest.need) return null;
+  w.claimed[quest.id] = 1;
+  const r = weeklyReward(save, quest);
+  save.pearls = (save.pearls || 0) + r.pearls;
+  save.gold += r.gold;
+  save.stones += r.stones;
+  save.petShards = (save.petShards || 0) + r.petShards;
+  save.tide = (save.tide || 0) + r.tide;
+  save.silk = (save.silk || 0) + r.silk;
+  save.counters.weeklyClaims = (save.counters.weeklyClaims ?? 0) + 1;
+  return r;
+}
+
+// —— 无尽深渊赛季词缀：每 10 层轮换一种，改变打法与收益 ——
+export interface AbyssAffix { id: string; name: string; desc: string }
+export const ABYSS_AFFIXES: AbyssAffix[] = [
+  { id: "tide", name: "潮汐涌动", desc: "经验/金币+50%" },
+  { id: "frenzy", name: "狂暴季", desc: "怪物攻击/攻速+20%，掉率+15%" },
+  { id: "pearl", name: "珍珠雨", desc: "黄金怪概率 3%→9%" },
+  { id: "shell", name: "坚壳季", desc: "怪物生命+35%，经验+60%" },
+  { id: "swift", name: "疾风季", desc: "主人攻速+15%，暴击+8%" },
+  { id: "blood", name: "血月", desc: "主人吸血+10%，怪物攻击+10%" },
+];
+/** 61-70 潮汐涌动、71-80 狂暴季、81-90 珍珠雨、91-100 坚壳季、101-110 疾风季、111-120 血月，之后循环 */
+export function abyssAffix(stage: number): AbyssAffix | null {
+  if (stage <= MAX_STAGE) return null;
+  return ABYSS_AFFIXES[Math.floor((stage - MAX_STAGE - 1) / 10) % ABYSS_AFFIXES.length] ?? null;
+}
+
+// —— 七日签到：连续登录奖励递增（第 7 天珍珠 15），断签重置 ——
+export const SIGNIN = [
+  { pearls: 3, stones: 10, gold: 500 },
+  { pearls: 0, stones: 20, gold: 1000 },
+  { pearls: 5, stones: 0, gold: 1500 },
+  { pearls: 0, stones: 35, gold: 2000 },
+  { pearls: 8, stones: 20, gold: 3000 },
+  { pearls: 0, stones: 60, gold: 5000 },
+  { pearls: 15, stones: 50, gold: 8000 },
+];
+export const localYesterdayStr = (d = new Date()) => localDateStr(new Date(d.getTime() - 86400000));
+export function claimSignin(
+  save: Save, today: string, yesterday: string,
+): { day: number; streak: number; pearls: number; stones: number; gold: number } | null {
+  if (!save.signin) save.signin = { last: "", streak: 0 };
+  if (save.signin.last === today) return null;
+  save.signin.streak = save.signin.last === yesterday ? save.signin.streak + 1 : 1;
+  save.signin.last = today;
+  const r = SIGNIN[(save.signin.streak - 1) % 7] ?? SIGNIN[0]!;
+  save.pearls = (save.pearls || 0) + r.pearls;
+  save.stones += r.stones;
+  save.gold += r.gold;
+  return { day: ((save.signin.streak - 1) % 7) + 1, streak: save.signin.streak, ...r };
+}
+
+// —— 成就 ——
+export interface AchievementDef {
+  id: string; name: string; desc: string; gold: number; stones: number;
+  check: (s: Save) => boolean;
+}
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: "kill100", name: "初露锋芒", desc: "累计击杀 100 只怪物", gold: 200, stones: 2, check: (s) => s.kills >= 100 },
+  { id: "kill1000", name: "海怪猎手", desc: "累计击杀 1000 只怪物", gold: 2000, stones: 10, check: (s) => s.kills >= 1000 },
+  { id: "kill3000", name: "深海传说", desc: "累计击杀 3000 只怪物", gold: 8000, stones: 30, check: (s) => s.kills >= 3000 },
+  { id: "stage10", name: "浅滩之王", desc: "通关第 10 关", gold: 500, stones: 5, check: (s) => effectiveMaxStage(s) > 10 || s.cleared },
+  { id: "stage30", name: "沉船探险家", desc: "通关第 30 关", gold: 3000, stones: 15, check: (s) => effectiveMaxStage(s) > 30 || s.cleared },
+  { id: "stage50", name: "熔岩行者", desc: "通关第 50 关", gold: 10000, stones: 40, check: (s) => effectiveMaxStage(s) > 50 || s.cleared },
+  { id: "clear", name: "鲸语归还者", desc: "通关主线 60 关", gold: 30000, stones: 100, check: (s) => s.cleared },
+  { id: "endless70", name: "无尽潜行者", desc: "无尽深渊到达 70 关", gold: 20000, stones: 60, check: (s) => s.endlessBest >= 70 },
+  { id: "lv15", name: "转职之路", desc: "达到 15 级", gold: 800, stones: 5, check: (s) => s.lv >= 15 },
+  { id: "lv30", name: "深海强者", desc: "达到 30 级", gold: 4000, stones: 20, check: (s) => s.lv >= 30 },
+  { id: "lv45", name: "鲸语大师", desc: "达到 45 级", gold: 12000, stones: 50, check: (s) => s.lv >= 45 },
+  { id: "lv50", name: "二次转职之路", desc: "达到 50 级，可二次转职", gold: 25000, stones: 80, check: (s) => s.lv >= 50 },
+  { id: "lv80", name: "仙阶门槛", desc: "达到 80 级，开启仙阶 81-100", gold: 100000, stones: 300, check: (s) => s.lv >= 80 },
+  { id: "job2", name: "神魔觉醒", desc: "完成二次转职", gold: 30000, stones: 100, check: (s) => s.job2 !== null },
+  { id: "job", name: "职业觉醒", desc: "完成转职", gold: 1000, stones: 8, check: (s) => s.job !== null },
+  { id: "boss10", name: "Boss 克星", desc: "累计击败 10 个 Boss", gold: 5000, stones: 25, check: (s) => s.counters.bossKills >= 10 },
+  { id: "elite10", name: "精英猎手", desc: "累计击败 10 个精英", gold: 2500, stones: 15, check: (s) => s.counters.eliteKills >= 10 },
+  { id: "enh10", name: "强化达人", desc: "任意装备强化到 +10", gold: 6000, stones: 30, check: (s) => SLOT_KEYS.some((k) => (s.gear[k]?.enh ?? 0) >= 10) },
+  { id: "enh15", name: "神兵天成", desc: "任意装备强化到 +15", gold: 20000, stones: 60, check: (s) => SLOT_KEYS.some((k) => (s.gear[k]?.enh ?? 0) >= 15) },
+  { id: "legend1", name: "传说降临", desc: "获得 1 件传说装备", gold: 3000, stones: 20, check: (s) => s.counters.legendFound >= 1 },
+  { id: "legend5", name: "传说收藏家", desc: "累计获得 5 件传说装备", gold: 15000, stones: 60, check: (s) => s.counters.legendFound >= 5 },
+  { id: "decomp100", name: "分解大师", desc: "累计分解 100 件装备", gold: 4000, stones: 25, check: (s) => s.counters.decomposed >= 100 },
+  { id: "dex12", name: "海洋观察员", desc: "图鉴解锁 12 种生物", gold: 2000, stones: 30, check: (s) => dexCount(s) >= 12 },
+  { id: "dex24", name: "海洋博物家", desc: "图鉴解锁 24 种生物", gold: 8000, stones: 80, check: (s) => dexCount(s) >= 24 },
+  { id: "dex48", name: "深海全知者", desc: "图鉴集齐 48 种生物", gold: 50000, stones: 300, check: (s) => dexCount(s) >= 48 },
+  { id: "dex56", name: "山海全知者", desc: "图鉴集齐 56 种（含神兽）", gold: 120000, stones: 600, check: (s) => dexCount(s) >= 56 },
+  { id: "dragon1", name: "龙宫初探", desc: "通关龙宫副本 1 次", gold: 20000, stones: 100, check: (s) => (s.dungeon?.clears ?? 0) >= 1 },
+  { id: "needle", name: "定海神针", desc: "完成奇遇任务链并通过定海神针试炼", gold: 80000, stones: 400, check: (s) => !!s.needle?.done },
+  { id: "l65", name: "神魔之境", desc: "达到 65 级", gold: 60000, stones: 300, check: (s) => s.lv >= 65 },
+  { id: "dungeon10", name: "龙宫常客", desc: "通关龙宫副本 10 次", gold: 60000, stones: 300, check: (s) => (s.dungeon?.clears ?? 0) >= 10 },
+  { id: "dungeon30", name: "龙宫之主", desc: "通关龙宫副本 30 次", gold: 150000, stones: 800, check: (s) => (s.dungeon?.clears ?? 0) >= 30 },
+  { id: "rift5", name: "裂缝行者", desc: "通关异次元裂缝 5 次", gold: 40000, stones: 200, check: (s) => (s.counters.riftClears ?? 0) >= 5 },
+  { id: "rift20", name: "次元征服者", desc: "通关异次元裂缝 20 次", gold: 120000, stones: 600, check: (s) => (s.counters.riftClears ?? 0) >= 20 },
+  { id: "dex2full", name: "数码全知者", desc: "集齐 8 种数码图鉴", gold: 80000, stones: 400, check: (s) => dex2Count(s) >= 8 },
+  { id: "dex3full", name: "神话龙收藏家", desc: "集齐 8 条神话龙图鉴", gold: 150000, stones: 800, check: (s) => dex3Count(s) >= 8 },
+  { id: "kings", name: "四海龙王", desc: "点亮四海龙王图鉴（敖广/敖钦/敖闰/敖顺）", gold: 100000, stones: 500,
+    check: (s) => ["mon-dragonking", "dragon-aoqin", "dragon-aorun", "dragon-aoshun"]
+      .every((k) => (s.dex[k] ?? 0) > 0 || (s.dex3?.[k] ?? 0) > 0) },
+  { id: "artifact1", name: "专武认主", desc: "获得职业专武", gold: 60000, stones: 300,
+    check: (s) => [s.gear.weapon, ...s.bag].some((i) => i?.artifact && i.artifact !== "needle") },
+  { id: "golden10", name: "黄金猎手", desc: "击败 10 只黄金怪", gold: 30000, stones: 150, check: (s) => (s.counters.goldenKills ?? 0) >= 10 },
+  { id: "golden50", name: "点金之手", desc: "击败 50 只黄金怪", gold: 100000, stones: 500, check: (s) => (s.counters.goldenKills ?? 0) >= 50 },
+  { id: "awaken", name: "伙伴觉醒", desc: "任意伙伴升到 10 级觉醒", gold: 40000, stones: 200,
+    check: (s) => Object.values(s.pet?.lv ?? {}).some((lv) => lv >= PET_AWAKEN_LV) },
+  { id: "signin7", name: "七日之约", desc: "连续签到 7 天", gold: 30000, stones: 150, check: (s) => (s.signin?.streak ?? 0) >= 7 },
+  { id: "end100", name: "深渊百层", desc: "无尽深渊到达 100 层", gold: 100000, stones: 500, check: (s) => s.endlessBest >= 100 },
+  { id: "petstar3", name: "三星伙伴", desc: "任意伙伴升到 3 星", gold: 60000, stones: 300,
+    check: (s) => Object.values(s.pet?.star ?? {}).some((star) => star >= 3) },
+  { id: "petstar5", name: "五星传说伙伴", desc: "任意伙伴升到 5 星", gold: 200000, stones: 1000,
+    check: (s) => Object.values(s.pet?.star ?? {}).some((star) => star >= 5) },
+  { id: "skin4", name: "霓裳收藏家", desc: "收集 4 套鲸鱼娘皮肤", gold: 60000, stones: 300,
+    check: (s) => skinCount(s) >= 4 },
+  { id: "skin8", name: "衣橱全满", desc: "集齐 8 套鲸鱼娘皮肤", gold: 200000, stones: 1000,
+    check: (s) => skinCount(s) >= 8 },
+  { id: "skin12", name: "衣橱大满贯", desc: "集齐 12 套鲸鱼娘皮肤（含归墟潮汐新装）", gold: 500000, stones: 2500,
+    check: (s) => skinCount(s) >= 12 },
+  { id: "dex4half", name: "归墟初探", desc: "点亮 4 种归墟异兽图鉴", gold: 80000, stones: 400,
+    check: (s) => dex4Count(s) >= 4 },
+  { id: "dex4full", name: "归墟全知者", desc: "集齐 8 种归墟异兽图鉴", gold: 300000, stones: 1500,
+    check: (s) => dex4Count(s) >= 8 },
+  { id: "relic1", name: "神器防具", desc: "获得 1 件非武器神器（潮冠/鲸铠/潮靴/潮心）", gold: 100000, stones: 500,
+    check: (s) => relicOwnedCount(s) >= 1 },
+  { id: "relic4", name: "归墟神装", desc: "集齐 4 件归墟神器（2件共鸣攻命+5%，4件技能+10%暴伤+20%）", gold: 500000, stones: 2500,
+    check: (s) => relicOwnedCount(s) >= 4 },
+  { id: "guixu100", name: "潮晶猎手", desc: "累计击败 100 只归墟异兽", gold: 150000, stones: 800,
+    check: (s) => GUIXU_KEYS.reduce((sum, k) => sum + (s.dex4?.[k] ?? 0), 0) >= 100 },
+  { id: "orbs", name: "五行齐聚", desc: "集齐金木水火土五颗龙珠", gold: 100000, stones: 500,
+    check: (s) => orbCount(s) >= 5 },
+  { id: "ng1", name: "通天之路", desc: "击败通天神龟进入二周目瑶池仙宫", gold: 200000, stones: 1000,
+    check: (s) => !!s.ng?.unlocked },
+  { id: "ng30", name: "瑶池行者", desc: "二周目到达 30 关", gold: 300000, stones: 1500,
+    check: (s) => Math.max(s.ng?.maxStage ?? 1, s.realm === 2 ? s.maxStage : 1) >= 30 },
+  { id: "lv100", name: "仙阶圆满", desc: "达到 100 级，解锁无尽魔域与轮回", gold: 500000, stones: 2000, check: (s) => s.lv >= 100 },
+  { id: "demon10", name: "魔域先锋", desc: "无尽魔域通关 10 层", gold: 300000, stones: 1000, check: (s) => (s.demon?.best ?? 0) >= 10 },
+  { id: "demon30", name: "魔域主宰", desc: "无尽魔域通关 30 层", gold: 1000000, stones: 3000, check: (s) => (s.demon?.best ?? 0) >= 30 },
+  { id: "reinc1", name: "初入轮回", desc: "完成 1 次轮回（噩梦1）", gold: 500000, stones: 2000, check: (s) => (s.reinc ?? 0) >= 1 },
+  { id: "reinc5", name: "炼狱行者", desc: "轮回到炼狱1（第 7 档）", gold: 1500000, stones: 5000, check: (s) => (s.reinc ?? 0) >= 7 },
+  { id: "reinc15", name: "混沌之主", desc: "轮回至混沌5（第 15 档）", gold: 5000000, stones: 15000, check: (s) => (s.reinc ?? 0) >= 15 },
+  // v2.2.0 宠物超进化/强化+20/魔王层成就
+  { id: "petevo1", name: "超进化！", desc: "任意伙伴超进化（5星Lv60满级后，解锁100级+专属技能）", gold: 300000, stones: 1200,
+    check: (s) => Object.values(s.pet?.evo ?? {}).some((v) => v > 0) },
+  { id: "petevo6", name: "全员超进化", desc: "6 只伙伴全部超进化", gold: 2000000, stones: 8000,
+    check: (s) => PETS.every((pet) => (s.pet?.evo?.[pet.id] ?? 0) > 0) },
+  { id: "petlv100", name: "百级伙伴", desc: "任意伙伴升到 100 级", gold: 1000000, stones: 4000,
+    check: (s) => Object.values(s.pet?.lv ?? {}).some((lv) => lv >= 100) },
+  { id: "enh20", name: "仙力铸神兵", desc: "任意装备强化到 +20（+16起耗仙力）", gold: 1000000, stones: 4000,
+    check: (s) => SLOT_KEYS.some((k) => (s.gear[k]?.enh ?? 0) >= 20) },
+  { id: "demonboss", name: "魔王讨伐者", desc: "通关无尽魔域魔王层（每10层）", gold: 500000, stones: 2000,
+    check: (s) => (s.demon?.milestones ?? []).length >= 1 },
+  { id: "weekly1", name: "周常开张", desc: "领取 1 次每周悬赏奖励（周一刷新）", gold: 100000, stones: 400,
+    check: (s) => (s.counters.weeklyClaims ?? 0) >= 1 },
+  { id: "weekly12", name: "周常达人", desc: "累计领取 12 次每周悬赏奖励", gold: 800000, stones: 3000,
+    check: (s) => (s.counters.weeklyClaims ?? 0) >= 12 },
+  { id: "mastery10", name: "精通初成", desc: "天赋溢出精通达到 10 层（天赋全满后投入多余点数）", gold: 300000, stones: 1200,
+    check: (s) => (s.mastery ?? 0) >= 10 },
+  { id: "mastery39", name: "精通圆满", desc: "精通达到 39 层（100级满天赋后溢出点全部投入）", gold: 1500000, stones: 6000,
+    check: (s) => (s.mastery ?? 0) >= 39 },
+];
+
+/** 成就完成度（v2.0.5）：当前/目标/百分比，未达成页签按完成度从高到低排序，
+ *  最接近达成的排最前。口径与各成就 check 一致；二进制成就为 0/1。 */
+export function achievementProgress(
+  a: AchievementDef, s: Save,
+): { cur: number; need: number; pct: number } {
+  const clearedStage = s.cleared ? MAX_STAGE : Math.max(0, effectiveMaxStage(s) - 1);
+  const maxEnh = Math.max(0, ...SLOT_KEYS.map((k) => s.gear[k]?.enh ?? 0));
+  const maxPetLv = Math.max(0, ...Object.values(s.pet?.lv ?? {}));
+  const maxPetStar = Math.max(0, ...Object.values(s.pet?.star ?? {}));
+  const kings = ["mon-dragonking", "dragon-aoqin", "dragon-aorun", "dragon-aoshun"]
+    .filter((k) => (s.dex[k] ?? 0) > 0 || (s.dex3?.[k] ?? 0) > 0).length;
+  const table: Record<string, [number, number]> = {
+    kill100: [s.kills, 100], kill1000: [s.kills, 1000], kill3000: [s.kills, 3000],
+    stage10: [clearedStage, 10], stage30: [clearedStage, 30], stage50: [clearedStage, 50],
+    clear: [clearedStage, MAX_STAGE],
+    endless70: [s.endlessBest, 70], end100: [s.endlessBest, 100],
+    lv15: [s.lv, 15], lv30: [s.lv, 30], lv45: [s.lv, 45], lv50: [s.lv, 50],
+    l65: [s.lv, 65], lv80: [s.lv, 80], lv100: [s.lv, 100],
+    job: [s.job ? 1 : 0, 1], job2: [s.job2 ? 1 : 0, 1],
+    boss10: [s.counters.bossKills, 10], elite10: [s.counters.eliteKills, 10],
+    enh10: [maxEnh, 10], enh15: [maxEnh, 15],
+    legend1: [s.counters.legendFound, 1], legend5: [s.counters.legendFound, 5],
+    decomp100: [s.counters.decomposed, 100],
+    dex12: [dexCount(s), 12], dex24: [dexCount(s), 24],
+    dex48: [dexCount(s), 48], dex56: [dexCount(s), 56],
+    dragon1: [s.dungeon?.clears ?? 0, 1], dungeon10: [s.dungeon?.clears ?? 0, 10],
+    dungeon30: [s.dungeon?.clears ?? 0, 30],
+    needle: [s.needle?.done ? 1 : 0, 1],
+    rift5: [s.counters.riftClears ?? 0, 5], rift20: [s.counters.riftClears ?? 0, 20],
+    dex2full: [dex2Count(s), 8], dex3full: [dex3Count(s), 8], kings: [kings, 4],
+    artifact1: [[s.gear.weapon, ...s.bag].some((i) => i?.artifact && i.artifact !== "needle") ? 1 : 0, 1],
+    golden10: [s.counters.goldenKills ?? 0, 10], golden50: [s.counters.goldenKills ?? 0, 50],
+    awaken: [maxPetLv, PET_AWAKEN_LV], signin7: [s.signin?.streak ?? 0, 7],
+    petstar3: [maxPetStar, 3], petstar5: [maxPetStar, 5],
+    skin4: [skinCount(s), 4], skin8: [skinCount(s), 8], skin12: [skinCount(s), 12], orbs: [orbCount(s), 5],
+    dex4half: [dex4Count(s), 4], dex4full: [dex4Count(s), 8],
+    relic1: [relicOwnedCount(s), 1], relic4: [relicOwnedCount(s), 4],
+    guixu100: [GUIXU_KEYS.reduce((sum, k) => sum + (s.dex4?.[k] ?? 0), 0), 100],
+    ng1: [s.ng?.unlocked ? 1 : 0, 1],
+    ng30: [Math.max(s.ng?.maxStage ?? 1, s.realm === 2 ? s.maxStage : 1), 30],
+    demon10: [s.demon?.best ?? 0, 10], demon30: [s.demon?.best ?? 0, 30],
+    petevo1: [Object.values(s.pet?.evo ?? {}).filter((v) => v > 0).length, 1],
+    petevo6: [PETS.filter((pet) => (s.pet?.evo?.[pet.id] ?? 0) > 0).length, 6],
+    petlv100: [maxPetLv, 100], enh20: [maxEnh, 20],
+    demonboss: [(s.demon?.milestones ?? []).length, 1],
+    weekly1: [s.counters.weeklyClaims ?? 0, 1], weekly12: [s.counters.weeklyClaims ?? 0, 12],
+    mastery10: [s.mastery ?? 0, 10], mastery39: [s.mastery ?? 0, 39],
+    reinc1: [s.reinc ?? 0, 1], reinc5: [s.reinc ?? 0, 7], reinc15: [s.reinc ?? 0, 15],
+  };
+  const [curRaw, need] = table[a.id] ?? [a.check(s) ? 1 : 0, 1];
+  const cur = Math.max(0, Math.min(need, curRaw));
+  return { cur, need, pct: need > 0 ? Math.min(100, (cur / need) * 100) : 0 };
+}
+
+// —— 怪物词缀 ——
+export const AFFIX_NAMES: Record<AffixKey, string> = {
+  poison: "☠毒", rage: "🔥狂暴", shell: "🛡坚壳", vamp: "🩸吸血",
+  shield: "🔰护盾", summon: "📯召唤", // v2.2.0 新词缀：护盾池25%血先吸收；半血召唤援军回血25%攻+20%
+};
+const AFFIX_KEYS: AffixKey[] = ["poison", "rage", "shell", "vamp", "shield", "summon"];
+
+// —— 数值公式 ——
+/** 经验曲线：1-79 级原曲线；仙阶 80→81 起 20000，每级 ×1.18 陡增（v2.0.0） */
+export const expNeed = (lv: number) =>
+  lv >= 80 ? Math.round(20000 * Math.pow(1.18, lv - 80)) : Math.round(60 * Math.pow(lv, 1.6));
+/** 仙阶：81-100 级对应仙阶 1-20 */
+export const immortalRank = (lv: number) => Math.max(0, Math.min(20, lv - 80));
+// —— 轮回 15 档（v2.0.0）：普通→噩梦1→地狱1-2→折磨1-3→炼狱1-4→混沌1-5 ——
+export const REINC_TIERS = [
+  "普通", "噩梦1", "地狱1", "地狱2", "折磨1", "折磨2", "折磨3",
+  "炼狱1", "炼狱2", "炼狱3", "炼狱4", "混沌1", "混沌2", "混沌3", "混沌4", "混沌5",
+];
+export const REINC_MAX = 15;
+export const reincName = (tier: number) =>
+  REINC_TIERS[Math.max(0, Math.min(REINC_MAX, Math.floor(tier) || 0))] ?? "普通";
+/** 轮回专属称号（v2.2.0）：每档一个称号，顶栏/属性面板显示 */
+export const REINC_TITLES = ["", "噩梦行者", "地狱先锋", "地狱征服者", "折磨者", "深渊折磨者",
+  "炼狱行者", "炼狱君王", "炼狱主宰", "混沌先锋", "混沌行者", "混沌征服者", "混沌君王", "混沌主宰", "混沌之主", "轮回终焉"];
+export const reincTitle = (tier: number) => REINC_TITLES[Math.max(0, Math.min(REINC_MAX, Math.floor(tier) || 0))] ?? "";
+/** 每档怪物生命/攻击 ×1.35（复利） */
+export const reincMonsterMult = (tier: number) => Math.pow(1.35, Math.max(0, tier));
+/** 每档经验/金币 ×1.5（复利） */
+export const reincRewardMult = (tier: number) => Math.pow(1.5, Math.max(0, tier));
+/** 轮回印记：每档攻击/生命 +5% */
+export const reincMarkPct = (tier: number) => Math.max(0, tier) * 5;
+/** 轮回装备等级重置目标（v2.0.11）：保留品质/词条种类/套装/神器特效，
+ *  等级一律重置为 10、强化减半（向下取整），防带着终局神装 1 级一路秒关 */
+export const REINC_GEAR_LV = 10;
+/** 装备单条属性从 fromLv 缩放到 toLv 的比例：主属性按 rollLoot 主属性基数比，
+ *  副词条按词条期望值（中值+perLv×等级）比；神器固定副属性（暴击/暴伤/吸血）
+ *  不随等级缩放、原样保留。本版装备属性是烘焙值，只改 lv 不降属性，必须同步缩放 */
+function gearStatScale(item: Item, key: StatKey, fromLv: number, toLv: number): number {
+  if (fromLv === toLv) return 1;
+  if (item.artifact && key !== SLOTS[item.slot].main) return 1;
+  const mainBase: Partial<Record<StatKey, (lv: number) => number>> = {
+    atk: (lv) => 3 + lv * 1.1, hp: (lv) => 30 + lv * 9, def: (lv) => 2 + lv * 0.9,
+    dodge: (lv) => 2 + lv * 0.22, crit: (lv) => 3 + lv * 0.25,
+  };
+  const mainFn = key === SLOTS[item.slot].main ? mainBase[key] : undefined;
+  if (mainFn) return mainFn(toLv) / mainFn(fromLv);
+  const aff = AFFIXES.find((a) => a.key === key);
+  if (aff) {
+    const mid = (aff.min + aff.max) / 2;
+    return (mid + aff.perLv * toLv) / (mid + aff.perLv * fromLv);
+  }
+  return toLv / fromLv;
+}
+/** 轮回时把一件装备重置为 Lv10 等效：品质/词条种类/套装不变，属性按等级比缩放，
+ *  强化减半。已是 Lv10 的只减半强化 */
+export function resetGearForReinc(item: Item): void {
+  const fromLv = Math.max(1, Math.floor(item.lv) || 1);
+  if (fromLv !== REINC_GEAR_LV) {
+    for (const k of Object.keys(item.stats) as StatKey[]) {
+      const v = item.stats[k] ?? 0;
+      if (v > 0) item.stats[k] = Math.max(0.1, Math.round(v * gearStatScale(item, k, fromLv, REINC_GEAR_LV) * 10) / 10);
+    }
+  }
+  item.lv = REINC_GEAR_LV;
+  item.enh = Math.floor(item.enh / 2);
+}
+/** 轮回重开（100 级开启）：等级/关卡/转职/天赋/二周目重置，保留职业、伙伴、货币与
+ *  图鉴/时装/成就（claimed 不动）；装备保留品质词条但等级重置 10、强化减半（v2.0.11，
+ *  身上+背包全算，洗练待确认候选作废防旧词条复活）；档位 +1，怪物与收益按新档缩放。
+ *  成功返回 true */
+export function reincarnate(save: Save): boolean {
+  if (save.lv < LV_CAP || (save.reinc ?? 0) >= REINC_MAX) return false;
+  save.reinc = (save.reinc ?? 0) + 1;
+  for (const slot of SLOT_KEYS) {
+    const item = save.gear[slot];
+    if (item) resetGearForReinc(item);
+  }
+  for (const item of save.bag) resetGearForReinc(item);
+  save.pendingReroll = null;
+  save.lv = 1; save.exp = 0;
+  save.stage = 1; save.maxStage = 1; save.progress = 0;
+  save.job = null; save.job2 = null; save.talents = {};
+  save.cleared = false; save.endlessBest = 0;
+  save.realm = 1;
+  save.ng = { unlocked: false, stage: 1, maxStage: 1, xianli: 0 };
+  save.orbs = {}; save.essence = 0;
+  save.buff = null; save.eventIn = 12;
+  save.daily = { date: "", prog: {}, claimed: {} }; // 悬赏按新档关卡重抽，防锁定高关任务做不了
+  save.weekly = { week: "", prog: {}, claimed: {} }; // v2.3.0 周悬赏同理按新档重抽
+  save.mastery = 0; // v2.3.0 精通随天赋重置（等级重开后重新攒溢出点）
+  save.dungeon = { date: "", left: 0, clears: save.dungeon?.clears ?? 0 };
+  return true;
+}
+const monExpBase = (s: number) => (10 + 1.6 * s) * Math.pow(1.028, s - 1);
+const monGoldBase = (s: number) => (6 + 2.2 * s) * Math.pow(1.03, s - 1);
+
+export function totalStats(save: Save): Stats {
+  const cls = CLASSES[save.cls ?? "warrior"];
+  const s: Stats = { ...cls.base };
+  for (const k of Object.keys(cls.grow) as StatKey[]) s[k] += (cls.grow[k] ?? 0) * (save.lv - 1);
+  for (const slot of SLOT_KEYS) {
+    const item = save.gear[slot];
+    if (!item) continue;
+    for (const k of Object.keys(item.stats) as StatKey[]) {
+      s[k] += (item.stats[k] ?? 0) * (1 + item.enh * 0.12);
+    }
+  }
+  // 套装
+  const counts = setCounts(save);
+  counts.forEach((count, idx) => {
+    const bonus = setBonus(idx, count);
+    for (const k of Object.keys(bonus) as StatKey[]) s[k] += bonus[k] ?? 0;
+  });
+  // 天赋（固定值部分）
+  s.crit += (save.talents["crit"] ?? 0) * 1.5;
+  s.critDmg += (save.talents["critDmg"] ?? 0) * 6;
+  s.lifesteal += (save.talents["lifesteal"] ?? 0) * 1;
+  s.dodge += (save.talents["dodge"] ?? 0) * 1.2;
+  // 转职被动（固定值）
+  const job = jobOf(save);
+  if (job?.flat) for (const k of Object.keys(job.flat) as StatKey[]) s[k] += job.flat[k] ?? 0;
+  const job2 = job2Of(save);
+  if (job2?.flat) for (const k of Object.keys(job2.flat) as StatKey[]) s[k] += job2.flat[k] ?? 0;
+  // 深海奇遇临时增益
+  if (save.buff && save.buff.killsLeft > 0) s.crit += save.buff.mods.crit ?? 0;
+  // 出战伙伴被动（固定值部分）
+  const pet = activePet(save);
+  const petMult = pet ? petEffLv(pet.lv) * petAwakenMult(pet.lv) * petStarMult(pet.star) * (pet.evo ? 1.3 : 1) : 0; // Lv10觉醒×1.5，每星+20%，超进化×1.3，60级后半效
+  if (pet) {
+    s.crit += (pet.def.passive.crit ?? 0) * petMult;
+    s.dodge += (pet.def.passive.dodge ?? 0) * petMult;
+    s.lifesteal += (pet.def.passive.lifesteal ?? 0) * petMult;
+  }
+  // 无尽深渊赛季词缀（主人侧）：疾风季攻速/暴击、血月吸血
+  const abyss = save.realm === 2 ? null : abyssAffix(save.stage);
+  if (abyss?.id === "swift") { s.spd *= 1.15; s.crit += 8; }
+  if (abyss?.id === "blood") s.lifesteal += 10;
+  // 神器专属特效（固定值/攻速部分；skillPct 进 skillMult、healPct 进治疗结算、bossPct 进伤害结算）
+  s.critDmg += dex3Count(save) * 2; // 神话龙图鉴：每种暴伤+2%
+  const worn = wornSkin(save);
+  if (worn) {
+    s.dodge += worn.mods.dodge ?? 0; s.critDmg += worn.mods.critDmg ?? 0;
+    s.crit += worn.mods.crit ?? 0; s.lifesteal += worn.mods.lifesteal ?? 0;
+    if (worn.mods.spdPct) s.spd *= 1 + worn.mods.spdPct / 100;
+  }
+  // v2.1.0 全部穿戴神器特效叠加（专武/定海神针+归墟四神器）+ 归墟图鉴攻速
+  const artMods = artifactMods(save);
+  s.crit += artMods.crit;
+  s.critDmg += artMods.critDmg + (relicWornCount(save) >= 4 ? 20 : 0); // 4 件共鸣暴伤+20%
+  s.dodge += artMods.dodge;
+  s.lifesteal += artMods.lifesteal;
+  if (artMods.spdPct) s.spd *= 1 + artMods.spdPct / 100;
+  s.spd *= 1 + dex4Count(save) * 0.0075; // 归墟异兽图鉴：每种攻速+0.75%
+  // 百分比部分：天赋 + 转职 + 奇遇增益 + 图鉴收集（每种攻击/生命+0.25%）
+  const dexPct = dexCount(save) * 0.0025;
+  const markPct = reincMarkPct(save.reinc ?? 0) / 100; // 轮回印记攻/命+5%/档
+  const xianliPct = save.realm !== 2 ? xianliBackPct(save) / 100 : 0; // 仙力 10% 反哺下界
+  const resonancePct = relicWornCount(save) >= 2 ? 0.05 : 0; // v2.1.0 归墟神装 2 件共鸣攻/命+5%
+  const masteryPct = Math.max(0, Math.floor(save.mastery ?? 0)) * MASTERY_PCT_PER_POINT / 100; // v2.3.0 精通攻/血/防+0.5%/点
+  s.atk *= 1 + (save.talents["atk"] ?? 0) * 0.03 + (save.lv >= 85 ? (save.talents["xianAtk"] ?? 0) * 0.02 : 0) + ((job?.pct?.atk ?? 0) + (job2?.pct?.atk ?? 0)) / 100 + dexPct + xianliPct + markPct +
+    skinCount(save) * 0.01 + (worn?.mods.atkPct ?? 0) / 100 + artMods.atkPct / 100 + resonancePct + masteryPct +
+    (save.buff && save.buff.killsLeft > 0 ? (save.buff.mods.atkPct ?? 0) / 100 : 0) +
+    (pet ? ((pet.def.passive.atkPct ?? 0) * petMult) / 100 : 0);
+  s.hp *= 1 + (save.talents["hp"] ?? 0) * 0.04 + (save.lv >= 90 ? (save.talents["xianHp"] ?? 0) * 0.02 : 0) + ((job?.pct?.hp ?? 0) + (job2?.pct?.hp ?? 0)) / 100 + dexPct + xianliPct + markPct +
+    skinCount(save) * 0.01 + (worn?.mods.hpPct ?? 0) / 100 + artMods.hpPct / 100 + resonancePct + masteryPct +
+    (pet ? ((pet.def.passive.hpPct ?? 0) * petMult) / 100 : 0);
+  s.def *= 1 + (save.talents["def"] ?? 0) * 0.04 + ((job?.pct?.def ?? 0) + (job2?.pct?.def ?? 0)) / 100 +
+    (worn?.mods.defPct ?? 0) / 100 + artMods.defPct / 100 + masteryPct +
+    (pet ? ((pet.def.passive.defPct ?? 0) * petMult) / 100 : 0);
+  s.hp = Math.round(s.hp); s.atk = Math.round(s.atk); s.def = Math.round(s.def);
+  s.crit = Math.min(80, s.crit); s.dodge = Math.min(60, s.dodge);
+  s.lifesteal = Math.min(40, s.lifesteal); s.spd = Math.max(0.5, Math.min(2.6, s.spd));
+  return s;
+}
+
+export function gearScore(item: Item | null, enhOverride?: number): number {
+  if (!item) return 0;
+  const enh = enhOverride ?? item.enh;
+  const g = (k: StatKey) => (item.stats[k] ?? 0) * (1 + enh * 0.12);
+  return Math.round(g("atk") * 4 + g("hp") * 0.4 + g("def") * 3 + g("crit") * 3 +
+    g("critDmg") + g("lifesteal") * 4 + g("dodge") * 3 + g("spd") * 120);
+}
+
+/** 掉落是否自动出售（v2.0.16）：锁定/神器永不自动卖；品质档按品质阈值；
+ *  「卖所有不如身上的」档按装备战力与已穿同部位比——不比身上好（<=）就卖，
+ *  比身上好或该部位为空则保留（弹窗/入包由调用方决定）。 */
+export function shouldAutoSell(save: Save, item: Item): boolean {
+  if (isItemLocked(item)) return false;
+  if (save.autoSell === AUTO_SELL_WORSE) {
+    return gearScore(item) <= gearScore(save.gear[item.slot]);
+  }
+  return save.autoSell >= 0 && item.rarity <= save.autoSell;
+}
+
+/** 当前关卡这一只怪的种类：进度最后一只为精英/Boss */
+export function monsterKind(stage: number, progress: number): "normal" | "elite" | "boss" {
+  if (progress < stageNeed(stage) - 1) return "normal";
+  if (isBossStage(stage)) return "boss";
+  if (isEliteStage(stage)) return "elite";
+  return "normal";
+}
+
+export function monsterFor(stage: number, progress = 0, rng: () => number = Math.random, realm = 1, opts?: { plain?: boolean; reinc?: number }): Monster {
+  // 天界强度与收益按 60+天界关结算（v2.0.10/2.0.11）：此前按天界小关卡（1 关起）
+  // 算血攻，玩家终局属性一路秒怪；现 effStage=60+stage 再叠血×8/攻×3.2/奖励×5，
+  // 与掉落/悬赏/离线的 rewardStage 同口径。关卡显示/Boss 精英判定仍用天界关 stage
+  const effStage = realm === 2 ? 60 + stage : stage;
+  const zone = ZONES[zoneOf(stage)] ?? ZONES[0]!;
+  const kind = monsterKind(stage, progress);
+  const boss = kind === "boss";
+  const elite = kind === "elite";
+  const endless = realm !== 2 && stage > MAX_STAGE;
+  // Boss 为各区大 Boss；精英从本区物种里抽（体型放大）；无尽深渊全图鉴 48 种随机；
+  // 二周目天界：7 种天界怪随机，Boss 关为通天神龟·化身，60+关强度血×8 攻×3.2 奖励×5
+  let picked: { name: string; sprite: string };
+  if (realm === 2 && boss) picked = { name: "通天神龟·化身", sprite: "heaven-turtle" };
+  else if (realm === 2) picked = HEAVEN_MONSTERS[Math.floor(rng() * HEAVEN_MONSTERS.length)] ?? HEAVEN_MONSTERS[0]!;
+  else if (boss) picked = zone.boss;
+  else if (endless) {
+    const pool = [...SPECIES_KEYS, ...DRAGON_KEYS, ...GUIXU_KEYS]; // 无尽深渊：全图鉴 + 神话龙 + 归墟异兽随机出没
+    const sp = pool[Math.floor(rng() * pool.length)] ?? "mon-crab";
+    picked = { name: SPECIES[sp]?.name ?? DRAGON_SPECIES[sp]?.name ?? GUIXU_SPECIES[sp]?.name ?? "海怪", sprite: sp };
+  } else picked = zone.monsters[Math.floor(rng() * zone.monsters.length)] ?? zone.monsters[0]!;
+  // 黄金怪（捕鱼达人式）：3% 概率，金色大体型发光，血量×3 攻击×1.25，
+  // 经验/金币×5，必掉史诗以上装备（掉落结算见 App）
+  // plain：小队战基准怪不吃无尽深渊赛季词缀（v1.8.8：基准 61-75 关曾白嫖狂暴季攻+20%/
+  // 潮汐收益，难度与文案对不上；小队强度只由各自系数决定）
+  const abyss = realm === 2 || opts?.plain ? null : abyssAffix(stage);
+  const golden = !opts?.plain && !boss && rng() < (abyss?.id === "pearl" ? 0.09 : 0.03);
+  const hpMult = (boss ? 5.5 : elite ? 3.0 : 1) * (golden ? 3 : 1) * (abyss?.id === "shell" ? 1.35 : 1) *
+    (realm === 2 ? 8 : 1);
+  const atkMult = (boss ? 1.5 : elite ? 1.25 : 1) * (golden ? 1.25 : 1) *
+    (abyss?.id === "frenzy" ? 1.2 : abyss?.id === "blood" ? 1.1 : 1) * (realm === 2 ? 3.2 : 1);
+  const reincTier = Math.max(0, Math.min(REINC_MAX, Math.floor(opts?.reinc ?? 0)));
+  const hp = Math.round((150 + 18 * effStage) * Math.pow(1.031, effStage - 1) * hpMult * reincMonsterMult(reincTier));
+  const affixes: AffixKey[] = [];
+  if (elite || boss) {
+    affixes.push(AFFIX_KEYS[Math.floor(rng() * AFFIX_KEYS.length)] ?? "rage");
+    if (endless && boss) {
+      const second = AFFIX_KEYS[Math.floor(rng() * AFFIX_KEYS.length)] ?? "shell";
+      if (!affixes.includes(second)) affixes.push(second);
+    }
+  }
+  return {
+    name: (golden ? "黄金·" : "") + (elite ? "精英·" : "") +
+      (endless && boss ? "无尽·" : "") + picked.name,
+    sprite: picked.sprite,
+    zone: realm === 2
+      ? `${HEAVEN_ZONES[Math.min(3, Math.floor((stage - 1) / 15))]}·二周目`
+      : endless ? "无尽深渊" : zone.name,
+    filter: realm === 2 ? "brightness(1.18) hue-rotate(-24deg) saturate(1.15)"
+      : endless ? "brightness(.45) hue-rotate(60deg) saturate(1.4)" : zone.filter,
+    boss, elite, golden, stage, affixes, abyss,
+    hp, maxHp: hp,
+    atk: Math.round((6 + 1.5 * effStage) * Math.pow(1.036, effStage - 1) * atkMult * (affixes.includes("rage") ? 1.3 : 1) * reincMonsterMult(reincTier)),
+    def: Math.round(stage * 0.18 * (boss ? 1.5 : elite ? 1.25 : 1)),
+    exp: Math.round(monExpBase(effStage) * (boss ? 6 : elite ? 3 : 1) * (golden ? 5 : 1) *
+      (abyss?.id === "tide" ? 1.5 : abyss?.id === "shell" ? 1.6 : 1) * (realm === 2 ? 5 : 1) * reincRewardMult(reincTier)),
+    gold: Math.round(monGoldBase(effStage) * (0.8 + rng() * 0.5) * (boss ? 6 : elite ? 3 : 1) * (golden ? 5 : 1) *
+      (abyss?.id === "tide" ? 1.5 : 1) * (realm === 2 ? 5 : 1) * reincRewardMult(reincTier)),
+    spd: (boss ? 0.8 : elite ? 0.95 : 0.9 + rng() * 0.3) * (affixes.includes("rage") ? 1.2 : 1) *
+      (abyss?.id === "frenzy" ? 1.2 : 1),
+    scale: Math.min(1.42, (boss ? 1.26 : elite ? 1.18 : 1) * (golden ? 1.28 : 1)),
+    shieldHp: affixes.includes("shield") ? Math.round(hp * 0.25) : 0, summoned: false,
+  };
+}
+
+let uid = Date.now() % 100000;
+/** minRarity：保底品质（黄金怪必掉史诗以上 = 3） */
+export function rollLoot(stage: number, rng: () => number = Math.random, minRarity = 0): Item {
+  const slot = SLOT_KEYS[Math.floor(rng() * SLOT_KEYS.length)] ?? "weapon";
+  const weights = RARITIES.map((r, i) =>
+    i < minRarity ? 0 : r.weight * (1 + i * Math.min(stage, 60) * 0.02));
+  let roll = rng() * weights.reduce((a, b) => a + b, 0);
+  let ri = Math.max(0, Math.min(weights.length - 1, minRarity));
+  for (let i = 0; i < weights.length; i++) {
+    const w = weights[i] ?? 0;
+    if (w <= 0) continue; // 保底以下的品质权重为0，rng=0时也不能命中
+    roll -= w;
+    if (roll <= 0) { ri = i; break; }
+  }
+  const rarity = RARITIES[ri] ?? RARITIES[0]!;
+  const lv = Math.min(85, stage + Math.floor(rng() * 3));
+  const stats: Partial<Record<StatKey, number>> = {};
+  const mainBase: Partial<Record<StatKey, number>> = {
+    atk: 3 + lv * 1.1, hp: 30 + lv * 9, def: 2 + lv * 0.9, dodge: 2 + lv * 0.22, crit: 3 + lv * 0.25,
+  };
+  const main = SLOTS[slot].main;
+  stats[main] = Math.round((mainBase[main] ?? 1) * rarity.mult * (0.85 + rng() * 0.3) * 10) / 10;
+  const pool = AFFIXES.slice();
+  for (let n = 0; n < rarity.affixes && pool.length; n++) {
+    const aff = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+    if (!aff) break;
+    const v = (aff.min + rng() * (aff.max - aff.min) + aff.perLv * lv) * (0.7 + rarity.mult * 0.3);
+    stats[aff.key] = Math.round(((stats[aff.key] ?? 0) + v) * 10) / 10;
+  }
+  const names = SLOTS[slot].names;
+  const setIdx = zoneOf(Math.min(stage, MAX_STAGE));
+  return {
+    id: `g${uid++}_${Math.floor(rng() * 1e6)}`, slot, rarity: ri, lv, enh: 0, stats,
+    name: `${ZONES[setIdx]?.setName ?? ""}${names[Math.floor(rng() * names.length)] ?? names[0] ?? "装备"}`,
+    set: setIdx,
+  };
+}
+
+/** 精英/Boss 必掉；普通怪掉率随关卡涨（50 关 43%），与本地版 v1.0.3 同步 */
+export const lootChance = (stage: number, kind: "normal" | "elite" | "boss", abyssId?: string | null) =>
+  kind !== "normal" ? 1
+    : Math.min(0.65, Math.min(0.5, 0.18 + stage * 0.005) + (abyssId === "frenzy" ? 0.15 : 0));
+/** 掉装保底：连续这么多杀没掉装备，下一杀必掉（低关衰减时保底概率同乘衰减） */
+export const LOOT_PITY = 6;
+/** 低关刷装爆率倍率（v2.0.17）：gap=最高关-当前关；<=50 不衰减，
+ *  >=200 只剩 10%，50~200 线性衰减（如差 125 关剩 55%）。 */
+export function lowStageLootMult(gap: number): number {
+  const g = Math.max(0, Math.floor(gap) || 0);
+  if (g <= LOW_STAGE_LOOT.startGap) return 1;
+  if (g >= LOW_STAGE_LOOT.fullGap) return LOW_STAGE_LOOT.minMult;
+  const t = (g - LOW_STAGE_LOOT.startGap) / (LOW_STAGE_LOOT.fullGap - LOW_STAGE_LOOT.startGap);
+  return 1 - (1 - LOW_STAGE_LOOT.minMult) * t;
+}
+/** 普通关卡装备掉落概率（v2.0.17）：普通/精英/Boss/黄金怪与保底统一乘
+ *  低关衰减——Boss 必掉在差 200 关时也只剩 10%，保底同理不再绕过衰减。
+ *  副本/秘境/试炼/魔域等小队战不走这里（调用方按原规则结算）。 */
+export function stageLootChance(
+  stage: number, maxStage: number, kind: "normal" | "elite" | "boss",
+  abyssId?: string | null, golden = false, pity = false,
+): number {
+  const mult = lowStageLootMult(maxStage - stage);
+  const base = golden || kind !== "normal" ? 1 : lootChance(stage, kind, abyssId);
+  return Math.max(base * mult, pity ? mult : 0);
+}
+export const sellPrice = (item: Item) =>
+  Math.round((6 + item.lv * 3) * (RARITIES[item.rarity]?.mult ?? 1)) + item.enh * 10;
+export const decomposeStones = (item: Item) =>
+  ([1, 2, 4, 8, 16, 32][item.rarity] ?? 1) + Math.floor(item.lv / 12) + item.enh;
+export const enhanceGoldCost = (item: Item) =>
+  Math.round((15 + item.lv * 6) * Math.pow(1.55, item.enh));
+export const enhanceStoneCost = (item: Item) => 2 + item.enh * 2;
+/** 强化成功率：+3 前必成，递减到 +15 的 35%，+16~+20 再递减到 15%（v2.2.0） */
+export const enhanceRate = (item: Item) =>
+  item.enh < 3 ? 1 : item.enh < 15 ? Math.max(0.35, 0.92 - (item.enh - 3) * 0.05)
+    : Math.max(0.15, 0.35 - (item.enh - 15) * 0.05);
+/** +16 起另耗仙力（天界胜利产出）：+15→16 耗10，之后每级+10（v2.2.0 强化+20） */
+export const enhanceXianliCost = (item: Item) => (item.enh >= 15 ? (item.enh - 14) * 10 : 0);
+
+export function strike(
+  atkStats: Stats, defVal: number, dodgePct: number, mult: number, critBonus = 0,
+  rng: () => number = Math.random,
+): { dmg: number; crit: boolean; dodged: boolean } {
+  if (rng() * 100 < dodgePct) return { dmg: 0, crit: false, dodged: true };
+  const crit = rng() * 100 < atkStats.crit + critBonus;
+  let raw = atkStats.atk * mult * (0.9 + rng() * 0.2);
+  if (crit) raw *= atkStats.critDmg / 100;
+  return { dmg: Math.max(1, Math.round((raw * 100) / (100 + defVal * 6))), crit, dodged: false };
+}
+
+export function gainExp(save: Save, amount: number): number {
+  if (save.lv >= LV_CAP) { save.exp = 0; return 0; }
+  save.exp += amount;
+  let ups = 0;
+  while (save.lv < LV_CAP && save.exp >= expNeed(save.lv)) {
+    save.exp -= expNeed(save.lv); save.lv++; ups++;
+  }
+  if (save.lv >= LV_CAP) save.exp = 0;
+  return ups;
+}
+
+// —— 神魔岛·龙宫副本：30 关解锁，每日 3 次，小队战五波，通关大奖 ——
+// 每波 3 只配合：肉盾在场队友减伤 50%，奶妈每 4 秒治疗最低血队友 8%，
+// 刺客绕后攻击宠物（宠物有生命池，被打倒本波无法陪打），脆皮输出伤害高。
+// 玩家点怪切换集火目标，默认集火奶妈。
+export const DUNGEON = {
+  name: "龙宫副本", unlockStage: 30, attemptsPerDay: 3,
+  waves: [
+    [{ name: "虾兵统领", sprite: "mon-kingcrab", role: "tank" },
+     { name: "蟹将", sprite: "mon-crab", role: "dps" },
+     { name: "蚌精奶妈", sprite: "mon-clam", role: "healer" }],
+    [{ name: "石头鱼", sprite: "mon-stonefish", role: "tank" },
+     { name: "饕餮", sprite: "mon-taotie", role: "dps" },
+     { name: "樽链祭司", sprite: "guixu-salp", role: "healer" }], // v2.1.0 归墟异兽入龙宫（掉潮晶）
+    [{ name: "玄武", sprite: "mon-xuanwu", role: "tank" },
+     { name: "海蛇刺客", sprite: "mon-seasnake", role: "assassin" },
+     { name: "海月祭司", sprite: "mon-moonjelly", role: "healer" }],
+    [{ name: "烛龙", sprite: "mon-zhulong", role: "dps" },
+     { name: "剑鱼刺客", sprite: "mon-swordfish", role: "assassin" },
+     { name: "不死水母祭司", sprite: "guixu-jelly", role: "healer" }], // v2.1.0
+    [{ name: "麒麟", sprite: "mon-qilin", role: "tank" },
+     { name: "东海龙王·敖广", sprite: "mon-dragonking", role: "boss" },
+     { name: "九尾狐", sprite: "mon-ninefox", role: "healer" }],
+  ] as { name: string; sprite: string; role: SquadRole }[][],
+  clearPearls: 15, clearStones: 80, // v2.3.0 难度收紧后通关补偿（珍珠12→15、强化石60→80）
+  // v2.3.0 空间版难度单独收紧（不动 VPM 已校准档位）：基准封顶 75→95 关
+  // （只影响最高关>75 的后期/终局玩家，中期档基准不变）、血系数 0.10→0.12、
+  // 攻系数 1.32→1.50。终局装此前约 25 秒满血平推，现总血量约 ×2.75
+  // （通关约 65-75 秒）、怪攻约 ×2.9（暴走一轮未打断有实际掉血压力，
+  // 需集火奶妈/打断暴走/保伙伴，实力+运气通关）；中期档（≤75关）
+  // 仅血 +20%、攻 +14%，仍可打。
+  baseCap: 95, hpCoeff: 0.12, atkCoeff: 1.5,
+};
+export const ROLE_NAMES: Record<SquadRole, string> = {
+  tank: "🛡肉盾", dps: "⚔输出", healer: "💚奶妈", assassin: "🗡刺客", boss: "👑龙王",
+};
+/** 龙宫每日次数状态（跨天自动重置为 3 次） */
+export function dungeonState(save: Save, today: string) {
+  if (!save.dungeon) save.dungeon = { date: "", left: 0, clears: 0 };
+  if (save.dungeon.date !== today) {
+    save.dungeon.date = today;
+    save.dungeon.left = DUNGEON.attemptsPerDay;
+  }
+  return save.dungeon;
+}
+/** 龙宫第 idx 波小队（3 只）：以最高关怪物为基准按职业缩放，基准关卡封顶 95
+ *  （v2.3.0 空间版单独收紧：原封顶 75，终局装约 25 秒满血平推；现封顶 95 +
+ *  血系数 0.12 + 攻系数 1.50，终局总血量约 ×2.75、怪攻约 ×2.9，通关约
+ *  65-75 秒且有掉血压力；最高关 ≤75 的中期档只吃系数上调，基准不变）；
+ *  第 5 波龙王按日期轮换四海龙王（敖广/敖钦/敖闰/敖顺） */
+export function dungeonWave(save: Save, idx: number, today?: string): Monster[] {
+  const base = monsterFor(Math.min(DUNGEON.baseCap, Math.max(DUNGEON.unlockStage, effectiveMaxStage(save))), 0, () => 0.5, 1, { plain: true, reinc: save.reinc ?? 0 });
+  const waveMult = 1 + idx * 0.35;
+  const roleStat: Record<SquadRole, { hp: number; atk: number; spd: number }> = {
+    tank: { hp: 3.2, atk: 0.7, spd: 0.75 },
+    dps: { hp: 1.3, atk: 1.7, spd: 1.0 },
+    healer: { hp: 1.1, atk: 0.5, spd: 0.8 },
+    assassin: { hp: 1.2, atk: 1.35, spd: 1.25 },
+    boss: { hp: 4.5, atk: 1.5, spd: 0.85 },
+  };
+  const wave = [...(DUNGEON.waves[idx] ?? DUNGEON.waves[0]!)];
+  if (idx === DUNGEON.waves.length - 1 && today) {
+    const king = dragonKingOf(today);
+    wave[1] = { name: king.name, sprite: king.sprite, role: "boss" };
+  }
+  return wave.map((b) => {
+    const rs = roleStat[b.role];
+    const hp = Math.round(base.hp * DUNGEON.hpCoeff * rs.hp * waveMult); // v2.3.0 血系数 0.12（原 0.10）
+    return {
+      name: b.name, sprite: b.sprite, role: b.role,
+      zone: `神魔岛·龙宫 ${idx + 1}/5`,
+      filter: "hue-rotate(-18deg) saturate(1.25)",
+      boss: b.role === "boss", elite: false, golden: false, stage: base.stage,
+      affixes: [], abyss: null, dungeonIdx: idx,
+      hp, maxHp: hp,
+      atk: Math.round(base.atk * DUNGEON.atkCoeff * rs.atk * (1 + idx * 0.12)), // v2.3.0 攻系数 1.50（原 1.32）
+      def: base.def,
+      exp: Math.round(base.exp * 1.2), gold: Math.round(base.gold * 1.2),
+      spd: rs.spd, scale: b.role === "boss" ? 1.3 : b.role === "tank" ? 1.15 : 1,
+    };
+  });
+}
+
+/** 异次元裂缝秘境：随机 1-4 只数码怪兽小队（种类不限可重复，随机肉盾/奶妈/刺客/输出配合），
+ *  强度按当前关+5；通关随机珍珠 3-8+强化石 20-50，死了掉一关进度（结算见 App） */
+/** 裂缝强度关卡：当前关+5，实际封顶 90 关（v1.8.8 加入 Math.min(90,…) 封顶，v2.0.7 玩家反馈「139 关裂缝打不动」复核：riftStage(139 关)=90，裂缝小队怪 stage 均为 90，深渊冲层不再抬裂缝难度） */
+export const riftStage = (save: Save) => Math.min(90, rewardStage(save) + 5);
+export function riftSquad(save: Save, rng: () => number = Math.random): Monster[] {
+  const stage = riftStage(save);
+  const base = monsterFor(stage, 0, () => 0.5, 1, { plain: true, reinc: save.reinc ?? 0 });
+  const roles: SquadRole[] = ["tank", "dps", "healer", "assassin"];
+  const roleStat: Record<string, { hp: number; atk: number; spd: number }> = {
+    tank: { hp: 3.2, atk: 0.7, spd: 0.75 },
+    dps: { hp: 1.3, atk: 1.7, spd: 1.0 },
+    healer: { hp: 1.1, atk: 0.5, spd: 0.8 },
+    assassin: { hp: 1.2, atk: 1.35, spd: 1.25 },
+  };
+  const count = 1 + Math.floor(rng() * 4);
+  const out: Monster[] = [];
+  for (let i = 0; i < count; i++) {
+    const sprite = DIGI_KEYS[Math.floor(rng() * DIGI_KEYS.length)] ?? "digi-gear";
+    const role = roles[Math.floor(rng() * roles.length)] ?? "dps";
+    const rs = roleStat[role] ?? roleStat["dps"]!;
+    const hp = Math.round(base.hp * 0.22 * rs.hp); // v1.8.5 与龙宫同档血量系数
+    out.push({
+      name: DIGI_SPECIES[sprite]?.name ?? "数码怪兽", sprite, role,
+      zone: "异次元海域·裂缝秘境",
+      filter: "hue-rotate(60deg) saturate(1.4)",
+      boss: false, elite: true, golden: false, stage,
+      affixes: [], abyss: null, rift: true,
+      hp, maxHp: hp,
+      atk: Math.round(base.atk * 0.55 * rs.atk),
+      def: base.def,
+      exp: Math.round(base.exp * 2), gold: Math.round(base.gold * 2),
+      spd: rs.spd, scale: role === "tank" ? 1.12 : 1,
+    });
+  }
+  return out;
+}
+
+/** 造一把神器（专武/定海神针）：神器品质，等级随最高关（30~85），主属性按本版武器公式×神器倍率 */
+export function makeArtifact(save: Save, kind: ArtifactKey): Item {
+  const def = ARTIFACTS[kind];
+  const lv = Math.min(85, Math.max(30, effectiveMaxStage(save)));
+  const mult = RARITIES[5]?.mult ?? 3.2;
+  const mainBase: Partial<Record<StatKey, number>> = {
+    atk: 3 + lv * 1.1, hp: 30 + lv * 9, def: 2 + lv * 0.9, dodge: 2 + lv * 0.22, crit: 3 + lv * 0.25,
+  };
+  const main = SLOTS[def.slot].main;
+  // 固定副属性（不随轮回等级缩放，见 gearStatScale）：武器沿用旧值，四神器各有侧重
+  const sub: Partial<Record<StatKey, number>> = def.slot === "weapon"
+    ? { crit: 12, critDmg: 40, lifesteal: 5 }
+    : def.slot === "helm" ? { crit: 8, dodge: 4 }
+    : def.slot === "armor" ? { hp: Math.round((30 + lv * 9) * 1.2), lifesteal: 3 }
+    : def.slot === "boots" ? { spd: 0.12, crit: 6 }
+    : { critDmg: 30, lifesteal: 4 };
+  return {
+    id: `art_${kind}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`,
+    slot: def.slot, rarity: 5, lv, enh: 0, set: 5, locked: true,
+    name: def.name, artifact: kind, icon: def.icon,
+    stats: {
+      [main]: Math.round((mainBase[main] ?? 1) * mult * 10) / 10,
+      ...sub,
+    },
+  };
+}
+
+/** 定海神针试炼小队：镇海玄武（肉盾）+ 器灵（Boss）+ 九尾狐（奶妈），
+ *  强度按最高关基准并封顶 75（v1.8.8：此前无封顶，深渊冲层后试炼会涨到打不动）；
+ *  失败可重试不掉关，通关必得定海神针（结算见 App） */
+export function needleTrialSquad(save: Save): Monster[] {
+  const base = monsterFor(Math.min(75, Math.max(40, effectiveMaxStage(save))), 0, () => 0.5, 1, { plain: true, reinc: save.reinc ?? 0 });
+  const defs: { name: string; sprite: string; role: SquadRole; hp: number; atk: number }[] = [
+    { name: "镇海玄武", sprite: "mon-xuanwu", role: "tank", hp: 3.6, atk: 0.75 },
+    { name: "定海神针·器灵", sprite: "weapon-needle", role: "boss", hp: 4.2, atk: 1.5 },
+    { name: "九尾狐", sprite: "mon-ninefox", role: "healer", hp: 1.2, atk: 0.55 },
+  ];
+  return defs.map((b) => {
+    const hp = Math.round(base.hp * 0.18 * b.hp);
+    return {
+      name: b.name, sprite: b.sprite, role: b.role,
+      zone: "龙宫深处·定海神针试炼",
+      filter: "hue-rotate(-18deg) saturate(1.3)",
+      boss: b.role === "boss", elite: false, golden: false, stage: base.stage,
+      affixes: [], abyss: null, trial: true,
+      hp, maxHp: hp,
+      atk: Math.round(base.atk * 0.66 * b.atk), // v1.8.8 明示系数（=旧 0.55×狂暴季泄漏 1.2，75 关档净强度不变）
+      def: base.def,
+      exp: Math.round(base.exp * 3), gold: Math.round(base.gold * 3),
+      spd: 0.85, scale: b.role === "boss" ? 1.3 : b.role === "tank" ? 1.15 : 1,
+    };
+  });
+}
+
+/** 通天神龟挑战小队：云鹤仙使（奶妈）+ 通天神龟（Boss）+ 雷公童子（刺客），
+ *  强度按 max(50, 下界最高关) 基准并封顶 60（深渊层数不抬难度，同龙宫 v1.8.5）；
+ *  胜利开启二周目，失败回存档点龙珠不消耗（结算见 App） */
+export function turtleSquad(save: Save): Monster[] {
+  const base = monsterFor(Math.min(60, Math.max(50, effectiveMaxStage(save))), 0, () => 0.5, 1, { plain: true, reinc: save.reinc ?? 0 });
+  const defs: { name: string; sprite: string; role: SquadRole; hp: number; atk: number }[] = [
+    { name: "云鹤仙使", sprite: "heaven-crane", role: "healer", hp: 1.4, atk: 0.6 },
+    { name: "通天神龟", sprite: "heaven-turtle", role: "boss", hp: 5.5, atk: 1.6 },
+    { name: "雷公童子", sprite: "heaven-thunder", role: "assassin", hp: 1.6, atk: 1.3 },
+  ];
+  return defs.map((b) => {
+    const hp = Math.round(base.hp * 0.22 * b.hp);
+    return {
+      name: b.name, sprite: b.sprite, role: b.role,
+      zone: "通天神龟·存档点",
+      filter: "brightness(1.15) hue-rotate(-20deg)",
+      boss: b.role === "boss", elite: false, golden: false, stage: base.stage,
+      affixes: [], abyss: null, turtle: true,
+      hp, maxHp: hp,
+      atk: Math.round(base.atk * 0.55 * b.atk),
+      def: base.def,
+      exp: Math.round(base.exp * 5), gold: Math.round(base.gold * 5),
+      spd: 0.85, scale: b.role === "boss" ? 1.35 : 1,
+    };
+  });
+}
+
+/** 无尽魔域（v2.0.0）：100 级解锁小队战冲层，每层 3-5 只配合（必带肉盾+奶妈，
+ *  其余输出/刺客，5 只时含魔王 Boss），基准 85 关 plain；
+ *  v2.0.14 反连点刷：怪血每层 +25%、怪攻每层 +15%（此前攻击不随层涨、高等级一路秒），
+ *  且每日仅前 10 层通关给珍珠/伙伴碎片/必掉装备，超上限只冲最高层不再产出；
+ *  通关自动进入下一层，撤退/战败结束冲层、最高层保留（结算见 App） */
+export const DEMON = { unlockLv: 100, clearPearls: 5, clearPetShards: 2, hpPerLayer: 1.25, atkPerLayer: 1.15, dailyRewardLayers: 10 };
+/** 今日魔域已领奖励层数（跨日自动清零，写回存档） */
+export function demonRewardUsed(save: Save, today: string): number {
+  if (save.demon.rewardDate !== today) { save.demon.rewardDate = today; save.demon.rewardLayers = 0; }
+  return save.demon.rewardLayers ?? 0;
+}
+/** 本层通关是否还在每日奖励额度内（是则占一层额度） */
+export function claimDemonReward(save: Save, today: string): boolean {
+  if (demonRewardUsed(save, today) >= DEMON.dailyRewardLayers) return false;
+  save.demon.rewardLayers = (save.demon.rewardLayers ?? 0) + 1;
+  return true;
+}
+/** 魔域魔王层（v2.2.0）：每10层为魔王层，必带魔王且全队血攻×1.5；首通给里程碑大奖（只领一次） */
+export const demonIsBossLayer = (layer: number) => layer > 0 && layer % 10 === 0;
+export const demonMilestoneReward = (layer: number) => ({
+  pearls: 20 + layer, shards: 10 + Math.floor(layer / 2), tide: 10 + layer,
+});
+export function demonSquad(save: Save, layer: number, rng: () => number = Math.random): Monster[] {
+  const base = monsterFor(85, 0, () => 0.5, 1, { plain: true, reinc: save.reinc ?? 0 });
+  const bossLayer = demonIsBossLayer(layer);
+  const count = bossLayer ? 5 : 3 + Math.floor(rng() * 3); // 魔王层固定5只含魔王，其余3-5只
+  const roles: SquadRole[] = count >= 5
+    ? ["tank", "dps", "boss", "assassin", "healer"]
+    : count === 4
+      ? ["tank", "dps", "assassin", "healer"]
+      : ["tank", rng() < 0.5 ? "dps" : "assassin", "healer"];
+  const roleStat: Record<SquadRole, { hp: number; atk: number; spd: number }> = {
+    tank: { hp: 3.2, atk: 0.7, spd: 0.75 },
+    dps: { hp: 1.3, atk: 1.7, spd: 1.0 },
+    healer: { hp: 1.1, atk: 0.5, spd: 0.8 },
+    assassin: { hp: 1.2, atk: 1.35, spd: 1.25 },
+    boss: { hp: 4.5, atk: 1.5, spd: 0.85 },
+  };
+  const pool = [...DRAGON_KEYS, ...SPECIES_KEYS, ...GUIXU_KEYS]; // v2.1.0 魔域混入归墟异兽（掉潮晶）
+  const layerHpMult = Math.pow(DEMON.hpPerLayer, Math.max(0, layer - 1));
+  const layerAtkMult = Math.pow(DEMON.atkPerLayer, Math.max(0, layer - 1));
+  return roles.map((role) => {
+    const sprite = pool[Math.floor(rng() * pool.length)] ?? "mon-crab";
+    const rs = roleStat[role];
+    const hp = Math.round(base.hp * 0.35 * rs.hp * layerHpMult * (bossLayer ? 1.5 : 1));
+    return {
+      name: `${bossLayer && role === "boss" ? "👹魔王·" : "魔·"}${DRAGON_SPECIES[sprite]?.name ?? SPECIES[sprite]?.name ?? GUIXU_SPECIES[sprite]?.name ?? "魔物"}`,
+      sprite, role,
+      zone: `无尽魔域 · 第 ${layer} 层`,
+      filter: "hue-rotate(90deg) saturate(1.6) brightness(.85)",
+      boss: role === "boss", elite: false, golden: false, stage: 85,
+      affixes: [], abyss: null, demonLayer: layer,
+      hp, maxHp: hp,
+      atk: Math.round(base.atk * 0.8 * rs.atk * layerAtkMult * (bossLayer ? 1.5 : 1)),
+      def: base.def,
+      exp: Math.round(base.exp * 3), gold: Math.round(base.gold * 3),
+      spd: rs.spd, scale: role === "boss" ? 1.3 : role === "tank" ? 1.15 : 1,
+    };
+  });
+}
+
+/** 神龟脚下存档点往返上下界：两边关卡进度分开存，养成全部保留 */
+export function switchRealm(save: Save, to: number): boolean {
+  if (!save.ng?.unlocked || save.realm === to) return false;
+  if (to === 2) {
+    save.ng.homeStage = save.stage;
+    save.ng.homeMax = save.maxStage;
+    save.stage = save.ng.stage || 1;
+    save.maxStage = save.ng.maxStage || 1;
+  } else {
+    save.ng.stage = save.stage;
+    save.ng.maxStage = save.maxStage;
+    save.stage = save.ng.homeStage || save.stage;
+    save.maxStage = save.ng.homeMax || save.maxStage;
+  }
+  save.realm = to;
+  save.progress = 0;
+  return true;
+}
+
+/** 离线收益：当前关卡单怪收益 × 每小时约 90 只 × 50% 效率，上限 12 小时（二周目奖励×5） */
+export function offlineGains(save: Save, now: number): { hours: number; exp: number; gold: number } | null {
+  if (!save.cls || !save.lastSeen) return null;
+  const elapsedH = (now - save.lastSeen) / 3600000;
+  if (elapsedH < 5 / 60) return null;
+  const hours = Math.min(12, elapsedH);
+  const kills = hours * 90 * 0.5;
+  return {
+    hours,
+    // 二周目按奖励关（60+天界关）结算且不再叠 ×5，免得天界前期离线收益缩水（v1.8.8）
+    exp: Math.round(monExpBase(rewardStage(save)) * kills * greedMult(save) * reincRewardMult(save.reinc ?? 0)),
+    gold: Math.round(monGoldBase(rewardStage(save)) * kills * greedMult(save) * reincRewardMult(save.reinc ?? 0)),
+  };
+}
+
+/** 总战力：给玩家一个直观的推关参照（输出×生存的粗略合成，防御按本版减伤公式折算） */
+export function powerScore(save: Save): number {
+  const st = totalStats(save);
+  const dps = st.atk * st.spd * (1 + (st.crit / 100) * (st.critDmg / 100 - 1));
+  const ehp = st.hp * (1 + st.def * 0.06) * (1 + st.dodge / 120);
+  return Math.round(Math.sqrt(dps * ehp) * 2);
+}
+
+/** 装备洗练：保留主属性与强化等级，重随副词条（条数随品质） */
+export const rerollCost = (item: Item) => ({
+  gold: Math.round((40 + item.lv * 10) * Math.pow(1.045, item.lv)),
+  stones: 3 + item.rarity * 2,
+});
+/** 洗练候选词条（v2.0.3）：只生成新 stats 不动装备本身，玩家对比新旧后
+ *  保留才生效、还原则丢弃候选。主属性保留原值，只重随副词条。 */
+export function rollRerollCandidate(
+  item: Item, rng: () => number = Math.random,
+): Partial<Record<StatKey, number>> {
+  const main = SLOTS[item.slot].main;
+  const stats: Partial<Record<StatKey, number>> = {};
+  const mainVal = item.stats[main];
+  if (mainVal !== undefined) stats[main] = mainVal;
+  const rarity = RARITIES[item.rarity] ?? RARITIES[0]!;
+  const pool = AFFIXES.slice();
+  for (let n = 0; n < rarity.affixes && pool.length; n++) {
+    const aff = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+    if (!aff) break;
+    const v = (aff.min + rng() * (aff.max - aff.min) + aff.perLv * item.lv) * (0.7 + rarity.mult * 0.3);
+    stats[aff.key] = Math.round(((stats[aff.key] ?? 0) + v) * 10) / 10;
+  }
+  return stats;
+}
+export function rerollAffixes(item: Item, rng: () => number = Math.random): Item {
+  item.stats = rollRerollCandidate(item, rng);
+  return item;
+}
+
+// —— 深海奇遇：每约 12 杀触发一次选择事件，给放置战斗加决策与惊喜 ——
+export interface GameEvent { id: string; name: string; lines: string[] }
+export const EVENTS: GameEvent[] = [
+  { id: "chest", name: "沉船宝箱", lines: ["礁石后藏着一只锈迹斑斑的宝箱，缝里透出微光。", "开箱可能大赚，也可能触发机关。"] },
+  { id: "whale", name: "受伤的小鲸", lines: ["一只小鲸被渔网缠住，正可怜巴巴地看着你。", "帮它脱困，鲸群会记住这份恩情。"] },
+  { id: "altar", name: "潮汐祭坛", lines: ["古老的祭坛在潮汐中低鸣，献上金币可换取潮汐祝福。"] },
+  { id: "merchant", name: "流浪商人", lines: ["背着大包袱的海龟商人游了过来：「好货，便宜卖！」"] },
+  { id: "vortex", name: "幸运漩涡", lines: ["一个闪着金光的小漩涡在前方旋转，传说跳进去能捞到宝藏。", "也可能被甩得晕头转向。"] },
+];
+function eventScale(save: Save) {
+  const st = rewardStage(save); // 二周目按 60+天界关结算（v1.8.8）
+  return {
+    gold: Math.round((20 + st * 4) * Math.pow(1.04, st) * reincRewardMult(save.reinc ?? 0)),
+    stones: 3 + Math.floor(st / 6),
+    exp: Math.round((6 + st * 1.2) * Math.pow(1.035, st) * reincRewardMult(save.reinc ?? 0)),
+  };
+}
+export function rollEvent(rng: () => number = Math.random): GameEvent {
+  return EVENTS[Math.floor(rng() * EVENTS.length)] ?? EVENTS[0]!;
+}
+/** 选项文案（含花费/奖励预览），disabled 表示金币不足 */
+export function eventOptions(save: Save, ev: GameEvent): { text: string; disabled?: boolean }[] {
+  const sc = eventScale(save);
+  switch (ev.id) {
+    case "chest": return [
+      { text: "开箱（60% 大赚，40% 机关）" },
+      { text: `谨慎绕开（经验+${fmtNum(sc.exp)}）` }];
+    case "whale": return [
+      { text: `花 ${fmtNum(sc.gold)} 金币治疗（回满+攻击+15%·20杀）`, disabled: save.gold < sc.gold },
+      { text: "陪它游一圈（经验/金币+25%·20杀）" }];
+    case "altar": return [
+      { text: `献祭 ${fmtNum(sc.gold)} 金币（暴击+10%·25杀，强化石+${fmtNum(sc.stones)}）`, disabled: save.gold < sc.gold },
+      { text: "祈祷（回满生命）" }];
+    case "merchant": return [
+      { text: `买强化石包（${fmtNum(sc.gold)} 金币 → 强化石+${fmtNum(sc.stones * 2)}）`, disabled: save.gold < sc.gold },
+      { text: `买神秘装备（${fmtNum(sc.gold * 2)} 金币，稀有以上）`, disabled: save.gold < sc.gold * 2 },
+      { text: "不买，继续赶路" }];
+    case "vortex": return [
+      { text: "跳进去（50% 金币翻倍奖励，50% 晕眩掉血）" },
+      { text: `在岸边捡贝壳（强化石+${fmtNum(Math.max(1, Math.floor(sc.stones / 2)))}）` }];
+    default: return [{ text: "继续" }];
+  }
+}
+/** 结算奇遇选择；hpPct 为生命百分比变化（UI 应用，不致死），ups 为升级数 */
+export function applyEvent(
+  save: Save, ev: GameEvent, idx: number, rng: () => number = Math.random,
+): { msg: string; hpPct: number; ups: number } {
+  const sc = eventScale(save);
+  save.counters.events = (save.counters.events ?? 0) + 1;
+  const buff = (name: string, mods: Buff["mods"], kills: number) => {
+    save.buff = { name, mods, killsLeft: kills };
+  };
+  // 定海神针线索：救小鲸/祭坛献祭/开沉船宝箱选第一项参与即得（成败都给，不纯看脸）
+  let clueMsg = "";
+  const clueName = NEEDLE_CLUES[ev.id];
+  if (idx === 0 && clueName && save.needle && !save.needle.done &&
+      !save.needle.clues.includes(ev.id)) {
+    save.needle.clues.push(ev.id);
+    clueMsg = ` 📜获得定海神针线索「${clueName}」（${save.needle.clues.length}/3）` +
+      (save.needle.clues.length >= 3 ? "，线索集齐！去龙宫面板参加定海神针试炼" : "");
+  }
+  const withClue = (r: { msg: string; hpPct: number; ups: number }) =>
+    clueMsg ? { ...r, msg: r.msg + clueMsg } : r;
+  switch (ev.id) {
+    case "chest":
+      if (idx === 0) {
+        if (rng() < 0.6) {
+          save.gold += sc.gold * 2; save.stones += sc.stones;
+          save.counters.goldEarned += sc.gold * 2;
+          return withClue({ msg: `宝箱大开！金币+${fmtNum(sc.gold * 2)}，强化石+${fmtNum(sc.stones)}`, hpPct: 0, ups: 0 });
+        }
+        return withClue({ msg: "机关触发！被水流冲得七荤八素，生命-25%", hpPct: -25, ups: 0 });
+      }
+      return withClue({ msg: `绕开宝箱，稳步前行，经验+${fmtNum(sc.exp)}`, hpPct: 0, ups: gainExp(save, sc.exp) });
+    case "whale":
+      if (idx === 0) {
+        if (save.gold < sc.gold) return withClue({ msg: "金币不足，小鲸失望地游走了", hpPct: 0, ups: 0 });
+        save.gold -= sc.gold;
+        buff("鲸群祝福", { atkPct: 15 }, 20);
+        return withClue({ msg: "小鲸脱困，鲸群歌声环绕：生命回满，攻击+15%（20杀）", hpPct: 100, ups: 0 });
+      }
+      buff("小鲸陪游", { expGoldPct: 25 }, 20);
+      return withClue({ msg: "小鲸陪你游了一程：经验/金币+25%（20杀）", hpPct: 0, ups: 0 });
+    case "altar":
+      if (idx === 0) {
+        if (save.gold < sc.gold) return withClue({ msg: "金币不足，祭坛沉寂无声", hpPct: 0, ups: 0 });
+        save.gold -= sc.gold; save.stones += sc.stones;
+        buff("潮汐祝福", { crit: 10 }, 25);
+        return withClue({ msg: `潮汐祝福降临：暴击+10%（25杀），强化石+${fmtNum(sc.stones)}`, hpPct: 0, ups: 0 });
+      }
+      return withClue({ msg: "祈祷让海水变得温柔，生命回满", hpPct: 100, ups: 0 });
+    case "merchant":
+      if (idx === 0) {
+        if (save.gold < sc.gold) return withClue({ msg: "金币不足，商人摇了摇头", hpPct: 0, ups: 0 });
+        save.gold -= sc.gold; save.stones += sc.stones * 2;
+        return withClue({ msg: `买下强化石包：强化石+${fmtNum(sc.stones * 2)}`, hpPct: 0, ups: 0 });
+      }
+      if (idx === 1) {
+        if (save.gold < sc.gold * 2) return withClue({ msg: "金币不足，商人收起了装备", hpPct: 0, ups: 0 });
+        save.gold -= sc.gold * 2;
+        let item = rollLoot(rewardStage(save) + 2, rng);
+        for (let tries = 0; item.rarity < 2 && tries < 30; tries++) {
+          item = rollLoot(rewardStage(save) + 2, rng); // 保底稀有以上
+        }
+        if (item.rarity < 2) { item.rarity = 2; rerollAffixes(item, rng); }
+        if (item.rarity === 4) save.counters.legendFound++;
+        if (save.bag.length >= BAG_CAP) {
+          // 满包不自动出售新装备（可能传说）：分解背包最差的未锁定非神器腾位
+          // （v1.8.8；v2.0.16 锁定装备同样不作牺牲品）
+          const pool = save.bag.filter((i) => i.rarity < 5 && !isItemLocked(i));
+          if (pool.length) {
+            const worst = pool.reduce((a, i) => (gearScore(i) < gearScore(a) ? i : a));
+            const stones = decomposeStones(worst);
+            save.stones += stones;
+            save.counters.decomposed++;
+            save.bag = [item, ...save.bag.filter((i) => i.id !== worst.id)];
+            return withClue({ msg: `神秘装备入手：${item.name}（${RARITIES[item.rarity]?.name}）已放入背包（背包已满，分解最差件${RARITIES[worst.rarity]?.name}·${worst.name}腾位，强化石+${fmtNum(stones)}）`, hpPct: 0, ups: 0 });
+          }
+          const price = sellPrice(item);
+          save.gold += price;
+          return withClue({ msg: `神秘装备入手：${item.name}（${RARITIES[item.rarity]?.name}），背包全是锁定/神器无处腾位，自动出售，金币+${fmtNum(price)}`, hpPct: 0, ups: 0 });
+        }
+        save.bag = [item, ...save.bag];
+        return withClue({ msg: `神秘装备入手：${item.name}（${RARITIES[item.rarity]?.name}）已放入背包`, hpPct: 0, ups: 0 });
+      }
+      return withClue({ msg: "和商人道别，继续赶路", hpPct: 0, ups: 0 });
+    case "vortex":
+      if (idx === 0) {
+        if (rng() < 0.5) {
+          save.gold += sc.gold * 2;
+          save.counters.goldEarned += sc.gold * 2;
+          return withClue({ msg: `漩涡底下全是金币！金币+${fmtNum(sc.gold * 2)}`, hpPct: 0, ups: 0 });
+        }
+        return withClue({ msg: "被漩涡甩了出来，晕头转向，生命-20%", hpPct: -20, ups: 0 });
+      }
+      { const st2 = Math.max(1, Math.floor(sc.stones / 2));
+        save.stones += st2;
+        return withClue({ msg: `捡到发光贝壳，强化石+${fmtNum(st2)}`, hpPct: 0, ups: 0 }); }
+    default:
+      return withClue({ msg: "继续前行", hpPct: 0, ups: 0 });
+  }
+}
+
+export function defaultSave(): Save {
+  return {
+    v: 13, cls: null, job: null, job2: null, lv: 1, exp: 0, gold: 60, stones: 0,
+    stage: 1, maxStage: 1, progress: 0,
+    gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
+    bag: [], auto: true, speed: 1, kills: 0,
+    talents: {}, seenStory: [], claimed: [],
+    counters: { bossKills: 0, eliteKills: 0, enhanceOk: 0, legendFound: 0, decomposed: 0, deaths: 0, goldEarned: 0, skillsCast: 0, events: 0, goldenKills: 0, riftClears: 0, weeklyClaims: 0 },
+    autoSell: -1, sound: true, lastSeen: 0, cleared: false, endlessBest: 0,
+    buff: null, eventIn: 12, dex: {}, pearls: 0,
+    pet: { id: null, lv: {}, star: {}, evo: {} }, petShards: 0, petShardGift: true, daily: { date: "", prog: {}, claimed: {} },
+    weekly: { week: "", prog: {}, claimed: {} }, mastery: 0,
+    signin: { last: "", streak: 0 },
+    dungeon: { date: "", left: 0, clears: 0 },
+    dex2: {}, tickets: 0,
+    shards: 0, needle: { clues: [], done: false }, dex3: {}, dex4: {}, tide: 0, skins: {}, skin: null, silk: 0,
+    orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
+    demon: { best: 0, clears: 0, rewardDate: "", rewardLayers: 0, milestones: [] }, reinc: 0, pendingReroll: null, rev: 0,
+  };
+}
+
+export function parseSave(raw: string | null): Save {
+  if (!raw) return defaultSave();
+  try {
+    const parsed = JSON.parse(raw) as Partial<Save>;
+    const s: Save = { ...defaultSave(), ...parsed, v: 13 }; // v12→v13：weekly/mastery 补字段清洗（v2.3.0）
+    // 字段级清洗（v1.7.3 试玩修复）：单个坏字段只修该字段，不整档重置丢进度
+    const num = (v: unknown, min: number, max: number, dft: number) =>
+      typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : dft;
+    const int = (v: unknown, min: number, max: number, dft: number) =>
+      Math.floor(num(v, min, max, dft));
+    if (!s.cls || !(s.cls in CLASSES)) s.cls = null;
+    if (!s.cls || !CLASSES[s.cls].jobs.some((j) => j.id === s.job)) s.job = null;
+    s.lv = int(s.lv, 1, LV_CAP, 1);
+    s.exp = int(s.exp, 0, 10_000_000, 0);
+    s.gold = int(s.gold, 0, 2_000_000_000, 0);
+    s.stones = int(s.stones, 0, 2_000_000_000, 0);
+    s.kills = int(s.kills, 0, 2_000_000_000, 0);
+    s.stage = int(s.stage, 1, 100_000, 1);
+    s.maxStage = Math.max(s.stage, int(s.maxStage, 1, 100_000, s.stage));
+    s.progress = int(s.progress, 0, stageNeed(s.stage) - 1, 0);
+    s.autoSell = int(s.autoSell, -1, AUTO_SELL_WORSE, -1); // v2.0.16 新增 3=卖所有不如身上的
+    s.auto = s.auto !== false;
+    s.sound = s.sound !== false;
+    s.cleared = s.cleared === true;
+    s.endlessBest = int(s.endlessBest, 0, 100_000, 0);
+    s.lastSeen = num(s.lastSeen, 0, Date.now() + 86_400_000, 0);
+    const cleanItem = (rawItem: unknown, forceSlot?: SlotKey): Item | null => {
+      if (!rawItem || typeof rawItem !== "object") return null;
+      const it = rawItem as Partial<Item>;
+      const slot = forceSlot ?? (SLOT_KEYS.includes(it.slot as SlotKey) ? (it.slot as SlotKey) : null);
+      if (!slot) return null;
+      const stats: Partial<Record<StatKey, number>> = {};
+      if (it.stats && typeof it.stats === "object") {
+        for (const k of Object.keys(STAT_NAMES) as StatKey[]) {
+          const v = it.stats[k];
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) stats[k] = Math.min(v, 1_000_000);
+        }
+      }
+      // v2.1.0 神器部位校验：神器字段与装备部位对不上（坏档/旧 bug）时只丢神器标记不丢装备
+      const artifact = it.artifact && it.artifact in ARTIFACTS && ARTIFACTS[it.artifact].slot === slot
+        ? it.artifact : undefined;
+      return {
+        id: typeof it.id === "string" && it.id ? it.id : `fix${Math.floor(Math.random() * 1e9)}`,
+        slot,
+        rarity: int(it.rarity, 0, RARITIES.length - 1, 0),
+        lv: int(it.lv, 1, 85, 1),
+        enh: int(it.enh, 0, ENH_CAP, 0),
+        stats,
+        name: typeof it.name === "string" && it.name.trim() ? it.name.slice(0, 40) : SLOTS[slot].name,
+        set: typeof it.set === "number" && it.set >= 0 && it.set < ZONES.length ? Math.floor(it.set) : null,
+        ...(it.locked === true || artifact ? { locked: true } : {}), // v2.0.16 装备锁定入存档，神器恒锁定
+        ...(artifact ? { artifact } : {}),
+        ...(typeof it.icon === "string" && it.icon ? { icon: it.icon.slice(0, 60) } : {}),
+      };
+    };
+    const rawGear: Partial<Record<SlotKey, unknown>> = (parsed.gear && typeof parsed.gear === "object") ? parsed.gear : {};
+    s.gear = { weapon: null, helm: null, armor: null, boots: null, charm: null };
+    for (const slot of SLOT_KEYS) s.gear[slot] = cleanItem(rawGear[slot], slot);
+    const cleanedBag = (Array.isArray(parsed.bag) ? parsed.bag : [])
+      .map((it) => cleanItem(it))
+      .filter((it): it is Item => it !== null);
+    // 超限时神器/锁定装备不丢（v1.8.8 神器、v2.0.16 锁定：满包全锁定/神器时
+    // 新神器临时超限保存，解析不能 slice 掉玩家锁住的装备）
+    s.bag = cleanedBag.length <= BAG_CAP ? cleanedBag
+      : [...cleanedBag.slice(0, BAG_CAP), ...cleanedBag.slice(BAG_CAP).filter((it) => it.rarity >= 5 || it.locked)];
+    const rawCounters: Partial<Counters> = (parsed.counters && typeof parsed.counters === "object") ? parsed.counters : {};
+    s.counters = { ...defaultSave().counters };
+    for (const k of Object.keys(s.counters) as (keyof Counters)[]) {
+      s.counters[k] = int(rawCounters[k], 0, 2_000_000_000, 0);
+    }
+    // v2→v3 迁移：奇遇增益/倒计时补字段，老存档不重置
+    if (!s.buff || typeof s.buff !== "object" || !(s.buff.killsLeft > 0) ||
+        typeof s.buff.name !== "string" || !s.buff.mods || typeof s.buff.mods !== "object") s.buff = null;
+    if (!(s.eventIn > 0)) s.eventIn = 12;
+    // v3→v4 迁移：海洋图鉴补字段，只保留已知物种的正整数击杀数，老存档不重置
+    const rawDex = (parsed.dex && typeof parsed.dex === "object") ? parsed.dex : {};
+    s.dex = {};
+    for (const k of SPECIES_KEYS) {
+      const n = rawDex[k];
+      if (typeof n === "number" && n > 0) s.dex[k] = Math.floor(n);
+    }
+    // v4→v5 迁移：珍珠/伙伴/每日悬赏补字段并清洗，老存档不重置
+    s.pearls = Math.max(0, Math.floor(s.pearls || 0));
+    if (!s.pet || typeof s.pet !== "object") s.pet = { id: null, lv: {}, star: {}, evo: {} };
+    if (!s.pet.lv || typeof s.pet.lv !== "object") s.pet.lv = {};
+    if (!s.pet.star || typeof s.pet.star !== "object") s.pet.star = {};
+    if (!s.pet.evo || typeof s.pet.evo !== "object") s.pet.evo = {};
+    const cleanPetLv: Record<string, number> = {};
+    const cleanPetStar: Record<string, number> = {};
+    const cleanPetEvo: Record<string, number> = {};
+    for (const pet of PETS) {
+      const star = s.pet.star[pet.id];
+      if (typeof star === "number" && star > 1) {
+        cleanPetStar[pet.id] = Math.max(1, Math.min(PET_MAX_STAR, Math.floor(star)));
+      }
+      // 超进化只认5星（防坏档白嫖100级）；等级上限随超进化抬到100
+      if ((s.pet.evo[pet.id] ?? 0) > 0 && (cleanPetStar[pet.id] ?? 1) >= PET_MAX_STAR) {
+        cleanPetEvo[pet.id] = 1;
+      }
+      const n = s.pet.lv[pet.id];
+      if (typeof n === "number" && n > 0) {
+        cleanPetLv[pet.id] = Math.max(1, Math.min(
+          petMaxLv(cleanPetStar[pet.id] ?? 1, cleanPetEvo[pet.id] ?? 0), Math.floor(n)));
+      }
+    }
+    s.pet.lv = cleanPetLv;
+    s.pet.star = cleanPetStar;
+    s.pet.evo = cleanPetEvo;
+    s.petShards = Math.max(0, Math.floor(s.petShards || 0));
+    // v1.8.6 老玩家补发：旧存档无 petShardGift 字段（或未发）且已到 30 关/30 级，一次性补 15 碎片；
+    // 还没到门槛的老存档保持未发，之后达标时由 maybePetShardGift 补上；新存档默认已发不补
+    s.petShardGift = parsed.petShardGift === true;
+    maybePetShardGift(s);
+    if (!s.daily || typeof s.daily !== "object" || typeof s.daily.date !== "string" ||
+        !s.daily.prog || typeof s.daily.prog !== "object" ||
+        !s.daily.claimed || typeof s.daily.claimed !== "object") {
+      s.daily = { date: "", prog: {}, claimed: {} };
+    } else if (s.daily.questIds !== undefined) {
+      // v1.8.8 当日悬赏锁定清单清洗：只保留 3 个不重复的已知任务，否则丢弃重抽
+      const ids = Array.isArray(s.daily.questIds)
+        ? [...new Set(s.daily.questIds.filter((id) => QUESTS.some((q) => q.id === id)))]
+        : [];
+      s.daily.questIds = ids.length === 3 ? ids : undefined;
+    }
+    // v5→v6 迁移：七日签到补字段并清洗，老存档不重置
+    if (!s.signin || typeof s.signin !== "object" || typeof s.signin.last !== "string" ||
+        typeof s.signin.streak !== "number" || !(s.signin.streak >= 0)) {
+      s.signin = { last: "", streak: 0 };
+    } else {
+      s.signin.streak = Math.floor(s.signin.streak);
+    }
+    // v6→v7 迁移：二次转职/龙宫副本补字段并清洗，老存档不重置（50 级满级玩家直接可二转）
+    if (!s.cls || !CLASSES[s.cls].jobs2.some((j) => j.id === s.job2)) s.job2 = null;
+    if (!s.dungeon || typeof s.dungeon !== "object" || typeof s.dungeon.date !== "string" ||
+        typeof s.dungeon.left !== "number" || typeof s.dungeon.clears !== "number") {
+      s.dungeon = { date: "", left: 0, clears: 0 };
+    } else {
+      s.dungeon.left = Math.max(0, Math.floor(s.dungeon.left));
+      s.dungeon.clears = Math.max(0, Math.floor(s.dungeon.clears));
+    }
+    // v7 异次元数码图鉴补字段，只保留已知数码怪兽的正整数击杀数，老存档不重置
+    const rawDex2 = (parsed.dex2 && typeof parsed.dex2 === "object") ? parsed.dex2 : {};
+    s.dex2 = {};
+    for (const k of DIGI_KEYS) {
+      const n = rawDex2[k];
+      if (typeof n === "number" && n > 0) s.dex2[k] = Math.floor(n);
+    }
+    s.tickets = Math.max(0, Math.floor(s.tickets || 0));
+    // v7→v8 迁移：专武碎片/定海神针线索补字段并清洗，老存档不重置
+    s.shards = Math.max(0, Math.floor(s.shards || 0));
+    if (!s.needle || typeof s.needle !== "object") s.needle = { clues: [], done: false };
+    s.needle = {
+      clues: Array.isArray(s.needle.clues)
+        ? NEEDLE_CLUE_KEYS.filter((k) => (s.needle.clues as string[]).includes(k))
+        : [],
+      done: s.needle.done === true,
+    };
+    // v8 神话龙图鉴补字段，只保留已知神话龙的正整数击杀数，老存档不重置
+    const rawDex3 = (parsed.dex3 && typeof parsed.dex3 === "object") ? parsed.dex3 : {};
+    s.dex3 = {};
+    for (const k of DRAGON_KEYS) {
+      const n = rawDex3[k];
+      if (typeof n === "number" && n > 0) s.dex3[k] = Math.floor(n);
+    }
+    // v10→v11 迁移（v2.1.0《归墟潮汐》）：归墟图鉴/潮晶补字段并清洗，老存档不重置
+    const rawDex4 = (parsed.dex4 && typeof parsed.dex4 === "object") ? parsed.dex4 : {};
+    s.dex4 = {};
+    for (const k of GUIXU_KEYS) {
+      const n = rawDex4[k];
+      if (typeof n === "number" && n > 0) s.dex4[k] = Math.floor(n);
+    }
+    s.tide = Math.max(0, Math.floor(s.tide || 0));
+    // v8 皮肤衣橱补字段并清洗（只保留已知皮肤，穿戴必须是已收集的），老存档不重置
+    const rawSkins = (parsed.skins && typeof parsed.skins === "object") ? parsed.skins : {};
+    s.skins = {};
+    for (const k of SKINS) if (rawSkins[k.id]) s.skins[k.id] = 1;
+    s.skin = s.skin && s.skins[s.skin] ? s.skin : null;
+    s.silk = Math.max(0, Math.floor(s.silk || 0));
+    // v8→v9 迁移：五行龙珠/精华/周目/仙力补字段并清洗，老存档不重置
+    const rawOrbs = (parsed.orbs && typeof parsed.orbs === "object") ? parsed.orbs : {};
+    s.orbs = {};
+    for (const o of ORBS) if (rawOrbs[o.id]) s.orbs[o.id] = 1;
+    s.essence = Math.max(0, Math.floor(s.essence || 0));
+    if (!s.ng || typeof s.ng !== "object") s.ng = { unlocked: false, stage: 1, maxStage: 1, xianli: 0 };
+    s.ng = {
+      unlocked: s.ng.unlocked === true,
+      stage: Math.max(1, Math.floor(s.ng.stage || 1)),
+      maxStage: Math.max(1, Math.floor(s.ng.maxStage || 1)),
+      xianli: Math.max(0, Math.floor(s.ng.xianli || 0)),
+      homeStage: s.ng.homeStage ? Math.max(1, Math.floor(s.ng.homeStage)) : undefined,
+      homeMax: s.ng.homeMax ? Math.max(1, Math.floor(s.ng.homeMax)) : undefined,
+    };
+    s.realm = s.realm === 2 && s.ng.unlocked ? 2 : 1;
+    // v9→v10 迁移：无尽魔域/轮回档位补字段并清洗，老存档不重置（80 级玩家直接进仙阶）
+    s.reinc = int(s.reinc, 0, REINC_MAX, 0);
+    s.rev = int(s.rev, 0, 2_000_000_000, 0); // v2.0.31 双开防回档版本号
+    if (!s.demon || typeof s.demon !== "object") s.demon = { best: 0, clears: 0 };
+    s.demon = {
+      best: int(s.demon.best, 0, 100_000, 0),
+      clears: int(s.demon.clears, 0, 1_000_000, 0),
+      rewardDate: typeof s.demon.rewardDate === "string" ? s.demon.rewardDate : "",
+      rewardLayers: int(s.demon.rewardLayers, 0, 10_000, 0),
+      milestones: Array.isArray(s.demon.milestones)
+        ? [...new Set(s.demon.milestones.filter((n) => typeof n === "number" && demonIsBossLayer(Math.floor(n))).map((n) => Math.floor(n)))]
+        : [],
+    };
+    // v2.0.3 洗练待确认清洗：装备须仍在身上/背包，词条只留已知属性的正数，否则丢弃
+    const cleanStats = (rawStats: unknown): Partial<Record<StatKey, number>> => {
+      const out: Partial<Record<StatKey, number>> = {};
+      if (rawStats && typeof rawStats === "object") {
+        for (const k of Object.keys(STAT_NAMES) as StatKey[]) {
+          const v = (rawStats as Partial<Record<StatKey, unknown>>)[k];
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = Math.min(v, 1_000_000);
+        }
+      }
+      return out;
+    };
+    const rawPending = (parsed.pendingReroll && typeof parsed.pendingReroll === "object")
+      ? parsed.pendingReroll : null;
+    const pendingItem = rawPending && typeof rawPending.itemId === "string"
+      ? [...SLOT_KEYS.map((slot) => s.gear[slot]), ...s.bag]
+          .find((it) => it && it.id === rawPending.itemId) ?? null
+      : null;
+    s.pendingReroll = rawPending && pendingItem && !pendingItem.artifact
+      ? {
+          itemId: pendingItem.id,
+          oldStats: cleanStats(rawPending.oldStats),
+          newStats: cleanStats(rawPending.newStats),
+        }
+      : null;
+    if (s.pendingReroll &&
+        (!Object.keys(s.pendingReroll.oldStats).length ||
+         !Object.keys(s.pendingReroll.newStats).length)) {
+      s.pendingReroll = null;
+    }
+    const rawTalents = (parsed.talents && typeof parsed.talents === "object") ? parsed.talents : {};
+    s.talents = {};
+    for (const t of TALENTS) {
+      const n = rawTalents[t.id];
+      if (typeof n === "number" && n > 0) s.talents[t.id] = Math.min(TALENT_MAX, Math.floor(n));
+    }
+    // v12→v13 迁移（v2.3.0）：每周悬赏/精通补字段并清洗，老存档不重置；
+    // 精通层数夹到「总点数-已点天赋」以内，防坏档白嫖属性
+    if (!s.weekly || typeof s.weekly !== "object" || typeof s.weekly.week !== "string" ||
+        !s.weekly.prog || typeof s.weekly.prog !== "object" ||
+        !s.weekly.claimed || typeof s.weekly.claimed !== "object") {
+      s.weekly = { week: "", prog: {}, claimed: {} };
+    } else if (s.weekly.questIds !== undefined) {
+      const ids = Array.isArray(s.weekly.questIds)
+        ? [...new Set(s.weekly.questIds.filter((id) => WEEKLY_QUESTS.some((q) => q.id === id)))]
+        : [];
+      s.weekly.questIds = ids.length === 3 ? ids : undefined;
+    }
+    const talentSpent = TALENTS.reduce((sum, t) => sum + (s.talents[t.id] ?? 0), 0);
+    s.mastery = Math.max(0, Math.min(
+      Math.floor(typeof s.mastery === "number" && Number.isFinite(s.mastery) ? s.mastery : 0),
+      Math.max(0, (s.lv - 1) - talentSpent)));
+    s.seenStory = Array.isArray(s.seenStory) ? s.seenStory.filter((x) => typeof x === "string") : [];
+    s.claimed = Array.isArray(s.claimed) ? s.claimed.filter((x) => typeof x === "string") : [];
+    if (!(s.speed >= 1) || s.speed > 2) s.speed = s.speed > 2 ? 2 : 1;
+    if (s.realm !== 2 && s.maxStage > MAX_STAGE) { s.cleared = true; s.endlessBest = Math.max(s.endlessBest || 0, s.maxStage); }
+    // 伙伴出战校验：无效/未解锁的清掉；已解锁却没出战的自动派最强一只
+    // （老存档升 v5 时不用玩家自己去面板里找，舞台上直接有伙伴陪打）
+    // 轮回重开后伙伴未解锁也保留出战选择，推到解锁关自动恢复陪打（v2.0.0）
+    if (s.pet.id && !PETS.some((p) => p.id === s.pet.id)) s.pet.id = null;
+    if (!s.pet.id) {
+      const unlocked = PETS.filter((p) => petUnlocked(s, p));
+      s.pet.id = unlocked[unlocked.length - 1]?.id ?? null;
+    }
+    // 老存档迁移：已走过的区域剧情标记为已看，避免连环弹窗
+    if (parsed.v === undefined || (parsed.v ?? 1) < 2) {
+      const curZone = zoneOf(Math.min(s.stage, MAX_STAGE));
+      for (let z = 0; z < curZone; z++) {
+        if (!s.seenStory.includes(`zone${z}`)) s.seenStory.push(`zone${z}`);
+        if (!s.seenStory.includes(`boss${z}`)) s.seenStory.push(`boss${z}`);
+      }
+      s.progress = 0;
+    }
+    return s;
+  } catch {
+    return defaultSave();
+  }
+}
