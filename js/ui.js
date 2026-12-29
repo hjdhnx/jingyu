@@ -227,7 +227,7 @@
       '<div class="skills" id="jy-skills"></div>' +
       '<div class="controls"><button id="jy-auto"></button><button id="jy-speed"></button>' +
       '<button id="jy-sound"></button><button id="jy-lock"></button><button id="jy-dnd"></button>' +
-      '<button id="jy-dexbtn" class="dexbtn"></button><button id="jy-retreat" style="display:none">🏳️ 撤退</button><span class="spacer"></span><span id="jy-kills"></span></div>' +
+      '<button id="jy-dexbtn" class="dexbtn"></button><button id="jy-needle" style="display:none">🌊 定海神针</button><button id="jy-retreat" style="display:none">🏳️ 撤退</button><span class="spacer"></span><span id="jy-kills"></span></div>' +
       '<div class="panel"><h4>属性 <span class="power" id="jy-power"></span></h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +
       '<div class="enh-tip empty-tip" id="jy-enhance">点上方已穿戴的装备，这里会显示强化所需材料</div>' +
@@ -247,7 +247,7 @@
       '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'pearls', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'retreat', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'retreat', 'needle', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'equip-best', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -286,6 +286,13 @@
     el.lock.addEventListener('click', function () {
       save.lockStage = !save.lockStage; persist(); renderControls();
       log(save.lockStage ? '已锁定当前关卡刷怪（胜利不前进）' : '已解锁关卡推进');
+    });
+    el.needle.addEventListener('click', function () {
+      if ((B.needleCd || 0) > 0) return;
+      B.needleCd = 30; B.stun = 3; B.enrageAt = 0; B.enrageTimer = 0;
+      floater('mon', '🌊 定海神针·群体晕眩！', 'crit');
+      log('🌊 定海神针主动释放：全体怪物晕眩3秒，暴走打断！');
+      renderControls();
     });
     el.retreat.addEventListener('click', function () {
       B.mons = null; B.dungeonIdx = -1;
@@ -421,6 +428,12 @@
   function renderControls() {
     renderDnd();
     if (el.retreat) el.retreat.style.display = (B && (B.mons || B.dungeonIdx >= 0)) ? '' : 'none';
+    if (el.needle) {
+      var hasNeedle = save.gear.weapon && save.gear.weapon.artifact === 'needle';
+      el.needle.style.display = hasNeedle ? '' : 'none';
+      el.needle.textContent = (B && B.needleCd > 0) ? '🌊 定海神针 ' + Math.ceil(B.needleCd) + 's' : '🌊 定海神针·晕眩';
+      el.needle.disabled = !!(B && B.needleCd > 0);
+    }
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
     el.speed.textContent = save.speed + '倍速' + (devSpeed ? '⚡' : '');
@@ -899,6 +912,26 @@
         log('🌊 定海神针·定海一击！' + ndmg + ' 伤害');
         renderMonHp();
         if (monDownCheck()) return;
+      }
+    }
+    if (B.needleCd > 0) B.needleCd -= dt;
+    // 怪物暴走：精英/Boss/小队战每18秒预警，1秒后10倍伤害，定海神针晕眩可打断
+    if (B.monHp > 0 && (B.mons || B.monster.boss || B.monster.elite)) {
+      B.enrageTimer = (B.enrageTimer || 0) + dt;
+      if (B.enrageTimer >= 18 && !B.enrageAt) {
+        B.enrageAt = Date.now() + 1000;
+        floater('mon', '⚠️ 怪物暴走！1秒后10倍伤害！', 'hurt');
+        log('⚠️ 怪物暴走预警！1秒后造成10倍伤害，快放定海神针晕眩打断！');
+      }
+      if (B.enrageAt && Date.now() >= B.enrageAt) {
+        B.enrageAt = 0; B.enrageTimer = 0;
+        if (B.stun <= 0) {
+          var edmg = Math.round(B.monster.atk * 10);
+          damageHero(edmg, true);
+          floater('hero', '💥暴走-' + E.fmtNum(edmg), 'hurt');
+          log('💥 暴走命中！受到 ' + E.fmtNum(edmg) + ' 伤害');
+          if (B.over) return;
+        }
       }
     }
     if (B.stun <= 0 && B.monHp > 0) {
