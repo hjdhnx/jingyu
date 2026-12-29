@@ -1160,7 +1160,11 @@
     var advanced = false;
     if (inMoyu) {
       save.moyu.best = Math.max(save.moyu.best, save.moyu.layer);
-      save.pearls = (save.pearls || 0) + 5; save.petShards = (save.petShards || 0) + 2;
+      var today = panelCtx.today();
+      if (save.moyu.date !== today) { save.moyu.date = today; save.moyu.todayClears = 0; }
+      save.moyu.todayClears = (save.moyu.todayClears || 0) + 1;
+      if (save.moyu.todayClears <= 10) { save.pearls = (save.pearls || 0) + 5; save.petShards = (save.petShards || 0) + 2; }
+      else log('魔域今日奖励已达上限（10层），继续冲层只计最高层');
       log('👹 魔域第' + save.moyu.layer + '层通关！珍珠+5 伙伴碎片+2，下一层更强');
       gearTip('👹 无尽魔域 ' + save.moyu.layer + ' 层通关！最高 ' + save.moyu.best + ' 层', 'ok');
       save.moyu.layer++; B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3); renderHeroHp();

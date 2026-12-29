@@ -497,8 +497,8 @@
     return roles.map(function (r, i) {
       var rs = { tank:{hp:3.2,atk:0.7}, dps:{hp:1.3,atk:1.7}, healer:{hp:1.1,atk:0.5}, assassin:{hp:1.2,atk:1.35}, boss:{hp:4.5,atk:1.5} }[r];
       return { name: names[r] + '·' + layer + '层', sprite: sprites[i], role: r, zone: '无尽魔域', affixes: [],
-        hp: Math.round(base.hp * 0.10 * rs.hp * Math.pow(1.12, layer) * E.loopMult(save)),
-        atk: Math.round(base.atk * 0.55 * rs.atk * Math.pow(1.08, layer) * E.loopMult(save)),
+        hp: Math.round(base.hp * 0.10 * rs.hp * Math.pow(1.25, layer) * E.loopMult(save)),
+        atk: Math.round(base.atk * 0.55 * rs.atk * Math.pow(1.15, layer) * E.loopMult(save)),
         spd: 1, exp: Math.round(base.exp * 2), gold: Math.round(base.gold * 2), boss: r === 'boss', elite: true };
     });
   };
