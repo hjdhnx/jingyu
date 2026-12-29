@@ -106,7 +106,7 @@
     B.petHp = B.petMax;
     B.healTimer = 0; B.stun = 0; B.bossEnraged = false;
     log('🌌 进入异次元海域！' + B.mons.length + ' 只数码怪兽围上来，集火 ' + B.monster.name + '（死了掉一关！）');
-    renderArena(); renderMonster();
+    renderArena(); renderMonster(); renderControls();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   var dndUntil = 0, dndSkipped = 0, dndBagged = 0, dndDec = 0, dndStones = 0;

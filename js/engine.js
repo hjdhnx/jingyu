@@ -587,7 +587,7 @@
   // ---- 异次元裂缝：随机 1-4 只数码怪兽小队，强度按当前关+5，奖励丰厚
   E.riftSquad = function (save, rng) {
     rng = rng || Math.random;
-    var stage = save.stage + 5;
+    var stage = Math.min(90, save.stage + 5); // 裂缝封顶90，深渊不抬难度
     var base = E.monsterFor(stage, function () { return 0.5; });
     var keys = Object.keys(JY.DIGI_SPECIES);
     var roles = ['tank', 'dps', 'healer', 'assassin'];
