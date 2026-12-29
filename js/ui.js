@@ -160,7 +160,7 @@
 
   // ---------- 美术素材（Q版卡通，assets/ 下压缩 WebP） ----------
   function asset(name) {
-    return (JY.ASSET_DATA && JY.ASSET_DATA[name]) || ('assets/' + name + '.webp');
+    return (JY.ASSET_DATA && JY.ASSET_DATA[name]) || ('img/' + name + '.webp');
   }
   function spriteImg(name, cls) {
     return '<img class="sprite ' + (cls || '') + '" src="' + asset(name) + '" alt="">';

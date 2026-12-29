@@ -30,25 +30,29 @@ public final class GamePage implements ModulePage {
 
     @Override public String title() { return "鲸语"; }
 
-    /** 定位随包 game.html：优先模块资产目录，其次从模块包内解出。 */
+    /** 解出整个 assets 目录（分离构建：html/css/js/img），防路径穿越，覆盖旧文件。 */
     private File gameFile() {
         if (env == null) return null;
-        File[] candidates = {
-                new File(env.assetsDirectory(), "game.html"),
-                new File(env.assetsDirectory(), "assets/game.html")
-        };
-        for (File f : candidates) if (f.isFile()) return f;
+        File direct = new File(env.assetsDirectory(), "game.html");
+        if (direct.isFile()) return direct;
         try (ZipFile zip = new ZipFile(env.archive())) {
-            ZipEntry entry = zip.getEntry("assets/game.html");
-            if (entry == null) return null;
-            File out = new File(env.dataDirectory(), "game.html");
-            try (InputStream in = zip.getInputStream(entry);
-                 FileOutputStream os = new FileOutputStream(out)) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            File base = new File(env.dataDirectory(), "game");
+            java.util.Enumeration<? extends ZipEntry> en = zip.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry entry = en.nextElement();
+                String name = entry.getName();
+                if (!name.startsWith("assets/") || entry.isDirectory()) continue;
+                File out = new File(base, name.substring(7));
+                if (!out.getCanonicalPath().startsWith(base.getCanonicalPath())) continue;
+                out.getParentFile().mkdirs();
+                try (InputStream in = zip.getInputStream(entry);
+                     FileOutputStream os = new FileOutputStream(out)) {
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                }
             }
-            return out;
+            File game = new File(base, "game.html");
+            return game.isFile() ? game : null;
         } catch (Exception e) {
             env.host().log(env.moduleId(), "读取游戏文件失败: " + e.getClass().getSimpleName());
             return null;
