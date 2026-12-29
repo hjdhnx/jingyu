@@ -227,7 +227,7 @@
       '<div class="skills" id="jy-skills"></div>' +
       '<div class="controls"><button id="jy-auto"></button><button id="jy-speed"></button>' +
       '<button id="jy-sound"></button><button id="jy-lock"></button><button id="jy-dnd"></button>' +
-      '<button id="jy-dexbtn" class="dexbtn"></button><button id="jy-needle" style="display:none">🌊 定海神针</button><button id="jy-retreat" style="display:none">🏳️ 撤退</button><span class="spacer"></span><span id="jy-kills"></span></div>' +
+      '<button id="jy-dexbtn" class="dexbtn"></button><button id="jy-dungeonbtn">🏰 龙宫</button><button id="jy-needle" style="display:none">🌊 定海神针</button><button id="jy-retreat" style="display:none">🏳️ 撤退</button><span class="spacer"></span><span id="jy-kills"></span></div>' +
       '<div class="panel"><h4>属性 <span class="power" id="jy-power"></span></h4><div class="stats" id="jy-stats"></div></div>' +
       '<div class="panel"><h4>装备（点已穿戴的装备可强化）</h4><div class="gear-grid" id="jy-gear"></div>' +
       '<div class="enh-tip empty-tip" id="jy-enhance">点上方已穿戴的装备，这里会显示强化所需材料</div>' +
@@ -247,7 +247,7 @@
       '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'pearls', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'retreat', 'needle', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'retreat', 'needle', 'dungeonbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'equip-best', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -299,6 +299,7 @@
       log('🏳️ 撤退回海面（副本次数不返还，可用挑战券再进）');
       B.heroHp = stats().hp; persist(); spawnMonster(); renderPanels(); renderHeroHp(); renderControls();
     });
+    el.dungeonbtn.addEventListener('click', function () { enterDungeon(); });
     el.dexbtn.addEventListener('click', function () {
       if (el.dex) {
         el.dex.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -433,6 +434,8 @@
       el.needle.style.display = hasNeedle ? '' : 'none';
       el.needle.textContent = (B && B.needleCd > 0) ? '🌊 定海神针 ' + Math.ceil(B.needleCd) + 's' : '🌊 定海神针·晕眩';
       el.needle.disabled = !!(B && B.needleCd > 0);
+    }
+    if (el.dungeonbtn) el.dungeonbtn.textContent = '🏰 龙宫·券' + (save.tickets || 0);
     }
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
