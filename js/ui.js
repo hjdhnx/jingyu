@@ -349,6 +349,9 @@
       if (save.lv < 100 || E.loopTier(save) >= JY.LOOP_TIERS.length - 1) return;
       save.loop.tier++; save.loop.marks++;
       save.lv = 1; save.exp = 0; save.stage = 1; save.maxStage = 1; save.realm = 1;
+      // 装备保留品质词条但等级重置、强化减半，避免一路秒关
+      Object.keys(save.gear).forEach(function (k) { var g = save.gear[k]; if (g) { g.lv = 10; g.enh = Math.floor(g.enh / 2); } });
+      save.bag.forEach(function (g) { g.lv = 10; g.enh = Math.floor(g.enh / 2); });
       save.ng = { unlocked: false, xianli: 0, homeStage: 1, homeMax: 1, stage: 1, maxStage: 1 };
       save.moyu = { layer: 1, best: save.moyu.best };
       B.mons = null; B.dungeonIdx = -1; B.heroHp = stats().hp;

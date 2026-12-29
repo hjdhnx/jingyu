@@ -181,10 +181,10 @@
       if (abyss.id === 'blood') atk *= 1.1;
     }
     if (realm === 2) { hp *= 8; atk *= 3.2; } // 二周目难度倍率
-    var exp = ((bal.expBase + bal.expPerStage * stage) * Math.pow(bal.expGrowth, stage)) *
+    var exp = ((bal.expBase + bal.expPerStage * effStage) * Math.pow(bal.expGrowth, effStage)) *
       (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1) *
       (abyss && abyss.id === 'tide' ? 1.5 : abyss && abyss.id === 'shell' ? 1.6 : 1) * (realm === 2 ? 5 : 1);
-    var gold = ((bal.goldBase + bal.goldPerStage * stage) * Math.pow(bal.goldGrowth, stage)) *
+    var gold = ((bal.goldBase + bal.goldPerStage * effStage) * Math.pow(bal.goldGrowth, effStage)) *
       (0.8 + rng() * 0.5) * (boss ? 5 : elite ? 2.5 : 1) * (golden ? 5 : 1) *
       (abyss && abyss.id === 'tide' ? 1.5 : 1) * (realm === 2 ? 5 : 1);
     return {
