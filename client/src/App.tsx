@@ -927,7 +927,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       const item = rollLoot(save.realm === 2 && m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && m.demonLayer === undefined ? rewardStage(save) : m.stage, Math.random, m.golden ? 3 : 0); // 天界掉落按 60+天界关（v1.8.8）
       if (item.rarity === 4) save.counters.legendFound++;
       if (shouldAutoSell(save, item)) {
-        const price = sellPrice(item);
+        const price = sellPrice(item, save);
         const worn = save.gear[item.slot];
         const worseNote = save.autoSell === AUTO_SELL_WORSE
           ? `（战力${fmtNum(gearScore(item))}≤已穿${worn?.name ?? ""}${fmtNum(gearScore(worn))}，不如身上自动卖）` : "";
@@ -1880,8 +1880,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     if (action === "equip") equipItem(pendingLoot, false);
     else if (action === "bag") { makeBagRoom(save); save.bag = [pendingLoot, ...save.bag]; }
     else if (action === "sell") {
-      save.gold += sellPrice(pendingLoot);
-      addLog(b, `卖掉${pendingLoot.name}，金币+${fmtNum(sellPrice(pendingLoot))}`);
+      save.gold += sellPrice(pendingLoot, save);
+      addLog(b, `卖掉${pendingLoot.name}，金币+${fmtNum(sellPrice(pendingLoot, save))}`);
       playSound("coin", save.sound);
     } else {
       const stones = decomposeStones(pendingLoot);
@@ -1984,7 +1984,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       bump();
       return;
     }
-    const gold = targets.reduce((sum, i) => sum + sellPrice(i), 0);
+    const gold = targets.reduce((sum, i) => sum + sellPrice(i, save), 0);
     if (!confirmSellWorse) {
       setConfirmSellWorse(true);
       setPanelMsg(`⚠️ 将卖掉背包里 ${targets.length} 件不如身上的装备（金币+${fmtNum(gold)}，锁定/神器/比身上好的保留），再点一次「确认卖不如身上的」执行`);
@@ -2870,7 +2870,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <TopScrim />
-      <main className="mx-auto max-w-2xl px-3 pb-10">
+      {/* v2.4.6 main 补 pt-safe：吸顶栏 sticky top-safe 的偏移若大于它在
+          文档流中的位置，浏览器会把吸顶栏整体下推压住下方内容（主人
+          截图：舞台顶部海域名被盖、进度11/12 只露半行）。顶部预留与
+          安全区等高的留白后，吸顶栏流内位置与吸顶位置重合，不再下推
+          重叠；留白区由 TopScrim 实色遮罩盖住。 */}
+      <main className="mx-auto max-w-2xl px-3 pb-10 pt-safe">
         {/* 状态条（v2.4.4 吸顶固定）：资源统计行+经验条 sticky 在安全区
             下方，页面滚动时始终完整可见，不再滚走/被切一半；实色背景
             盖住从底下滚过的内容，-mx-3 铺满 main 内边距防两侧漏字。
@@ -2927,8 +2932,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
           </div>
         )}
 
-        {/* 战斗舞台 */}
-        <section aria-label="战斗舞台" className="relative mt-2 overflow-hidden rounded-3xl shadow-lg">
+        {/* 战斗舞台（v2.4.6 与吸顶栏间距 mt-2→mt-3，舞台顶部海域/进度
+            信息条与固定栏拉开距离不再贴边） */}
+        <section aria-label="战斗舞台" className="relative mt-3 overflow-hidden rounded-3xl shadow-lg">
           <img src={bgReef} alt="海底珊瑚礁" className="absolute inset-0 h-full w-full object-cover"
             style={{ filter: b.monster.filter || undefined }} />
           <div className={`relative flex flex-col justify-between p-2.5 sm:p-3 ${b.mons ? "min-h-[336px] sm:min-h-[376px]" : "min-h-[312px] sm:min-h-[352px]"}`}>
@@ -3622,12 +3628,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                               bump(); return;
                             }
                             setConfirmBag(null);
-                            save.gold += sellPrice(item);
+                            save.gold += sellPrice(item, save);
                             save.bag = save.bag.filter((i) => i.id !== item.id);
                             persist(true); bump();
                           }}
                           className={`rounded-full px-2 py-1 text-xs font-semibold ${confirmBag?.id === item.id && confirmBag.action === "sell" ? "bg-red-500 text-white" : "bg-[var(--bg)]"}`}>
-                          {isItemLocked(item) ? "🔒锁定" : confirmBag?.id === item.id && confirmBag.action === "sell" ? "确认卖" : `卖🪙${fmtNum(sellPrice(item))}`}
+                          {isItemLocked(item) ? "🔒锁定" : confirmBag?.id === item.id && confirmBag.action === "sell" ? "确认卖" : `卖🪙${fmtNum(sellPrice(item, save))}`}
                         </button>
                         <button type="button"
                           aria-label={isItemLocked(item) ? `${item.name}已锁定不可分解`
@@ -5007,7 +5013,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               <button type="button" disabled={isItemLocked(pendingLoot)}
                 aria-label={isItemLocked(pendingLoot) ? `${pendingLoot.name}已锁定不可卖` : `卖掉${pendingLoot.name}`}
                 onClick={() => resolveLoot("sell")}
-                className="rounded-full bg-[var(--bg)] py-2.5 font-bold disabled:opacity-40">{isItemLocked(pendingLoot) ? "🔒已锁定" : `卖🪙${fmtNum(sellPrice(pendingLoot))}`}</button>
+                className="rounded-full bg-[var(--bg)] py-2.5 font-bold disabled:opacity-40">{isItemLocked(pendingLoot) ? "🔒已锁定" : `卖🪙${fmtNum(sellPrice(pendingLoot, save))}`}</button>
               <button type="button" disabled={isItemLocked(pendingLoot)}
                 aria-label={isItemLocked(pendingLoot) ? `${pendingLoot.name}已锁定不可分解` : `分解${pendingLoot.name}`}
                 onClick={() => resolveLoot("decompose")}

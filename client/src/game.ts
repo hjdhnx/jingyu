@@ -145,12 +145,32 @@ export interface Monster {
 }
 
 // 版本号单一源（v2.4.1 单源码双产物）：空间徽标与 VPM 包版本都读这里，
-// 发版只改这一处。v2.4.5：战斗舞台单位大小与层级重排（主人反馈小队战
+// 发版只改这一处。v2.4.7：事件扣金币性价比修复（主人截图流浪商人
+// 428 关强化石包要 33.79B、神秘装备 67.58B）——事件/悬赏金币旧公式
+// 按 1.04^关卡涨、怪物金币收入只按 1.03^关卡涨，主线内接近、无尽
+// 深渊越深差距指数放大（428 关事件价=112 只怪收入、709 关=1689 只，
+// 事件却每约 12 杀触发一次）。改锚定击杀收入：事件金币=3 只怪金币、
+// 每日悬赏=4.5 只（每周×7）、事件经验=1 只怪经验，主线/天界价格与
+// 旧版基本一致（43 关事件价 1037→1044），深渊不再失控（428 关石包
+// 33.79B→861M、神秘装备 67.58B→1.72B，石包仍+148 石）。宝箱/漩涡
+// 金币奖励与悬赏金币同锚定，不再反向灌爆金币；珍珠/强化石等不变。
+// 同版金币收支全查（玩家反馈越刷越少）：428 关刷怪收入约 301M/杀，
+// 事件每约 12 杀触发、旧付费选项 33.79B=112 杀收入，买一次倒亏
+// 约 100 杀——越刷越少主因即此，锚定后付费选项 861M（装备 1.72B），
+// 12 杀收入约 3.62B 覆盖有余、次次买也净增。出售价同病（只按装备
+// 等级线性、封顶 85 级，深渊卖传说才 731 金币）一并锚定当前关收入
+// （0.3 只怪金币×品质倍率与旧价取大，主线不变）。强化/洗练/转职
+// 金币后期可忽略、伙伴升级金币虽涨至 5.04B/级（99→100）但珍珠
+// 门槛先卡住，均不构成倒亏，不动。
+// v2.4.6：修复吸顶栏压住舞台顶部（主人截图进度11/12
+// 只露半行）——main 补 pt-safe 使吸顶栏流内位置与 sticky top-safe 重合，
+// 不再被安全区偏移下推重叠舞台；舞台与固定栏间距 mt-2→mt-3。纯界面。
+// v2.4.5：战斗舞台单位大小与层级重排（主人反馈小队战
 // 界面混乱）——主角收小、伙伴从压在主角身上的绝对定位改为舞台底部状态
 // 条、小队怪卡片变矮但怪本体放大且按身份分大小（龙王/魔王最大、肉盾
 // 次之）、伤害飘字缩小收敛不再冲进顶部按钮、去掉与 buff 行重复的舞台
 // 连击大字。纯界面，不改数值与存档。
-export const VERSION = "2.4.5";
+export const VERSION = "2.4.7";
 export const EDITION = "每周悬赏";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
@@ -592,6 +612,13 @@ export const effectiveMaxStage = (save: Save) =>
 /** 奖励关卡：二周目天界关卡从 1 重新计，掉落/奇遇/悬赏等奖励按 60+天界关 结算，
  *  免得天界前期掉 Lv1 装备、奇遇奖励缩水（v1.8.8 试玩修复） */
 export const rewardStage = (save: Save) => (save.realm === 2 ? 60 + save.stage : save.stage);
+/** 单只普通怪的经验/金币基数（精英/Boss/黄金怪/天界/轮回再叠倍率，
+ *  见 monsterFor）。事件与悬赏的金币/经验也锚定这里按「几只怪的
+ *  收入」定价（v2.4.7）：旧公式 1.04^关卡 vs 收入 1.03^关卡，无尽
+ *  深渊越深事件价越离谱（428 关=112 只怪收入），锚定后全关卡恒定
+ *  性价比，主线价格与旧版基本一致。 */
+const monExpBase = (s: number) => (10 + 1.6 * s) * Math.pow(1.028, s - 1);
+const monGoldBase = (s: number) => (6 + 2.2 * s) * Math.pow(1.03, s - 1);
 
 // —— 区域与关卡：6 区域 × 10 关，每区 8 种怪物，无尽深渊抽全图鉴 48 种 ——
 export interface ZoneDef {
@@ -945,7 +972,9 @@ export function dailyQuestsFor(save: Save, dateStr: string): QuestDef[] {
 }
 export const dailyReward = (save: Save, quest: QuestDef) => ({
   pearls: quest.pearls,
-  gold: Math.round((30 + rewardStage(save) * 6) * Math.pow(1.04, rewardStage(save)) * reincRewardMult(save.reinc ?? 0)),
+  // v2.4.7 金币锚定击杀收入（4.5 只怪金币）：旧 1.04^关卡在无尽深渊
+  // 灌爆（428 关单悬赏 50.69B=168 只怪收入），锚定后主线不变、深渊恒定
+  gold: Math.round(monGoldBase(rewardStage(save)) * 4.5 * reincRewardMult(save.reinc ?? 0)),
   stones: 5 + Math.floor(rewardStage(save) / 5),
   petShards: 2, // v1.8.6：每个悬赏固定伙伴碎片+2
   tide: quest.tide ?? 0, // v2.1.0：归墟猎手悬赏另给潮晶+5
@@ -1030,7 +1059,8 @@ export function weeklyQuestsFor(save: Save, weekStr: string): WeeklyQuestDef[] {
 }
 export const weeklyReward = (save: Save, quest: WeeklyQuestDef) => ({
   pearls: quest.pearls,
-  gold: Math.round((30 + rewardStage(save) * 6) * Math.pow(1.04, rewardStage(save)) *
+  // v2.4.7 与每日悬赏同锚定（4.5 只怪金币×7），见 dailyReward
+  gold: Math.round(monGoldBase(rewardStage(save)) * 4.5 *
     reincRewardMult(save.reinc ?? 0)) * 7,
   stones: (5 + Math.floor(rewardStage(save) / 5)) * 7,
   petShards: quest.petShards ?? 6,
@@ -1348,9 +1378,6 @@ export function reincarnate(save: Save): boolean {
   save.dungeon = { date: "", left: 0, clears: save.dungeon?.clears ?? 0 };
   return true;
 }
-const monExpBase = (s: number) => (10 + 1.6 * s) * Math.pow(1.028, s - 1);
-const monGoldBase = (s: number) => (6 + 2.2 * s) * Math.pow(1.03, s - 1);
-
 export function totalStats(save: Save): Stats {
   const cls = CLASSES[save.cls ?? "warrior"];
   const s: Stats = { ...cls.base };
@@ -1586,8 +1613,19 @@ export function stageLootChance(
   const base = golden || kind !== "normal" ? 1 : lootChance(stage, kind, abyssId);
   return Math.max(base * mult, pity ? mult : 0);
 }
-export const sellPrice = (item: Item) =>
-  Math.round((6 + item.lv * 3) * (RARITIES[item.rarity]?.mult ?? 1)) + item.enh * 10;
+/** 装备出售价（v2.4.7 金币收支修复）：旧价只按装备等级线性算、等级
+ *  封顶 85，无尽深渊里卖一件传说才 731 金币（428 关一杀 301M），
+ *  出售/自动出售收入形同虚设。传 save 时与当前关击杀收入锚定
+ *  （0.3 只怪金币×品质倍率，传说约 0.84 只），与旧价取大——主线
+ *  价格不变、深渊恢复出售收入，卖金币 vs 分解强化石重新成为选择。
+ *  按当前关（非最高关）结算，低关刷装不能按深渊价卖。 */
+export const sellPrice = (item: Item, save?: Save) => {
+  const legacy = Math.round((6 + item.lv * 3) * (RARITIES[item.rarity]?.mult ?? 1)) + item.enh * 10;
+  if (!save) return legacy;
+  const anchored = Math.round(monGoldBase(rewardStage(save)) * 0.3 *
+    (RARITIES[item.rarity]?.mult ?? 1) * reincRewardMult(save.reinc ?? 0));
+  return Math.max(legacy, anchored);
+};
 export const decomposeStones = (item: Item) =>
   ([1, 2, 4, 8, 16, 32][item.rarity] ?? 1) + Math.floor(item.lv / 12) + item.enh;
 export const enhanceGoldCost = (item: Item) =>
@@ -1965,10 +2003,15 @@ export const EVENTS: GameEvent[] = [
 ];
 function eventScale(save: Save) {
   const st = rewardStage(save); // 二周目按 60+天界关结算（v1.8.8）
+  // v2.4.7 锚定击杀收入：事件金币=3 只怪金币（商人石包/救小鲸/祭坛
+  // 献祭同价，神秘装备×2，宝箱/漩涡奖励×2）、事件经验=1 只怪经验。
+  // 旧公式金币 1.04^关卡 vs 收入 1.03^关卡、经验 1.035 vs 1.028，
+  // 无尽深渊越深越失控（428 关石包 33.79B=112 只怪收入、经验=14 只），
+  // 锚定后全关卡性价比恒定，主线价格与旧版基本一致（43 关 1037→1044）。
   return {
-    gold: Math.round((20 + st * 4) * Math.pow(1.04, st) * reincRewardMult(save.reinc ?? 0)),
+    gold: Math.round(monGoldBase(st) * 3 * reincRewardMult(save.reinc ?? 0)),
     stones: 3 + Math.floor(st / 6),
-    exp: Math.round((6 + st * 1.2) * Math.pow(1.035, st) * reincRewardMult(save.reinc ?? 0)),
+    exp: Math.round(monExpBase(st) * reincRewardMult(save.reinc ?? 0)),
   };
 }
 export function rollEvent(rng: () => number = Math.random): GameEvent {
@@ -2072,7 +2115,7 @@ export function applyEvent(
             save.bag = [item, ...save.bag.filter((i) => i.id !== worst.id)];
             return withClue({ msg: `神秘装备入手：${item.name}（${RARITIES[item.rarity]?.name}）已放入背包（背包已满，分解最差件${RARITIES[worst.rarity]?.name}·${worst.name}腾位，强化石+${fmtNum(stones)}）`, hpPct: 0, ups: 0 });
           }
-          const price = sellPrice(item);
+          const price = sellPrice(item, save);
           save.gold += price;
           return withClue({ msg: `神秘装备入手：${item.name}（${RARITIES[item.rarity]?.name}），背包全是锁定/神器无处腾位，自动出售，金币+${fmtNum(price)}`, hpPct: 0, ups: 0 });
         }

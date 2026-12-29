@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.4.5（versionCode 72）
+- 版本：2.4.7（versionCode 73）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.4.5/jingyu-v2.4.5-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.4.7/jingyu-v2.4.7-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,8 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.4.7：事件扣金币性价比修复，金币不再越刷越少（商人石包33.79B→861M）；含v2.4.6吸顶栏不再压住舞台顶部。
+v2.4.6：修复吸顶栏压住战斗舞台顶部，进度行完整显示。
 v2.4.5：战斗舞台单位重排，界面不再混乱；含v2.4.4顶栏统计行吸顶固定。
 v2.4.4：顶部钻石珍珠统计行吸顶固定，滚动不消失。
 v2.4.3：CI切换完成，VPM包真正换React产物，原生JS下线删除，玩法不变老档延续。
