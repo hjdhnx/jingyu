@@ -50,3 +50,7 @@
 - 每次发 VPM 前必须真实加载单文件冒烟：`cd ~/workspace/jingyu/tools/smoke && node run.mjs`
   （jsdom 加载 prototype.html，注入 warrior 存档，零报错+按钮有文本+
   面板非空才发）。改 ui.js 控制栏/启动路径尤其必跑。
+
+## 分离构建铁律（2026-12-29 主人定）
+- VPM 构建一律分离文件：game.html 骨架 + style.css + js/*.js + img/*.webp 原样打包，禁止美术 base64 内嵌拼单 HTML。
+- build-game-html 组装分离目录；build-assets-data 仅空间版 build-widget 用。冒烟真实加载分离目录验证相对路径。
