@@ -5,7 +5,7 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '2.3.1';
+  JY.VERSION = '2.4.0';
   JY.EDITION = '每周悬赏';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
@@ -453,7 +453,11 @@
     { id: 'ice', name: '北海冰雪', cost: 80, desc: '冰蓝毛绒斗篷+雪花发卡', mods: { hpPct: 5 }, modDesc: '生命+5%' },
     { id: 'neon', name: '异次元霓虹', cost: 120, desc: '数码赛博霓虹外套+耳机', mods: { skillPct: 5 }, modDesc: '技能伤害+5%', cond: '点亮全部数码图鉴', condKey: 'dex2' },
     { id: 'golden', name: '黄金鲸歌', cost: 200, desc: '金色礼服+黄金鲸尾', mods: { expGoldPct: 10 }, modDesc: '经验/金币+10%' },
-    { id: 'yaochi', name: '瑶池仙子', cost: 300, desc: '仙气飘带+蟠桃花饰', mods: { atkPct: 5, hpPct: 5 }, modDesc: '攻击/生命+5%', cond: '集齐神话龙图鉴', condKey: 'dex3' }
+    { id: 'yaochi', name: '瑶池仙子', cost: 300, desc: '仙气飘带+蟠桃花饰', mods: { atkPct: 5, hpPct: 5 }, modDesc: '攻击/生命+5%', cond: '集齐神话龙图鉴', condKey: 'dex3' },
+    { id: 'starlight', name: '星潮歌姬', cost: 150, tideCost: 30, desc: '星光潮汐礼服', mods: { crit: 5 }, modDesc: '暴击+5%' },
+    { id: 'whalefall', name: '鲸落守望', cost: 200, tideCost: 40, desc: '鲸落守望者装', mods: { hpPct: 8 }, modDesc: '生命+8%', cond: '通关龙宫10次', condKey: 'dungeon10' },
+    { id: 'tide', name: '归墟祭司', cost: 250, tideCost: 60, desc: '归墟祭司袍', mods: { skillPct: 8 }, modDesc: '技能+8%', cond: '集齐归墟图鉴', condKey: 'dex4' },
+    { id: 'chaos', name: '混沌轮回', cost: 300, tideCost: 80, desc: '混沌轮回装', mods: { atkPct: 8, critDmg: 20 }, modDesc: '攻击+8% 暴伤+20%', cond: '轮回1次', condKey: 'loop1' }
   ];
 
 
@@ -509,6 +513,22 @@
     { id: 'vortex', name: '幸运漩涡', lines: ['一个闪着金光的小漩涡在前方旋转，传说跳进去能捞到宝藏。', '也可能被甩得晕头转向。'] }
   ];
 
+  JY.GUIXU = [
+    {name:'归墟潮兽',sprite:'mon-manta'},{name:'幽灵鲨',sprite:'mon-shark'},{name:'樽链水母',sprite:'mon-moonjelly'},{name:'不死水母祭司',sprite:'mon-jelly'},
+    {name:'六角恐龙鱼',sprite:'mon-sunfish'},{name:'毯子章鱼',sprite:'mon-octopus'},{name:'毒牙鱼',sprite:'mon-angler'},{name:'叶海龙',sprite:'mon-seahorse'}];
+  JY.GEAR_ARTIFACTS = [
+    {id:'tidecrown',name:'归墟潮冠',slot:'helm',cost:40,mods:{hpPct:10,crit:3},desc:'生命+10% 暴击+3%'},
+    {id:'whalearmor',name:'鲸落神铠',slot:'armor',cost:50,mods:{hpPct:12,defPct:20},desc:'生命+12% 防御+20%'},
+    {id:'tideboots',name:'逐潮神靴',slot:'boots',cost:40,mods:{spdPct:8,dodge:5},desc:'攻速+8% 闪避+5%'},
+    {id:'tideheart',name:'潮汐之心',slot:'charm',cost:60,mods:{atkPct:10,critDmg:25},desc:'攻击+10% 暴伤+25%'}];
+  JY.WEEKLY_QUESTS = [
+    {id:'wkills',name:'深海周游',desc:'击杀500只怪物',need:500,pearls:50,tide:10},
+    {id:'wdungeon',name:'龙宫周常',desc:'通关龙宫5次',need:5,pearls:60,tide:15,unlock:'dungeon'},
+    {id:'wmoyu',name:'魔域周常',desc:'魔域通关15层',need:15,pearls:70,tide:20,unlock:'moyu'},
+    {id:'wguixu',name:'归墟猎手',desc:'击杀归墟异兽20只',need:20,pearls:50,tide:15},
+    {id:'wdragon',name:'屠龙周常',desc:'击败神话龙5条',need:5,pearls:60,tide:10},
+    {id:'wrecycle',name:'回收周常',desc:'分解60件装备',need:60,pearls:40,silk:20}];
+  JY.PET_SKILLS = {clown:'群体护盾',seahorse:'群体嘲讽',star:'群体冰冻',octo:'群体中毒',turtle:'群体诅咒',dolphin:'群体治疗/复活'};
   JY.STAT_NAMES = {
     hp: '生命', atk: '攻击', def: '防御', crit: '暴击%', critDmg: '暴伤%',
     spd: '攻速', lifesteal: '吸血%', dodge: '闪避%'

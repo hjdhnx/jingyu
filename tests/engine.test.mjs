@@ -95,7 +95,7 @@ test('掉率：精英/Boss 必掉，普通怪后期不低于四成且有保底�
 
 test('深海奇遇：选项/结算/增益进 mods，存档 v3 迁移', () => {
   const save = E.migrateSave({ v: 2, cls: 'warrior', lv: 41, stage: 52, maxStage: 52, gold: 99999 });
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   assert.ok(save.eventIn > 0 && save.buff === null && save.stats.events === 0);
   for (const ev of JY.EVENTS) {
     const opts = E.eventOptions(save, ev);
@@ -151,7 +151,7 @@ test('图鉴 56 种：每区 8 种、无尽全图鉴、点亮加属性、黄金�
 
 test('伙伴：解锁/被动/升级成本，每日悬赏确定性与领取', () => {
   const save = E.migrateSave({ v: 4, cls: 'archer', lv: 10, stage: 10, maxStage: 10 });
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   assert.equal(save.pearls, 0);
   assert.ok(E.petUnlocked(save, JY.PETS[0]));
   assert.ok(!E.petUnlocked(save, JY.PETS[5]));
@@ -182,7 +182,7 @@ test('深渊赛季词缀轮换、七日签到、伙伴觉醒', () => {
   assert.equal(E.abyssAffix(121).id, 'tide');
   assert.ok(E.lootChance(75, false, false) >= E.lootChance(65, false, false)); // 狂暴季+15%（可能触顶）
   const save = E.migrateSave({ v: 5, cls: 'archer', lv: 40, stage: 105, maxStage: 105 });
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   assert.ok(E.mods(save).crit >= 8); // 疾风季
   const r1 = E.claimSignin(save, '2026-12-28', '2026-12-27');
   assert.equal(r1.day, 1);
@@ -200,7 +200,7 @@ test('神魔岛：100级上限、二转、龙宫副本', () => {
     assert.equal(JY.CLASSES[k].skills[4].unlock, 55);
   }
   const save = E.migrateSave({ v: 6, cls: 'warrior', lv: 50, stage: 60, maxStage: 60, adv: 'w-a' });
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   assert.equal(E.gainExp(save, E.expNeed(50)), 1);
   assert.equal(save.lv, 51);
   save.adv2 = 'w2-a';
@@ -237,7 +237,7 @@ test('异次元裂缝：1-4只数码怪兽、数码图鉴加成', () => {
 
 test('双神器：专武特效、定海神针线索链与试炼', () => {
   const save = E.migrateSave({ v: 7, cls: 'mage', lv: 60, stage: 60, maxStage: 60, gold: 999999 });
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   const art = E.makeArtifact(save, 'mage');
   assert.equal(art.name, '烛龙杖');
   assert.equal(art.rarity, 5);
@@ -295,8 +295,8 @@ test('宠物升星与等级上限挂钩', () => {
   assert.equal(E.activePet(save).star, 3);
 });
 
-test('皮肤衣橱：8套、收集加成、解锁条件', () => {
-  assert.equal(JY.SKINS.length, 8);
+test('皮肤衣橱：12套、收集加成、解锁条件', () => {
+  assert.equal(JY.SKINS.length, 12);
   const save = E.migrateSave({ v: 7, cls: 'archer', lv: 30, stage: 30, maxStage: 30 });
   save.skins = { coral: 1, ice: 1 }; save.skin = 'coral';
   assert.equal(E.heroSprite(save), 'skin-coral-archer');
@@ -311,7 +311,7 @@ test('皮肤衣橱：8套、收集加成、解锁条件', () => {
 test('二周目：龙珠、神龟、周目切换与仙力反哺', () => {
   assert.equal(JY.ORBS.length, 5);
   const save = E.migrateSave({ v: 8, cls: 'warrior', lv: 80, stage: 60, maxStage: 60 });
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   assert.equal(E.turtleSquad(save).length, 3);
   const heaven = E.monsterFor(5, () => 0.5, 2);
   const normal = E.monsterFor(5, () => 0.5, 1);
@@ -368,7 +368,7 @@ test('天赋点与转职修正进入总属性', () => {
   assert.equal(JY.TALENTS.length, 8);
 });
 
-test('强化 +15：成功率递减、材料成本、失败不碎', () => {
+test('强化 +20：成功率递减、材料成本、失败不碎', () => {
   const item = E.rollLoot(30, seeded(5));
   item.enh = 0;
   assert.equal(E.enhanceRate(item), 1);
@@ -378,11 +378,11 @@ test('强化 +15：成功率递减、材料成本、失败不碎', () => {
   assert.ok(E.enhanceRate(item) < 0.7);
   assert.ok(E.enhanceCost(item) > cost0 * 10);
   // 失败只扣材料：enh 不变
-  const failItem = { ...item, enh: 14 };
+  const failItem = { ...item, enh: 19 };
   assert.equal(E.tryEnhance(failItem, () => 0.99), false);
-  assert.equal(failItem.enh, 14);
+  assert.equal(failItem.enh, 19);
   assert.equal(E.tryEnhance(failItem, () => 0), true);
-  assert.equal(failItem.enh, 15);
+  assert.equal(failItem.enh, 20);
   assert.equal(E.tryEnhance(failItem, () => 0), false); // 已满级
   assert.equal(E.enhanceRate(failItem), 0);
   const score = E.gearScore({ ...item, enh: 0 });
@@ -433,7 +433,7 @@ test('存档迁移 v1 → v9：字段补全、老装备推断套装、不崩', (
     auto: true, speed: 2, kills: 321
   };
   const save = E.migrateSave(old);
-  assert.equal(save.v, 9);
+  assert.equal(save.v, 13);
   assert.equal(save.cls, 'mage'); assert.equal(save.lv, 8); assert.equal(save.kills, 321);
   assert.equal(save.gear.weapon.set, 1); // Lv12 装备推断第 2 区域套装
   assert.equal(save.bag[0].set, 0);
@@ -445,7 +445,7 @@ test('存档迁移 v1 → v9：字段补全、老装备推断套装、不崩', (
   const st = E.totalStats(save);
   assert.ok(st.atk > 0 && st.hp > 0);
   // 空/坏存档不崩
-  assert.equal(E.migrateSave(null).v, 9);
+  assert.equal(E.migrateSave(null).v, 13);
   assert.equal(E.migrateSave('junk').cls, null);
   assert.equal(E.migrateSave({}).bag.length, 0);
 });

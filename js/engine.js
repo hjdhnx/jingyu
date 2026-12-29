@@ -84,6 +84,17 @@
     if (dex2N) add({ skillPct: dex2N * 0.5 }, 1); // 数码图鉴加成
     var dexN = Object.keys(save.dex || {}).length;
     if (dexN) add({ atkPct: dexN * 0.25, hpPct: dexN * 0.25 }, 1); // 图鉴收集加成
+    var dex4N = Object.keys(save.dex4||{}).length;
+    if (dex4N) add({spdPct: dex4N*0.75},1);
+    var gaN = Object.keys(save.gearArtifacts||{}).length;
+    (JY.GEAR_ARTIFACTS||[]).forEach(function(a){ if((save.gearArtifacts||{})[a.id]) add(a.mods,1); });
+    if (gaN>=2) add({atkPct:5,hpPct:5},1);
+    if (gaN>=4) add({skillPct:10,critDmg:20},1);
+    if (save.mastery) add({atkPct:save.mastery*0.5,hpPct:save.mastery*0.5,defPct:save.mastery*0.5,skillPct:save.mastery*0.25},1);
+    if (save.lv>=85) add({atkPct:5},1);
+    if (save.lv>=90) add({hpPct:5},1);
+    if (save.lv>=95) add({crit:3,critDmg:10},1);
+    if (save.lv>=100) add({skillPct:15},1);
     var counts = E.setCounts(save);
     counts.forEach(function (n, i) {
       if (n >= 2) add(JY.SETS[i].two, 1);
@@ -270,13 +281,13 @@
   };
 
   // 强化：+15 上限，金币+强化石，成功率随等级下降，失败只扣材料不碎不掉级
-  E.MAX_ENH = 15;
+  E.MAX_ENH = 20;
   E.enhanceCost = function (item) {
     return Math.round((16 + item.lv * 6) * Math.pow(1.05, item.lv) * Math.pow(1.62, item.enh));
   };
   E.enhanceStoneCost = function (item) { return 2 + item.enh; };
   E.enhanceRate = function (item) {
-    var rates = [1, 1, 1, 1, 1, 0.92, 0.87, 0.82, 0.76, 0.7, 0.62, 0.55, 0.48, 0.42, 0.36];
+    var rates = [1, 1, 1, 1, 1, 0.92, 0.87, 0.82, 0.76, 0.7, 0.62, 0.55, 0.48, 0.42, 0.36, 0.30, 0.25, 0.20, 0.16, 0.12];
     return item.enh >= E.MAX_ENH ? 0 : rates[item.enh];
   };
   // 执行一次强化（调用方先扣材料）；返回是否成功
@@ -750,9 +761,15 @@
     return fresh;
   };
 
+  E.weekKey = function(d){ d=d||new Date(); var day=(d.getDay()+6)%7; var mon=new Date(d); mon.setDate(d.getDate()-day); return mon.toISOString().slice(0,10); };
+  E.weeklyQuests = function(save){ var wk=E.weekKey(); if(!save.weekly||save.weekly.week!==wk) save.weekly={week:wk,prog:{},claimed:{}};
+    return JY.WEEKLY_QUESTS.filter(function(q){ return !q.unlock || (q.unlock==='dungeon'&&save.maxStage>=30) || (q.unlock==='moyu'&&save.lv>=100); }).slice(0,3); };
+  E.weeklyProgress = function(save,id,n){ E.weeklyQuests(save); save.weekly.prog[id]=(save.weekly.prog[id]||0)+(n||1); };
+  E.moyuBossLayer = function(layer){ return layer%10===0; };
+  E.petSkill = function(save){ var pet=E.activePet(save); if(!pet) return null; return (save.pet.evolved||{})[pet.def.id] ? JY.PET_SKILLS[pet.def.id] : null; };
   E.defaultSave = function () {
     return {
-      v: 9, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
+      v: 13, cls: null, lv: 1, exp: 0, gold: 80, stones: 0,
       stage: 1, maxStage: 1, cleared: false, endlessBest: 0,
       gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
       bag: [], auto: true, speed: 1, kills: 0,
@@ -764,7 +781,7 @@
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
       shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0, skins: {}, skin: null, silk: 0, loop: { tier: 0, marks: 0 }, moyu: { layer: 1, best: 0 }, shardGift: 0,
       orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
-      seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
+      seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0, dex4: {}, tide: 0, gearArtifacts: {}, weekly: {week:'',prog:{},claimed:{}}, mastery: 0, immortalTalents: {}
     };
   };
 
@@ -774,7 +791,7 @@
     if (!raw || typeof raw !== 'object') return save;
     var k;
     for (k in save) if (raw[k] !== undefined) save[k] = raw[k];
-    save.v = 9;
+    save.v = 13;
     if (!save.gear || typeof save.gear !== 'object') save.gear = E.defaultSave().gear;
     ['weapon', 'helm', 'armor', 'boots', 'charm'].forEach(function (slot) {
       if (save.gear[slot] === undefined) save.gear[slot] = null;
@@ -825,6 +842,13 @@
     if (save.sound === undefined) save.sound = true;
     if (save.lockStage === undefined) save.lockStage = false;
     if (!save.lastSeen) save.lastSeen = Date.now();
+    if (!save.dex4||typeof save.dex4!=='object') save.dex4={};
+    save.tide = save.tide||0;
+    if (!save.gearArtifacts||typeof save.gearArtifacts!=='object') save.gearArtifacts={};
+    if (!save.weekly||typeof save.weekly!=='object') save.weekly={week:'',prog:{},claimed:{}};
+    save.mastery = save.mastery||0;
+    if (!save.immortalTalents||typeof save.immortalTalents!=='object') save.immortalTalents={};
+    if (save.pet && !save.pet.evolved) save.pet.evolved={};
     // 老装备补套装归属（按装备等级推断区域），强化封顶 +15
     function fixItem(item) {
       if (!item) return item;

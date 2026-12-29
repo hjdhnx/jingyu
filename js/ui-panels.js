@@ -31,7 +31,7 @@
           return '<button class="adv-card" data-adv2="' + a.id + '"><b>' + a.name + '</b><span>' + a.desc + '</span></button>';
         }).join('') + '</div>';
       } else {
-        html += '<div class="adv-cur"><b>' + adv2.name + '</b><span>' + adv2.desc + '</span></div>';
+        html += '<div class="adv-cur"><b>' + adv2.name + '</b><span>' + adv2.desc + '</span><button id="jy-adv2-reset">重置二转（30珍珠）</button></div>';
       }
       var pts = E.talentPoints(save), spent = E.talentSpent(save);
       html += '<h4 style="margin-top:12px">天赋（可用 ' + (pts - spent) + ' / ' + pts + ' 点）' +
@@ -44,7 +44,9 @@
           (lv >= 5 || pts - spent <= 0 ? ' disabled' : '') + '><b>' + t.name + '</b>' +
           '<span>' + t.desc + '</span><span class="pips">' + pips + '</span></button>';
       });
-      html += '</div>';
+      html += '</div><div class="dex-tip">🌟 天赋精通 ' + (save.mastery||0) + ' 层（天赋全满后溢出点投入，每层攻/血/防+0.5% 技能+0.25%）' +
+        (pts-spent>0 && spent>=40 ? ' <button id="jy-mastery">投入1点精通</button>' : '') + '</div>' +
+        '<div class="dex-tip">☁️ 仙阶天赋：85级攻+5% / 90级血+5% / 95级暴击+3%暴伤+10% / 100级技能+15%（当前Lv'+save.lv+'）</div>';
       // 套装进度
       var counts = E.setCounts(save);
       var setHtml = counts.map(function (n, i) {
@@ -96,10 +98,14 @@
           ctx.persist(); ctx.refresh();
         });
       });
+      var a2r = el.querySelector('#jy-adv2-reset');
+      if (a2r) { var arm2=false; a2r.addEventListener('click', function(){ if(!arm2){arm2=true;a2r.textContent='再点确认花30珍珠重置二转';return;} if(save.pearls<30){ctx.log('珍珠不足30');return;} save.pearls-=30; save.adv2=null; ctx.log('已重置二转，请重选分支'); ctx.persist(); ctx.refresh(); }); }
+      var mb2 = el.querySelector('#jy-mastery');
+      if (mb2) mb2.addEventListener('click', function(){ save.mastery=(save.mastery||0)+1; ctx.log('精通+1层'); ctx.persist(); ctx.refresh(); });
       var tr = el.querySelector('#jy-talent-reset');
       if (tr) tr.addEventListener('click', function () {
-        save.talents = {};
-        ctx.log('天赋已重置');
+        save.talents = {}; save.mastery = 0;
+        ctx.log('天赋已重置（精通退还）');
         ctx.persist(); ctx.refresh();
       });
     },
@@ -277,7 +283,15 @@
         (claimed ? '<button disabled>已领取</button>'
           : '<button data-quest="' + q.id + '"' + (done ? '' : ' disabled') + '>领取</button>') + '</div>';
     });
+    html += '</div><h4>📅 每周悬赏（周一刷新）</h4><div class="quests">';
+    E.weeklyQuests(save).forEach(function(q){ var prog=Math.min(q.need, save.weekly.prog[q.id]||0); var claimed=save.weekly.claimed[q.id];
+      html += '<div class="quest"><div class="grow"><b>'+q.name+'</b><span>'+q.desc+'（'+prog+'/'+q.need+'）奖励 珍珠+'+q.pearls+(q.tide?' 潮晶+'+q.tide:'')+(q.silk?' 霓裳+'+q.silk:'')+'</span></div>' +
+      (claimed?'<button disabled>已领取</button>':'<button data-weekly="'+q.id+'"'+(prog>=q.need?'':' disabled')+'>领取</button>')+'</div>'; });
     el.innerHTML = html + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-weekly]'), function(btn){ btn.addEventListener('click', function(){
+      var q=null; JY.WEEKLY_QUESTS.forEach(function(x){ if(x.id===btn.getAttribute('data-weekly')) q=x; });
+      if(!q||save.weekly.claimed[q.id]) return; save.weekly.claimed[q.id]=1; save.pearls+=q.pearls; save.tide=(save.tide||0)+(q.tide||0); save.silk=(save.silk||0)+(q.silk||0);
+      ctx.log('周悬赏完成：珍珠+'+q.pearls); ctx.persist(); ctx.refresh(); }); });
     var signBtn = el.querySelector('[data-signin]');
     if (signBtn) signBtn.addEventListener('click', function () {
       var r = E.claimSignin(save, today, ctx.yesterday());
@@ -396,7 +410,21 @@
           '<span>' + JY.DRAGON_SPECIES[k][0] + '</span><i>×' + save.dex3[k] + '</i></button>'
         : '<button class="dex-cell locked" data-dex3="' + k + '"><span class="dex-q">?</span><span>???</span></button>';
     });
+    var got4 = JY.GUIXU.filter(function(g){ return save.dex4 && save.dex4[g.name]; }).length;
+    html += '</div><h4 style="margin-top:12px">🌊 归墟异兽图鉴（' + got4 + ' / 8）· 潮晶 ' + (save.tide||0) + '</h4>' +
+      '<div class="dex-tip">深渊/魔域/龙宫击杀归墟异兽点亮，每种攻速+0.75%集齐+6%，掉潮晶换神器</div><div class="dex">';
+    JY.GUIXU.forEach(function(g){ var seen=save.dex4&&save.dex4[g.name];
+      html += seen ? '<button class="dex-cell">'+spriteImg(g.sprite,'dex-img')+'<span>'+g.name+'</span><i>×'+save.dex4[g.name]+'</i></button>'
+        : '<button class="dex-cell locked"><span class="dex-q">?</span><span>???</span></button>'; });
+    html += '</div><h4 style="margin-top:12px">🔱 非武器神器（潮晶兑换，2件共鸣攻命+5%，4件技能+10%暴伤+20%）</h4>';
+    JY.GEAR_ARTIFACTS.forEach(function(a){ var has=(save.gearArtifacts||{})[a.id];
+      html += '<div class="quest"><div class="grow"><b>'+a.name+'</b><span>'+a.desc+'</span></div>' +
+      (has?'<button disabled>已拥有</button>':'<button data-gearart="'+a.id+'">潮晶'+a.cost+'兑换</button>')+'</div>'; });
     el.innerHTML = html + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-gearart]'), function(btn){ btn.addEventListener('click', function(){
+      var a=null; JY.GEAR_ARTIFACTS.forEach(function(x){ if(x.id===btn.getAttribute('data-gearart')) a=x; });
+      if(!a||(save.tide||0)<a.cost){ ctx.log('潮晶不足'); return; } save.tide-=a.cost; save.gearArtifacts[a.id]=1;
+      ctx.log('🔱 获得神器 '+a.name); ctx.persist(); ctx.refresh(); }); });
     Array.prototype.forEach.call(el.querySelectorAll('[data-dex3]'), function (btn) {
       btn.addEventListener('click', function () {
         var k = btn.getAttribute('data-dex3');

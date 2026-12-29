@@ -350,7 +350,7 @@
       B.mons = E.moyuSquad(save, save.moyu.layer).map(function (mm) { mm.moyu = true; return { m: mm, hp: mm.hp, timer: 0 }; });
       B.focus = 0; B.mons.forEach(function (x, i) { if (x.m.role === 'healer') B.focus = i; });
       syncFocus(); B.petMax = petMaxHp(); B.petHp = B.petMax;
-      log('👹 进入无尽魔域第' + save.moyu.layer + '层！小队配合，集火 ' + B.monster.name);
+      log('👹 进入无尽魔域第' + save.moyu.layer + '层' + (E.moyuBossLayer(save.moyu.layer)?'（魔王层！）':'') + '！小队配合，集火 ' + B.monster.name); if(E.petSkill(save)) log('🌟 伙伴超进化技能：'+E.petSkill(save));
       renderMonster(); renderControls();
     },
     onLoop: function () {
@@ -486,7 +486,8 @@
     if (!B.mons) { onWin(); return true; }
     B.mons[B.focus].hp = 0;
     var down = B.monster;
-    save.kills++;
+    save.kills++; E.weeklyProgress(save,'wkills',1);
+    if (Math.random()<0.08) { var gx=JY.GUIXU[Math.floor(Math.random()*8)]; if(!save.dex4[gx.name]){save.dex4[gx.name]=1; save.tide=(save.tide||0)+5; gearTip('🌊 归墟图鉴点亮「'+gx.name+'」潮晶+5','ok');} else {save.dex4[gx.name]++; save.tide=(save.tide||0)+1;} E.weeklyProgress(save,'wguixu',1); }
     if (down.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
     if (JY.DRAGON_SPECIES[down.sprite] || down.sprite === 'mon-dragonking') dailyProg('dragon', 1);
     if (JY.DRAGON_SPECIES[down.sprite]) {
@@ -1224,7 +1225,7 @@
       else log('魔域今日奖励已达上限（10层），继续冲层只计最高层');
       log('👹 魔域第' + save.moyu.layer + '层通关！珍珠+5 伙伴碎片+2，下一层更强');
       gearTip('👹 无尽魔域 ' + save.moyu.layer + ' 层通关！最高 ' + save.moyu.best + ' 层', 'ok');
-      save.moyu.layer++; B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3); renderHeroHp();
+      E.weeklyProgress(save,'wmoyu',1); save.tide=(save.tide||0)+4; if(E.moyuBossLayer(save.moyu.layer)){save.pearls+=30; save.tide+=10; log('👑 魔王层首通里程碑：珍珠+30 潮晶+10');} save.moyu.layer++; B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3); renderHeroHp();
     }
     if (inDungeon || inRift || inTrial || inTurtle) {
       // 副本/秘境/试炼内不推进关卡
