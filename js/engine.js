@@ -537,7 +537,7 @@
     return save.dungeon;
   };
   E.dungeonWave = function (save, idx, today) {
-    var base = E.monsterFor(Math.max(JY.DUNGEON.unlockStage, save.maxStage), function () { return 0.5; });
+    var base = E.monsterFor(Math.min(65, Math.max(JY.DUNGEON.unlockStage, save.maxStage)), function () { return 0.5; }); // 深渊层数不再无限抬高龙宫难度
     var waveMult = 1 + idx * 0.35;
     var roleStat = {
       tank: { hp: 3.2, atk: 0.7, spd: 0.75 },
@@ -643,7 +643,7 @@
     return save.skin ? 'skin-' + save.skin + '-' + save.cls : JY.CLASSES[save.cls].sprite;
   };
   E.turtleSquad = function (save) {
-    var base = E.monsterFor(Math.max(50, save.maxStage), function () { return 0.5; });
+    var base = E.monsterFor(Math.min(60, Math.max(50, save.maxStage)), function () { return 0.5; });
     var defs = [
       { name: '云鹤仙使', sprite: 'heaven-crane', role: 'healer', hp: 1.4, atk: 0.6 },
       { name: '通天神龟', sprite: 'heaven-turtle', role: 'boss', hp: 5.5, atk: 1.6 },

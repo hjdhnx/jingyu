@@ -243,7 +243,7 @@
       '<button id="jy-reset">重置存档</button></div>' +
       '<div id="jy-modal"></div>';
     ['who', 'lv', 'exp', 'gold', 'stones', 'pearls', 'arena', 'log', 'loot', 'energy', 'skills', 'auto',
-     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
+     'speed', 'sound', 'lock', 'dnd', 'dexbtn', 'retreat', 'kills', 'buff', 'stats', 'gear', 'enhance', 'bag', 'daily', 'pet', 'skin', 'dungeon', 'growth', 'dex', 'ach', 'reset', 'modal',
      'decomp-low', 'equip-best', 'autosell', 'power']
       .forEach(function (id) { el[id] = document.getElementById('jy-' + id); });
 
@@ -282,6 +282,11 @@
     el.lock.addEventListener('click', function () {
       save.lockStage = !save.lockStage; persist(); renderControls();
       log(save.lockStage ? '已锁定当前关卡刷怪（胜利不前进）' : '已解锁关卡推进');
+    });
+    el.retreat.addEventListener('click', function () {
+      B.mons = null; B.dungeonIdx = -1;
+      log('🏳️ 撤退回海面（副本次数不返还，可用挑战券再进）');
+      B.heroHp = stats().hp; persist(); spawnMonster(); renderPanels(); renderHeroHp(); renderControls();
     });
     el.dexbtn.addEventListener('click', function () {
       if (el.dex) {
@@ -388,6 +393,7 @@
   }
   function renderControls() {
     renderDnd();
+    if (el.retreat) el.retreat.style.display = (B && (B.mons || B.dungeonIdx >= 0)) ? '' : 'none';
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
     el.speed.textContent = save.speed + '倍速' + (devSpeed ? '⚡' : '');
