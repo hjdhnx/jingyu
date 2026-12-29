@@ -1152,7 +1152,7 @@
     }
     // 掉装保底：连续 lootPity 杀没掉装备，下一杀必掉，避免后期长时间断档
     var pity = B.noLoot >= JY.BALANCE.lootPity;
-    if (pity || Math.random() < E.lootChance(save.stage, m.boss, m.elite)) {
+    if (pity || Math.random() < E.lootChance(save.stage, m.boss, m.elite, save)) {
       B.noLoot = 0;
       var item = E.rollLoot(save.stage + (m.boss ? 1 : 0));
       if (item.rarity === 4) save.stats.legendaries++;

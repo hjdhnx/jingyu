@@ -248,11 +248,17 @@
   };
 
   // 精英/Boss 必掉；普通怪掉率随关卡涨到 lootMax，另有保底（见 UI/sim 的 pity 计数）
-  E.lootChance = function (stage, boss, elite) {
-    if (boss || elite) return 1;
+  E.lootChance = function (stage, boss, elite, save) {
+    // 等级差距惩罚：远低于最高关刷低关，爆率大幅降低（差50关起衰减，差200关只剩10%）
+    var gapMult = 1;
+    if (save && save.maxStage) {
+      var gap = save.maxStage - stage;
+      if (gap > 50) gapMult = Math.max(0.1, 1 - (gap - 50) / 150 * 0.9);
+    }
+    if (boss || elite) return gapMult;
     var bal = B();
     var bonus = (E.abyssAffix(stage) || {}).id === 'frenzy' ? 0.15 : 0;
-    return Math.min(0.65, Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage) + bonus);
+    return Math.min(0.65, Math.min(bal.lootMax, bal.lootBase + stage * bal.lootPerStage) + bonus) * gapMult;
   };
   E.sellPrice = function (item) {
     return Math.round((6 + item.lv * 3) * Math.pow(1.045, item.lv) *
