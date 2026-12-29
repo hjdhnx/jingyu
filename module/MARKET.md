@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.0.0（versionCode 31）
+- 版本：2.0.1（versionCode 32）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.0.0/jingyu-v2.0.0-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.0.1/jingyu-v2.0.1-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.0.1：修复龙宫全灭后不进下一波。
 v2.0.0《轮回》：仙阶81-100、无尽魔域小队冲层、轮回15档难度（普通→混沌5）。
 v1.8.8：修复龙宫小队怪倒下后战斗卡住不动。
 v1.8.7：龙宫基准抬至75关、怪物攻击翻倍，满级实力+运气挑战。

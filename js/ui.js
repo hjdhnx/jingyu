@@ -831,7 +831,9 @@
   function tick() {
     var steps = devSpeed ? save.speed : 1;
     for (var i = 0; i < steps; i++) {
-      if (!B || B.over || !save.cls || JY.Panels.isModalOpen()) return;
+      if (!B || B.over || !save.cls) return;
+      if (B.respawnAt && Date.now() >= B.respawnAt) { B.respawnAt = 0; spawnMonster(); }
+      if (JY.Panels.isModalOpen()) return;
       tickStep();
     }
   }
