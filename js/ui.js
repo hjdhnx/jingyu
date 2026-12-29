@@ -507,7 +507,7 @@
       }
     }
     if (JY.DIGI_SPECIES[down.sprite] && Math.random() < 0.15) {
-      save.tickets = (save.tickets || 0) + 1;
+      save.tickets = (save.tickets || 0) + 1; renderControls();
       gearTip('🎫 数码怪兽掉落龙宫挑战券 ×1（现有 ' + save.tickets + ' 张）', 'ok');
     }
     if (JY.DIGI_SPECIES[down.sprite]) {
@@ -1107,7 +1107,7 @@
     if ((m.boss && Math.random() < 0.5) || m.golden) { save.petShards = (save.petShards||0)+1; log('伙伴碎片+1'); }
     // 副本挑战券：普通怪 1.5% 掉落（副本/秘境内不掉普通券，数码怪在 monDownCheck 高概率掉）
     if (typeof m.dungeonIdx !== 'number' && !m.rift && Math.random() < 0.015) {
-      save.tickets = (save.tickets || 0) + 1;
+      save.tickets = (save.tickets || 0) + 1; renderControls();
       gearTip('🎫 掉落龙宫挑战券 ×1（现有 ' + save.tickets + ' 张，副本次数用完可用券继续打）', 'ok');
       log('🎫 掉落龙宫挑战券！现有 ' + save.tickets + ' 张');
     }
