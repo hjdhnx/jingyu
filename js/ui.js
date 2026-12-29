@@ -45,12 +45,12 @@
   }
   function stats() { return E.totalStats(save); }
   function enterDungeon() {
-    B.respawnAt = 0;
     var st = E.dungeonState(save, panelCtx.today());
     if (save.maxStage < JY.DUNGEON.unlockStage || B.dungeonIdx >= 0) return;
     if (st.left > 0) st.left--;
     else if (save.tickets > 0) { save.tickets--; log('🎫 使用挑战券进入龙宫（剩余 ' + save.tickets + ' 张）'); }
-    else return;
+    else { log('🎫 今日龙宫次数用完且无挑战券，打怪有几率掉券'); return; }
+    B.respawnAt = 0; renderControls();
     B.dungeonIdx = 0;
     B.heroHp = stats().hp; B.poisonT = 0;
     var pet = E.activePet(save);
