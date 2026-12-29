@@ -561,7 +561,7 @@
         filter: 'hue-rotate(-18deg) saturate(1.25)', boss: b.role === 'boss',
         elite: false, golden: false, endless: false, stage: base.stage,
         affixes: [], abyss: null, dungeonIdx: idx,
-        hp: Math.round(base.hp * 0.18 * rs.hp * waveMult),
+        hp: Math.round(base.hp * 0.22 * rs.hp * waveMult),
         atk: Math.round(base.atk * 0.55 * rs.atk * (1 + idx * 0.12)),
         def: base.def, exp: Math.round(base.exp * 1.2), gold: Math.round(base.gold * 1.2),
         spd: rs.spd, dmgTakenMult: 1
@@ -591,7 +591,7 @@
         zone: '异次元海域·裂缝秘境', filter: 'hue-rotate(60deg) saturate(1.4)',
         boss: false, elite: true, golden: false, endless: false, stage: stage,
         affixes: [], abyss: null, rift: true,
-        hp: Math.round(base.hp * 0.18 * rs.hp), atk: Math.round(base.atk * 0.55 * rs.atk),
+        hp: Math.round(base.hp * 0.22 * rs.hp), atk: Math.round(base.atk * 0.55 * rs.atk),
         def: base.def, exp: Math.round(base.exp * 2), gold: Math.round(base.gold * 2),
         spd: rs.spd, dmgTakenMult: 1
       });
