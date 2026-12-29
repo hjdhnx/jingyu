@@ -137,7 +137,7 @@
       var unlocked = E.petUnlocked(save, pet);
       var lv = Math.max(1, (save.pet.lv || {})[pet.id] || 1);
       var star = Math.max(1, (save.pet.star || {})[pet.id] || 1);
-      var maxLv = E.petMaxLv(star);
+      var evolved = !!(save.pet.evolved||{})[pet.id]; var maxLv = evolved ? 100 : E.petMaxLv(star);
       var active = save.pet.id === pet.id;
       html += '<div class="pet' + (active ? ' active' : '') + (unlocked ? '' : ' locked') + '">' +
         (unlocked ? spriteImg(pet.sprite, 'pet-img') : '<span class="dex-q">?</span>') +
@@ -146,7 +146,7 @@
         (unlocked ? '<span class="pet-btns">' +
           (active ? '<button disabled>出战中</button>' : '<button data-pet="' + pet.id + '">出战</button>') +
           (lv >= maxLv
-            ? (star >= 5 ? '<button disabled>满星满级</button>'
+            ? (star >= 5 && !evolved ? '<button data-petevo="' + pet.id + '">🌟超进化 150珍珠+60碎片（上限→100+专属技能）</button>' : star >= 5 && evolved && lv >= 100 ? '<button disabled>超进化满级</button>'
               : '<button data-petstar="' + pet.id + '">升' + (star + 1) + '星 ' + E.petStarCost(star).pearls + '珍珠+' + E.petStarCost(star).shards + '碎片（上限→' + E.petMaxLv(star + 1) + '）</button>')
             : '<button data-petup="' + pet.id + '">升级 ' + E.petUpgradeCost(lv).pearls + '珍珠+' + E.petUpgradeCost(lv).gold + '金币</button>') +
           '</span>' : '') + '</div>';
@@ -173,6 +173,17 @@
         ctx.log('⭐ 伙伴升到 ' + (star + 1) + ' 星！等级上限 ' + E.petMaxLv(star + 1));
         ctx.persist(); ctx.refresh();
         if (ctx.onPetChange) ctx.onPetChange();
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-petevo]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-petevo');
+        if (save.pearls < 150 || (save.petShards || 0) < 60) { ctx.log('超进化材料不足：需150珍珠+60碎片'); return; }
+        save.pearls -= 150; save.petShards -= 60;
+        if (!save.pet.evolved) save.pet.evolved = {};
+        save.pet.evolved[id] = true;
+        ctx.log('🌟 伙伴超进化！等级上限100，解锁专属技能');
+        ctx.persist(); ctx.refresh();
       });
     });
     Array.prototype.forEach.call(el.querySelectorAll('[data-petup]'), function (btn) {
