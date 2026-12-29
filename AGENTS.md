@@ -54,3 +54,6 @@
 ## 分离构建铁律（2026-12-29 主人定）
 - VPM 构建一律分离文件：game.html 骨架 + style.css + js/*.js + img/*.webp 原样打包，禁止美术 base64 内嵌拼单 HTML。
 - build-game-html 组装分离目录；build-assets-data 仅空间版 build-widget 用。冒烟真实加载分离目录验证相对路径。
+
+## 单一源码铁律（2026-12-30 主人定）
+鲸语只维护一份 React 源码，构建静态产物（html/css/js/img 分离）同时供空间版与 VPM 版；禁止再维护第二套 UI 实现，禁止人工双边同步。存档仅适配层不同。发版核对包内目录与空间产物一致。

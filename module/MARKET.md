@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.4.1（versionCode 69）
+- 版本：2.4.2（versionCode 70）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.4.1/jingyu-v2.4.1-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.4.2/jingyu-v2.4.2-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.4.2：React单源码构建产物。
 v2.4.1：单源码双产物架构。
 v2.4.0：VPM与空间版功能补齐一致。
 v2.3.1：VPM宠物超进化按钮补齐。
