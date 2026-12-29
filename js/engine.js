@@ -478,6 +478,14 @@
     return { def: def, lv: Math.max(1, (save.pet.lv || {})[def.id] || 1),
       star: Math.max(1, (save.pet.star || {})[def.id] || 1) };
   };
+  E.fmtNum = function (n) {
+    n = Number(n) || 0;
+    var units = [[1e15,'P'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e4,'万']];
+    for (var i = 0; i < units.length; i++) {
+      if (Math.abs(n) >= units[i][0]) return (n / units[i][0]).toFixed(2) + units[i][1];
+    }
+    return String(Math.round(n));
+  };
   E.loopTier = function (save) { return (save.loop && save.loop.tier) || 0; };
   E.loopMult = function (save) { return Math.pow(1.35, E.loopTier(save)); }; // 每轮回怪物+35%
   E.moyuSquad = function (save, layer) {

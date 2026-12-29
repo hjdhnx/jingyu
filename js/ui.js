@@ -180,7 +180,7 @@
     return '<span class="iname" style="color:' + r.color + '">' + item.name +
       (item.enh ? ' +' + item.enh : '') + '</span> <span class="istats">' + r.name +
       ' · ' + JY.SLOTS[item.slot].name + ' Lv' + item.lv + ' · ' + JY.SETS[item.set].name +
-      ' · 战力' + E.gearScore(item) + '<br>' + fmtStats(item) +
+      ' · 战力' + E.fmtNum(E.gearScore(item)) + '<br>' + fmtStats(item) +
       (item.artifact ? '<br>✨' + JY.ARTIFACTS[item.artifact].desc : '') + '</span>';
   }
 
@@ -392,7 +392,7 @@
     el.lv.textContent = 'Lv' + save.lv + (save.lv >= JY.BALANCE.maxLv ? ' MAX' : '');
     el.exp.style.width = (save.lv >= JY.BALANCE.maxLv ? 100 :
       Math.min(100, save.exp / E.expNeed(save.lv) * 100)) + '%';
-    el.gold.textContent = '金币 ' + save.gold;
+    el.gold.textContent = '金币 ' + E.fmtNum(save.gold);
     el.stones.textContent = '强化石 ' + save.stones;
     if (el.pearls) el.pearls.textContent = '珍珠 ' + (save.pearls || 0);
     el.kills.textContent = '击杀 ' + save.kills;
@@ -565,7 +565,7 @@
     var bar = document.getElementById('jy-herohp'), num = document.getElementById('jy-heronum'), sh = document.getElementById('jy-shield');
     if (!bar) return;
     bar.style.width = Math.max(0, B.heroHp / st.hp * 100) + '%';
-    num.textContent = Math.max(0, Math.ceil(B.heroHp)) + ' / ' + st.hp;
+    num.textContent = E.fmtNum(Math.max(0, B.heroHp)) + ' / ' + E.fmtNum(st.hp);
     sh.textContent = B.shield > 0 ? '护盾 ' + Math.ceil(B.shield) :
       (B.poisonT > 0 ? '中毒中' : '');
   }
@@ -659,7 +659,7 @@
   function renderPanels() {
     var st = stats();
     renderBuff();
-    if (el.power) el.power.textContent = '· 战力 ' + E.powerScore(save);
+    if (el.power) el.power.textContent = '· 战力 ' + E.fmtNum(E.powerScore(save));
     el.stats.innerHTML = ['hp', 'atk', 'def', 'spd', 'crit', 'critDmg', 'lifesteal', 'dodge'].map(function (k) {
       var v = st[k];
       return '<div>' + JY.STAT_NAMES[k] + '<b>' + (k === 'spd' ? v.toFixed(2) : Math.round(v)) + '</b></div>';
@@ -815,7 +815,7 @@
     if (JY.Sound) JY.Sound.enhanceOk();
     persist(); renderTop(); renderPanels(); renderHeroHp();
     gearTip('<b>🔮 洗练对比</b><br><span style="color:#888">旧：' + fmtStats({ stats: oldStats }) + ' · 战力' + oldScore + '</span><br>' +
-      '<b>新：' + fmtStats(item) + ' · 战力' + E.gearScore(item) + '（' + (E.gearScore(item) - oldScore >= 0 ? '+' : '') + (E.gearScore(item) - oldScore) + '）</b>' +
+      '<b>新：' + fmtStats(item) + ' · 战力' + E.fmtNum(E.gearScore(item)) + '（' + (E.gearScore(item) - oldScore >= 0 ? '+' : '') + (E.gearScore(item) - oldScore) + '）</b>' +
       '<span class="enh-row"><button class="primary" data-wash="keep">保留新词条</button><button data-wash="revert">还原旧词条</button></span>', 'ok');
     el.enhance.querySelector('[data-wash="keep"]').addEventListener('click', function () { showEnhance(item, '已保留新词条', 'ok'); });
     el.enhance.querySelector('[data-wash="revert"]').addEventListener('click', function () {
