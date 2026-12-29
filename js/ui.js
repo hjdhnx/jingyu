@@ -45,6 +45,7 @@
   }
   function stats() { return E.totalStats(save); }
   function enterDungeon() {
+    B.respawnAt = 0;
     var st = E.dungeonState(save, panelCtx.today());
     if (save.maxStage < JY.DUNGEON.unlockStage || B.dungeonIdx >= 0) return;
     if (st.left > 0) st.left--;
@@ -95,6 +96,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function enterRift() {
+    B.respawnAt = 0;
     B.mons = E.riftSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
     B.focus = 0;
     B.mons.forEach(function (x, i) { if (x.m.role === 'healer') B.focus = i; });
@@ -335,6 +337,7 @@
     onEnterDungeon: function () { enterDungeon(); },
     onEnterMoyu: function () {
       if (B.mons || save.lv < 100) return;
+      B.respawnAt = 0;
       B.mons = E.moyuSquad(save, save.moyu.layer).map(function (mm) { mm.moyu = true; return { m: mm, hp: mm.hp, timer: 0 }; });
       B.focus = 0; B.mons.forEach(function (x, i) { if (x.m.role === 'healer') B.focus = i; });
       syncFocus(); B.petMax = petMaxHp(); B.petHp = B.petMax;
