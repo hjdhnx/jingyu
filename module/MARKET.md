@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.2.0（versionCode 65）
+- 版本：2.3.0（versionCode 66）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.2.0/jingyu-v2.2.0-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.3.0/jingyu-v2.3.0-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.3.0《每周悬赏》：周任务、天赋精通、二转重置、龙宫收紧。
 v2.2.0《宠物超进化》：100级上限专属技能、仙阶天赋、强化+20、魔王层。
 v2.1.1：大数值单位续排两位小数。
 v2.1.0《归墟潮汐》：归墟异兽图鉴、潮晶、非武器神器、新时装。
