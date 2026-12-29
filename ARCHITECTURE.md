@@ -10,3 +10,8 @@
 - CI 校验：两产物文件清单 diff、冒烟同脚本加载两边、版本号一致才发版。
 
 迁移步骤：1) 抽 SaveAdapter；2) 空间改静态托管仓库产物；3) 下线 React UI；4) 发版流程只改一处。
+
+## 新标准（2026-12-30）
+- 单一 React 源码，构建静态分离产物双供空间/VPM。
+- 旧原生 JS（js/、style.css、tools/build-widget.mjs、build-assets-data）为过渡遗留，React 源码导入仓库并 CI 切换后删除。
+- 发版：构建自检+冒烟+包目录核对+市场只留最新3版。
