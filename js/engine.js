@@ -5,7 +5,7 @@
   var E = JY.Engine = {};
   var B = function () { return JY.BALANCE; };
 
-  E.expNeed = function (lv) { return Math.round(12 * Math.pow(lv, 1.62)); };
+  E.expNeed = function (lv) { return lv >= 80 ? Math.round(20000 * Math.pow(1.18, lv - 80)) : Math.round(12 * Math.pow(lv, 1.62)); }; // 仙阶81-100陡增
 
   E.classStats = function (clsKey, lv) {
     var c = JY.CLASSES[clsKey], s = {}, k;
@@ -478,6 +478,21 @@
     return { def: def, lv: Math.max(1, (save.pet.lv || {})[def.id] || 1),
       star: Math.max(1, (save.pet.star || {})[def.id] || 1) };
   };
+  E.loopTier = function (save) { return (save.loop && save.loop.tier) || 0; };
+  E.loopMult = function (save) { return Math.pow(1.35, E.loopTier(save)); }; // 每轮回怪物+35%
+  E.moyuSquad = function (save, layer) {
+    var base = E.monsterFor(75 + Math.min(40, layer), function () { return 0.5; });
+    var roles = ['tank','dps','healer','assassin','boss'].slice(0, 3 + Math.min(2, Math.floor(layer / 10)));
+    var names = { tank:'魔域守卫', dps:'魔域狂战', healer:'魔域祭司', assassin:'魔域影刺', boss:'魔域魔王' };
+    var sprites = ['mon-xuanwu','mon-taotie','mon-jiuweihu','mon-seasnake','mon-dragonking'];
+    return roles.map(function (r, i) {
+      var rs = { tank:{hp:3.2,atk:0.7}, dps:{hp:1.3,atk:1.7}, healer:{hp:1.1,atk:0.5}, assassin:{hp:1.2,atk:1.35}, boss:{hp:4.5,atk:1.5} }[r];
+      return { name: names[r] + '·' + layer + '层', sprite: sprites[i], role: r, zone: '无尽魔域', affixes: [],
+        hp: Math.round(base.hp * 0.10 * rs.hp * Math.pow(1.12, layer) * E.loopMult(save)),
+        atk: Math.round(base.atk * 0.55 * rs.atk * Math.pow(1.08, layer) * E.loopMult(save)),
+        spd: 1, exp: Math.round(base.exp * 2), gold: Math.round(base.gold * 2), boss: r === 'boss', elite: true };
+    });
+  };
   E.petMaxLv = function (star) { return JY.PET_MAX_LV + (star - 1) * 10; }; // 升星抬上限：1星20→5星60
   E.petStarCost = function (star) { return [{pearls:15,shards:5},{pearls:30,shards:10},{pearls:60,shards:20},{pearls:100,shards:40}][star-1] || {pearls:100,shards:40}; };
   E.petUpgradeCost = function (lv) {
@@ -774,7 +789,7 @@
     if (!save.needle || typeof save.needle !== 'object') save.needle = { clues: [], done: false };
     if (!Array.isArray(save.needle.clues)) save.needle.clues = [];
     if (!save.dex3 || typeof save.dex3 !== 'object') save.dex3 = {};
-    save.petShards = save.petShards || 0;
+    save.petShards = save.petShards || 0; save.loop = save.loop || { tier: 0, marks: 0 }; save.moyu = save.moyu || { layer: 1, best: 0 };
     if (!save.shardGift && save.cls && (save.maxStage >= 30 || save.lv >= 30)) {
       save.shardGift = 1; save.petShards += 15; // 老玩家补发
     }

@@ -35,14 +35,14 @@ test('6 区域 × 10 关 = 60 关，剧情与套装齐全', () => {
   assert.ok(JY.ENDING.length >= 2);
 });
 
-test('升级曲线、连升与 80 级上限', () => {
+test('升级曲线、连升与 100 级上限', () => {
   const save = E.defaultSave(); save.cls = 'warrior';
   assert.ok(E.expNeed(2) > E.expNeed(1));
   const ups = E.gainExp(save, E.expNeed(1) + E.expNeed(2) + 5);
   assert.equal(ups, 2); assert.equal(save.lv, 3); assert.equal(save.exp, 5);
   save.lv = 79; save.exp = 0;
   E.gainExp(save, 1e9);
-  assert.equal(save.lv, 80); assert.equal(save.exp, 0);
+  assert.equal(save.lv, 100); assert.equal(save.exp, 0);
   assert.equal(E.gainExp(save, 1000), 0);
 });
 
@@ -192,8 +192,8 @@ test('深渊赛季词缀轮换、七日签到、伙伴觉醒', () => {
   assert.ok(E.petDamageMult(10) > E.petDamageMult(9) * 1.4);
 });
 
-test('神魔岛：80级上限、二转、龙宫副本', () => {
-  assert.equal(JY.BALANCE.maxLv, 80);
+test('神魔岛：100级上限、二转、龙宫副本', () => {
+  assert.equal(JY.BALANCE.maxLv, 100);
   for (const k in JY.CLASSES) {
     assert.equal(JY.CLASSES[k].adv2.length, 2);
     assert.equal(JY.CLASSES[k].skills.length, 5);

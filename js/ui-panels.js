@@ -317,6 +317,12 @@
       html += '<div class="dex-tip">🐢 五行龙珠集齐！<button data-turtle="1">挑战通天神龟（开启二周目）</button></div>';
     }
     el.innerHTML = html;
+    html += '<div class="dex-tip">👹 无尽魔域（100级解锁）：小队战冲层，最高 ' + (save.moyu ? save.moyu.best : 0) + ' 层 · 当前轮回：' + JY.LOOP_TIERS[E.loopTier(save)] + '（印记' + (save.loop ? save.loop.marks : 0) + '）</div>' +
+      '<button class="primary" data-moyu="1"' + (save.lv >= 100 ? '' : ' disabled') + '>👹 进入魔域第' + (save.moyu ? save.moyu.layer : 1) + '层</button>' +
+      '<button data-loop="1"' + (save.lv >= 100 && E.loopTier(save) < JY.LOOP_TIERS.length - 1 ? '' : ' disabled') + '>♻️ 开启轮回（' + (JY.LOOP_TIERS[E.loopTier(save) + 1] || '已满') + '，100级可用）</button>';
+    el.innerHTML = html;
+    var mb = el.querySelector('[data-moyu]'); if (mb) mb.addEventListener('click', function () { ctx.onEnterMoyu(); });
+    var lb = el.querySelector('[data-loop]'); if (lb) lb.addEventListener('click', function () { if (confirm('轮回将从1级重开（保留图鉴时装成就），确定？')) ctx.onLoop(); });
     var btn = el.querySelector('[data-dungeon]');
     if (btn) btn.addEventListener('click', function () { if (ctx.onEnterDungeon) ctx.onEnterDungeon(); });
     var ex = el.querySelector('[data-exchange]');

@@ -5,7 +5,7 @@
 
   // 数值旋钮（tools/sim.mjs 模拟调校：2 倍速约 6~9 小时通关 60 关）
   // 版本号与资料片名：每次发版与 module/module.json 同步更新，界面顶栏显示
-  JY.VERSION = '1.8.8';
+  JY.VERSION = '2.0.0';
   JY.EDITION = '瑶池仙宫·二周目';
   JY.BALANCE = {
     monHpBase: 60, monHpPerStage: 104, monHpPow: 1.35, monHpGrowth: 1.055,
@@ -14,7 +14,7 @@
     expBase: 1.3, expGrowth: 1.035, expPerStage: 0.46,
     goldBase: 6, goldGrowth: 1.045, goldPerStage: 2.2,
     lootBase: 0.18, lootPerStage: 0.005, lootMax: 0.50, lootPity: 6,
-    gearGrowth: 1.038, enhPerLv: 0.07, maxLv: 80, maxStage: 60, bagCap: 40
+    gearGrowth: 1.038, enhPerLv: 0.07, maxLv: 100, maxStage: 60, bagCap: 40
   };
 
   JY.CLASSES = {
@@ -353,6 +353,7 @@
       passive: { lifesteal: 0.3 }, desc: '吸血+0.3%/级' }
   ];
   JY.PET_MAX_LV = 20;
+  JY.LOOP_TIERS = ['普通','噩梦1','地狱1','地狱2','折磨1','折磨2','折磨3','炼狱1','炼狱2','炼狱3','炼狱4','混沌1','混沌2','混沌3','混沌4','混沌5'];
 
   // 每日悬赏池：每天随机 3 个，奖励珍珠/金币/强化石
   JY.QUESTS = [

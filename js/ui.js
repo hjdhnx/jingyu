@@ -137,6 +137,7 @@
     }
     B.mons = null;
     B.monster = E.monsterFor(save.stage, null, save.realm);
+    if (E.loopTier(save) > 0) { B.monster.hp = Math.round(B.monster.hp * E.loopMult(save)); B.monster.atk = Math.round(B.monster.atk * E.loopMult(save)); B.monster.exp = Math.round(B.monster.exp * Math.pow(1.5, E.loopTier(save))); B.monster.gold = Math.round(B.monster.gold * Math.pow(1.5, E.loopTier(save))); }
     if (B.monster.golden) log('✨ 黄金怪出现：' + B.monster.name + '！打倒它奖励 5 倍！');
     B.monHp = B.monster.hp; B.monTimer = 0; B.stun = 0; B.bossEnraged = false;
     renderArena(); renderMonster(); maybeStory();
@@ -332,6 +333,25 @@
     },
     onPetChange: function () { renderArena(); renderMonster(); },
     onEnterDungeon: function () { enterDungeon(); },
+    onEnterMoyu: function () {
+      if (B.mons || save.lv < 100) return;
+      B.mons = E.moyuSquad(save, save.moyu.layer).map(function (mm) { mm.moyu = true; return { m: mm, hp: mm.hp, timer: 0 }; });
+      B.focus = 0; B.mons.forEach(function (x, i) { if (x.m.role === 'healer') B.focus = i; });
+      syncFocus(); B.petMax = petMaxHp(); B.petHp = B.petMax;
+      log('👹 进入无尽魔域第' + save.moyu.layer + '层！小队配合，集火 ' + B.monster.name);
+      renderMonster(); renderControls();
+    },
+    onLoop: function () {
+      if (save.lv < 100 || E.loopTier(save) >= JY.LOOP_TIERS.length - 1) return;
+      save.loop.tier++; save.loop.marks++;
+      save.lv = 1; save.exp = 0; save.stage = 1; save.maxStage = 1; save.realm = 1;
+      save.ng = { unlocked: false, xianli: 0, homeStage: 1, homeMax: 1, stage: 1, maxStage: 1 };
+      save.moyu = { layer: 1, best: save.moyu.best };
+      B.mons = null; B.dungeonIdx = -1; B.heroHp = stats().hp;
+      gearTip('♻️ 轮回开启：' + JY.LOOP_TIERS[save.loop.tier] + '难度！怪物+35%，轮回印记全属性+5%', 'ok');
+      log('♻️ 轮回至「' + JY.LOOP_TIERS[save.loop.tier] + '」，从下界1级重新开始！');
+      persist(); spawnMonster(); renderAll();
+    },
     onEnterTrial: function () { enterTrial(); },
     onEnterTurtle: function () { enterTurtle(); },
     onSwitchRealm: function (to) {
@@ -1013,8 +1033,8 @@
     var expGain = Math.round(m.exp * (1 + mods.expGoldPct / 100));
     var goldGain = Math.round(m.gold * (1 + mods.expGoldPct / 100));
     save.kills++;
-    if (down.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
-    if (JY.DRAGON_SPECIES[down.sprite] || down.sprite === 'mon-dragonking') dailyProg('dragon', 1);
+    if (m.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
+    if (JY.DRAGON_SPECIES[m.sprite] || m.sprite === 'mon-dragonking') dailyProg('dragon', 1);
     dailyProg('kills');
     if (m.elite || m.boss) dailyProg('boss');
     if (m.golden) dailyProg('golden');
@@ -1111,12 +1131,20 @@
       }
     } else B.noLoot++;
     var inDungeon = typeof m.dungeonIdx === 'number';
+    var inMoyu = !!m.moyu;
     var inRift = !!m.rift;
     var inTrial = !!m.trial;
     var inTurtle = !!m.turtle;
-    if (inDungeon || inRift || inTrial || inTurtle) B.mons = null;
+    if (inDungeon || inRift || inTrial || inTurtle || inMoyu) B.mons = null;
     var wasFinalBoss = !inDungeon && save.stage === JY.BALANCE.maxStage && m.boss && !save.cleared;
     var advanced = false;
+    if (inMoyu) {
+      save.moyu.best = Math.max(save.moyu.best, save.moyu.layer);
+      save.pearls = (save.pearls || 0) + 5; save.petShards = (save.petShards || 0) + 2;
+      log('👹 魔域第' + save.moyu.layer + '层通关！珍珠+5 伙伴碎片+2，下一层更强');
+      gearTip('👹 无尽魔域 ' + save.moyu.layer + ' 层通关！最高 ' + save.moyu.best + ' 层', 'ok');
+      save.moyu.layer++; B.heroHp = Math.min(stats().hp, B.heroHp + stats().hp * 0.3); renderHeroHp();
+    }
     if (inDungeon || inRift || inTrial || inTurtle) {
       // 副本/秘境/试炼内不推进关卡
     } else if (save.lockStage && !wasFinalBoss) {
