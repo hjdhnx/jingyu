@@ -931,6 +931,7 @@
         if (B.stun <= 0) {
           var edmg = Math.round(B.monster.atk * 10);
           damageHero(edmg, true);
+          skillFx('dark'); if (JY.Sound) JY.Sound.ult();
           floater('hero', '💥暴走-' + E.fmtNum(edmg), 'hurt');
           log('💥 暴走命中！受到 ' + E.fmtNum(edmg) + ' 伤害');
           if (B.over) return;
@@ -977,6 +978,11 @@
       }
     }
     renderSkillState();
+  }
+  function skillFx(kind) {
+    var arena = document.querySelector('.arena'); if (!arena) return;
+    var fx = document.createElement('div'); fx.className = 'fx fx-' + kind;
+    arena.appendChild(fx); setTimeout(function () { fx.remove(); }, 600);
   }
   function canCast(sk) {
     return save.lv >= sk.unlock && (B.cds[sk.id] || 0) <= 0 && B.energy >= sk.cost;
@@ -1065,6 +1071,7 @@
     var st = stats(), mods = E.mods(save);
     log('释放「' + sk.name + '」');
     if (JY.Sound) { if (sk.ult) JY.Sound.ult(); else JY.Sound.skill(); }
+    skillFx(sk.ult ? 'light' : sk.healPct || sk.shieldPct ? 'heal' : sk.stun ? 'ice' : 'fire');
     if (sk.shieldPct) {
       B.shield = Math.min(stats().hp, B.shield + st.hp * sk.shieldPct / 100 * (1 + mods.shieldPct / 100));
       floater('hero', '护盾', 'heal');
