@@ -436,7 +436,6 @@
       el.needle.disabled = !!(B && B.needleCd > 0);
     }
     if (el.dungeonbtn) el.dungeonbtn.textContent = '🏰 龙宫·券' + (save.tickets || 0);
-    }
     el.auto.textContent = '自动技能 ' + (save.auto ? '开' : '关');
     el.auto.className = save.auto ? 'on' : '';
     el.speed.textContent = save.speed + '倍速' + (devSpeed ? '⚡' : '');
