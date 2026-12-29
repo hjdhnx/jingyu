@@ -453,7 +453,7 @@
       bubbles += '<span class="bubble" style="left:' + (6 + i * 14) + '%;bottom:-12px;width:' + sz + 'px;height:' + sz +
         'px;animation-duration:' + (5 + i) + 's;animation-delay:-' + i * 1.3 + 's"></span>';
     }
-    el.arena.innerHTML = '<div class="arena-bg" id="jy-arenabg" style="background-image:url(' + asset('bg-reef') + ')"></div>' + bubbles +
+    el.arena.innerHTML = '<img class="arena-bg" id="jy-arenabg" src="' + asset('bg-reef') + '" alt="">' + bubbles +
       '<div class="zone" id="jy-zone"></div><div class="combo" id="jy-combo"></div>' +
       '<div class="stagectl"><button id="jy-prev">‹</button><span id="jy-stage"></span><button id="jy-next">›</button></div>' +
       '<div class="fighter hero" id="jy-hero"><div>' + spriteImg(E.heroSprite(save), 'hero-img') + '</div>' +
