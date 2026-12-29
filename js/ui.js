@@ -462,7 +462,7 @@
       (E.activePet(save) ? '<div class="pet-fighter" id="jy-petfighter">' +
         spriteImg(E.activePet(save).def.sprite, 'pet-arena-img' + (E.activePet(save).lv >= 10 ? ' awakened' : '')) +
          '<div class="pet-name">' + E.activePet(save).def.name + ' ' + '★'.repeat(E.activePet(save).star) + (E.activePet(save).lv >= 10 ? '·觉醒' : '') + ' Lv' + E.activePet(save).lv +
-        (B && B.mons && B.petMax > 0 ? '<br>生命 ' + Math.max(0, Math.ceil(B.petHp)) + '/' + B.petMax : '') + '</div></div>' : '') +
+        (B && B.mons && B.petMax > 0 ? '<br>生命 ' + E.fmtNum(Math.max(0,B.petHp)) + '/' + E.fmtNum(B.petMax) : '') + '</div></div>' : '') +
       '<div class="fighter mon" id="jy-mon"></div>';
     el.hero = document.getElementById('jy-hero');
     document.getElementById('jy-prev').addEventListener('click', function () { gotoStage(save.stage - 1); });
@@ -584,7 +584,7 @@
     if (!bar) return;
     bar.style.width = Math.max(0, B.heroHp / st.hp * 100) + '%';
     num.textContent = E.fmtNum(Math.max(0, B.heroHp)) + ' / ' + E.fmtNum(st.hp);
-    sh.textContent = B.shield > 0 ? '护盾 ' + Math.ceil(B.shield) :
+    sh.textContent = B.shield > 0 ? '护盾 ' + E.fmtNum(B.shield) :
       (B.poisonT > 0 ? '中毒中' : '');
   }
   function renderCombo() {
@@ -604,7 +604,7 @@
     var bar = document.getElementById('jy-monhp'), num = document.getElementById('jy-monnum');
     if (!bar) return;
     bar.style.width = Math.max(0, B.monHp / B.monster.hp * 100) + '%';
-    num.textContent = Math.max(0, Math.ceil(B.monHp)) + ' / ' + B.monster.hp;
+    num.textContent = E.fmtNum(Math.max(0, B.monHp)) + ' / ' + E.fmtNum(B.monster.hp);
   }
   function log(msg) { if (el.log) el.log.textContent = msg; }
 
@@ -680,7 +680,7 @@
     if (el.power) el.power.textContent = '· 战力 ' + E.fmtNum(E.powerScore(save));
     el.stats.innerHTML = ['hp', 'atk', 'def', 'spd', 'crit', 'critDmg', 'lifesteal', 'dodge'].map(function (k) {
       var v = st[k];
-      return '<div>' + JY.STAT_NAMES[k] + '<b>' + (k === 'spd' ? v.toFixed(2) : Math.round(v)) + '</b></div>';
+      return '<div>' + JY.STAT_NAMES[k] + '<b>' + (k === 'spd' ? v.toFixed(2) : k === 'hp' || k === 'atk' ? E.fmtNum(v) : Math.round(v)) + '</b></div>';
     }).join('');
     el.gear.innerHTML = '';
     Object.keys(JY.SLOTS).forEach(function (slot) {
