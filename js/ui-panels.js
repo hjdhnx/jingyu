@@ -308,7 +308,7 @@
     html += '<div class="dex-tip">🔥 专武碎片 ' + (save.shards || 0) + '/10（龙宫通关20%掉专武/碎片+2，裂缝通关10%/碎片+1）' +
       (save.shards >= 10 ? ' <button data-exchange="1">兑换本职业专武</button>' : '') + '</div>' +
       '<div class="dex-tip">📜 定海神针线索 ' + needle.clues.length + '/3' +
-      (needle.done ? '（已获得定海神针）' : needle.clues.length >= 3
+      (needle.done ? '（已通关试炼，可再次试炼） <button data-trial="1">再次试炼</button>' : needle.clues.length >= 3
         ? ' 线索集齐！<button data-trial="1">参加定海神针试炼</button>'
         : '（深海奇遇：救小鲸/祭坛献祭/开沉船宝箱可得线索）') + '</div>';
       var orbN = JY.ORBS.filter(function (o) { return save.orbs && save.orbs[o.id]; }).length;

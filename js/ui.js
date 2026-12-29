@@ -689,6 +689,7 @@
       var dec = h('<button>分解+' + E.decomposeStones(item) + '石</button>');
       var sell = h('<button>卖' + E.sellPrice(item) + '</button>');
       eq.addEventListener('click', function () { equip(item); });
+      if (item.artifact) { dec.disabled = true; sell.disabled = true; dec.textContent = '🔥神器锁定'; sell.textContent = '不可卖'; }
       dec.addEventListener('click', function () { decompose(item); });
       sell.addEventListener('click', function () {
         save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
@@ -729,6 +730,7 @@
     persist(); renderTop(); renderPanels(); renderHeroHp();
   }
   function decompose(item) {
+    if (item.artifact) { gearTip('🔥 神器不可分解/出售，已锁定保护', 'warn'); return; }
     enhArmed = null; enhResult = null;
     save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
     var stones = E.decomposeStones(item);
@@ -1237,7 +1239,7 @@
       artifactDrop(0.1, 1);
     }
     if (inTrial) {
-      if (!save.needle.done) {
+      if (!save.needle.done || !Object.keys(save.gear).some(function(k){return save.gear[k]&&save.gear[k].artifact==='needle';}) && !save.bag.some(function(g){return g.artifact==='needle';})) {
         save.needle.done = true;
         var needle = E.makeArtifact(save, 'needle');
         save.bag.push(needle);

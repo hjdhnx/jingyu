@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.0.12（versionCode 43）
+- 版本：2.0.13（versionCode 44）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.0.12/jingyu-v2.0.12-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.0.13/jingyu-v2.0.13-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.0.13：神器锁定防误卖、定海试炼可重复、日志防跳。
 v2.0.12：日志条固定高度防屏幕跳动。
 v2.0.11：天界强度与收益、轮回装备等级重置强化减半。
 v2.0.10：二周目天界按60+关强度，不再秒怪。
