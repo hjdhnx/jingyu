@@ -445,8 +445,8 @@
     B.mons[B.focus].hp = 0;
     var down = B.monster;
     save.kills++;
-    if (m.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
-    if (JY.DRAGON_SPECIES[m.sprite] || m.sprite === 'mon-dragonking') dailyProg('dragon', 1);
+    if (down.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
+    if (JY.DRAGON_SPECIES[down.sprite] || down.sprite === 'mon-dragonking') dailyProg('dragon', 1);
     if (JY.DRAGON_SPECIES[down.sprite]) {
       if (!save.dex3[down.sprite]) {
         save.dex3[down.sprite] = 1;
@@ -1013,8 +1013,8 @@
     var expGain = Math.round(m.exp * (1 + mods.expGoldPct / 100));
     var goldGain = Math.round(m.gold * (1 + mods.expGoldPct / 100));
     save.kills++;
-    if (m.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
-    if (JY.DRAGON_SPECIES[m.sprite] || m.sprite === 'mon-dragonking') dailyProg('dragon', 1);
+    if (down.golden) save.stats.goldenKills = (save.stats.goldenKills || 0) + 1;
+    if (JY.DRAGON_SPECIES[down.sprite] || down.sprite === 'mon-dragonking') dailyProg('dragon', 1);
     dailyProg('kills');
     if (m.elite || m.boss) dailyProg('boss');
     if (m.golden) dailyProg('golden');
