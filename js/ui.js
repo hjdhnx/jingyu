@@ -234,7 +234,7 @@
       '<div class="bagctl"><button id="jy-equip-best">一键穿戴最强</button><button id="jy-decomp-low">一键分解普通/优秀</button>' +
       '<label>自动出售 <select id="jy-autosell">' +
       '<option value="-1">关</option><option value="0">普通及以下</option>' +
-      '<option value="1">优秀及以下</option><option value="2">稀有及以下</option></select></label></div>' +
+      '<option value="1">优秀及以下</option><option value="2">稀有及以下</option><option value="9">卖所有不如身上的</option></select></label></div>' +
       '<div class="bag" id="jy-bag"></div></div>' +
       '<div class="panel" id="jy-daily"></div>' +
       '<div class="panel" id="jy-pet"></div>' +
@@ -308,7 +308,7 @@
     el.autosell.value = String(save.autoSell);
     el.autosell.addEventListener('change', function () {
       save.autoSell = parseInt(el.autosell.value, 10); persist();
-      log(save.autoSell < 0 ? '自动出售已关闭' : '自动出售：' + JY.RARITIES[save.autoSell].name + '及以下品质');
+      log(save.autoSell < 0 ? '自动出售已关闭' : save.autoSell === 9 ? '自动出售：所有不如身上装备的（神器/锁定除外）' : '自动出售：' + JY.RARITIES[save.autoSell].name + '及以下品质');
     });
     el['decomp-low'].addEventListener('click', decomposeLow);
     el['equip-best'].addEventListener('click', equipBest);
@@ -708,7 +708,10 @@
         save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
         save.gold += E.sellPrice(item); persist(); renderTop(); renderPanels();
       });
-      row.appendChild(eq); row.appendChild(dec); row.appendChild(sell);
+      var lockBtn = h('<button>' + (item.locked ? '🔒已锁' : '🔓锁定') + '</button>');
+      lockBtn.addEventListener('click', function () { item.locked = !item.locked; persist(); renderPanels(); });
+      if (item.locked) { dec.disabled = true; sell.disabled = true; }
+      row.appendChild(eq); row.appendChild(lockBtn); row.appendChild(dec); row.appendChild(sell);
       el.bag.appendChild(row);
     });
     JY.Panels.renderGrowth(el.growth, panelCtx);
@@ -743,7 +746,7 @@
     persist(); renderTop(); renderPanels(); renderHeroHp();
   }
   function decompose(item) {
-    if (item.artifact) { gearTip('🔥 神器不可分解/出售，已锁定保护', 'warn'); return; }
+    if (item.artifact || item.locked) { gearTip('🔒 装备已锁定，不可分解/出售', 'warn'); return; }
     enhArmed = null; enhResult = null;
     save.bag = save.bag.filter(function (x) { return x.id !== item.id; });
     var stones = E.decomposeStones(item);
@@ -1153,7 +1156,8 @@
       B.noLoot = 0;
       var item = E.rollLoot(save.stage + (m.boss ? 1 : 0));
       if (item.rarity === 4) save.stats.legendaries++;
-      if (save.autoSell >= 0 && item.rarity <= save.autoSell) {
+      var curGear = save.gear[item.slot];
+      if (!item.artifact && save.autoSell >= 0 && (save.autoSell === 9 ? (!curGear || E.gearScore(item) <= E.gearScore(curGear)) : item.rarity <= save.autoSell)) {
         save.gold += E.sellPrice(item);
         msg += '；自动出售' + JY.RARITIES[item.rarity].name + '装备 ' + item.name + '，金币+' + E.sellPrice(item);
         // 自动出售也显示在装备下方常驻框（强化面板开着时不打扰），免得掉装像没掉一样
