@@ -747,7 +747,7 @@
       pet: { id: null, lv: {} }, daily: { date: '', prog: {}, claimed: {} },
       signin: { last: '', streak: 0 },
       dungeon: { date: '', left: 0, clears: 0 }, adv2: null, dex2: {}, tickets: 0,
-      shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0, skins: {}, skin: null, silk: 0,
+      shards: 0, needle: { clues: [], done: false }, dex3: {}, petShards: 0, skins: {}, skin: null, silk: 0, loop: { tier: 0, marks: 0 }, moyu: { layer: 1, best: 0 }, shardGift: 0,
       orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
       seenStory: {}, autoSell: -1, sound: true, lockStage: false, lastSeen: 0
     };
