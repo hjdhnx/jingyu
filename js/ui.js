@@ -73,6 +73,7 @@
   }
   function enterTrial() {
     if (!save.needle || save.needle.clues.length < 3 || B.mons) return;
+    B.respawnAt = 0;
     B.mons = E.needleTrialSquad(save).map(function (m) { return { m: m, hp: m.hp, timer: 0 }; });
     B.focus = 2; syncFocus();
     var pet = E.activePet(save);
@@ -80,7 +81,7 @@
     B.petHp = B.petMax; B.healTimer = 0; B.stun = 0; B.bossEnraged = false;
     B.heroHp = stats().hp;
     log('🐉 定海神针试炼开始！先杀九尾狐奶妈，小心器灵');
-    renderArena(); renderMonster(); renderHeroHp();
+    renderArena(); renderMonster(); renderHeroHp(); renderControls();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function enterTurtle() {
@@ -265,7 +266,7 @@
     });
     el.dnd.addEventListener('click', function () {
       if (dndActive()) { dndUntil = 0; log('🔔 免打扰已关闭'); }
-      else { dndUntil = Date.now() + 120000; dndSkipped = 0; dndBagged = 0; dndDec = 0; dndStones = 0; log('🔕 免打扰开启 2 分钟：奇遇/裂缝弹窗自动跳过，安心整理'); }
+      else { dndUntil = Date.now() + 600000; dndSkipped = 0; dndBagged = 0; dndDec = 0; dndStones = 0; log('🔕 免打扰开启 10 分钟：奇遇/裂缝弹窗自动跳过，安心整理'); }
       renderControls();
     });
     setInterval(function () {

@@ -286,3 +286,5 @@
 .jy .skill span { display: block; min-height: 44px; line-height: 1.35; }
 .jy .skill .charge, .jy .skill .cdmask { transition: none !important; }
 .jy .skill.ready { animation: none !important; }
+
+.jy .zone, #jy-zone { max-width: 62%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

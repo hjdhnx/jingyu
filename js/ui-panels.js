@@ -332,7 +332,7 @@
       '<button data-loop="1"' + (save.lv >= 100 && E.loopTier(save) < JY.LOOP_TIERS.length - 1 ? '' : ' disabled') + '>♻️ 开启轮回（' + (JY.LOOP_TIERS[E.loopTier(save) + 1] || '已满') + '，100级可用）</button>';
     el.innerHTML = html;
     var mb = el.querySelector('[data-moyu]'); if (mb) mb.addEventListener('click', function () { ctx.onEnterMoyu(); });
-    var lb = el.querySelector('[data-loop]'); if (lb) lb.addEventListener('click', function () { if (confirm('轮回将从1级重开（保留图鉴时装成就），确定？')) ctx.onLoop(); });
+    var lb = el.querySelector('[data-loop]'); if (lb) lb.addEventListener('click', function () { if (lb._arm) ctx.onLoop(); else { lb._arm = 1; lb.textContent = '⚠️ 再点一次确认轮回（从1级重开）'; } });
     var btn = el.querySelector('[data-dungeon]');
     if (btn) btn.addEventListener('click', function () { if (ctx.onEnterDungeon) ctx.onEnterDungeon(); });
     var ex = el.querySelector('[data-exchange]');
