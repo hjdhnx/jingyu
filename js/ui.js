@@ -1019,6 +1019,7 @@
     if (m.elite || m.boss) dailyProg('boss');
     if (m.golden) dailyProg('golden');
     var pearlGain = (m.boss ? 2 : 0) + (m.golden ? 3 : 0);
+    if ((m.boss && Math.random() < 0.5) || m.golden) { save.petShards = (save.petShards||0)+1; log('伙伴碎片+1'); }
     // 副本挑战券：普通怪 1.5% 掉落（副本/秘境内不掉普通券，数码怪在 monDownCheck 高概率掉）
     if (typeof m.dungeonIdx !== 'number' && !m.rift && Math.random() < 0.015) {
       save.tickets = (save.tickets || 0) + 1;

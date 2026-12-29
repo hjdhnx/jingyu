@@ -122,7 +122,7 @@
   // 伙伴面板：选择/升级（珍珠+金币）
   JY.Panels.renderPet = function (el, ctx, spriteImg) {
     var save = ctx.save;
-    var html = '<h4>🐾 伙伴（珍珠 ' + (save.pearls || 0) + ' · 伙伴碎片 ' + (save.petShards || 0) + '）</h4><div class="pets">';
+    var html = '<h4>🐾 伙伴（珍珠 ' + (save.pearls || 0) + ' · 伙伴碎片 ' + (save.petShards || 0) + '）</h4><div class="dex-tip">伙伴碎片来源：每日悬赏+2/个、Boss 50%掉1、黄金怪必掉1、龙宫通关+3、裂缝通关+2。满20级可升星提高等级上限。</div><div class="pets">';
     JY.PETS.forEach(function (pet) {
       var unlocked = E.petUnlocked(save, pet);
       var lv = Math.max(1, (save.pet.lv || {})[pet.id] || 1);
@@ -268,7 +268,7 @@
         var q = null;
         quests.forEach(function (x) { if (x.id === btn.getAttribute('data-quest')) q = x; });
         var r = q && E.claimDaily(save, q, today);
-        if (r) ctx.log('悬赏完成：珍珠+' + r.pearls + ' 金币+' + r.gold + ' 强化石+' + r.stones);
+        if (r) save.petShards = (save.petShards||0) + 2; ctx.log('悬赏完成：珍珠+' + r.pearls + ' 金币+' + r.gold + ' 强化石+' + r.stones + ' 伙伴碎片+2');
         ctx.persist(); ctx.refresh();
       });
     });

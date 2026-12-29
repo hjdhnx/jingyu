@@ -479,7 +479,7 @@
       star: Math.max(1, (save.pet.star || {})[def.id] || 1) };
   };
   E.petMaxLv = function (star) { return JY.PET_MAX_LV + (star - 1) * 10; }; // 升星抬上限：1星20→5星60
-  E.petStarCost = function (star) { return { pearls: 30 * star, shards: 10 * star }; };
+  E.petStarCost = function (star) { return [{pearls:15,shards:5},{pearls:30,shards:10},{pearls:60,shards:20},{pearls:100,shards:40}][star-1] || {pearls:100,shards:40}; };
   E.petUpgradeCost = function (lv) {
     return { pearls: 2 + lv,
       gold: Math.round(200 * Math.pow(1.35, Math.min(lv, 20)) * Math.pow(1.15, Math.max(0, lv - 20))) };
@@ -775,6 +775,9 @@
     if (!Array.isArray(save.needle.clues)) save.needle.clues = [];
     if (!save.dex3 || typeof save.dex3 !== 'object') save.dex3 = {};
     save.petShards = save.petShards || 0;
+    if (!save.shardGift && save.cls && (save.maxStage >= 30 || save.lv >= 30)) {
+      save.shardGift = 1; save.petShards += 15; // 老玩家补发
+    }
     if (!save.skins || typeof save.skins !== 'object') save.skins = {};
     save.silk = save.silk || 0;
     if (!save.orbs || typeof save.orbs !== 'object') save.orbs = {};
