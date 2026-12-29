@@ -142,6 +142,7 @@
   };
   E.monsterFor = function (stage, rng, realm) {
     rng = rng || Math.random;
+    var effStage = realm === 2 ? 60 + stage : stage; // 天界按60+关强度
     var bal = B();
     var zoneIdx = E.zoneIndex(stage);
     var zone = JY.ZONES[zoneIdx];
@@ -159,10 +160,10 @@
     // 黄金怪（捕鱼达人式）：3% 概率，金色大体型，血厚攻高，奖励 5 倍必掉好装备
     var abyss = E.abyssAffix(stage);
     var golden = !boss && rng() < (abyss && abyss.id === 'pearl' ? 0.09 : 0.03);
-    var hp = (bal.monHpBase + Math.pow(stage, bal.monHpPow) * bal.monHpPerStage) *
-      Math.pow(bal.monHpGrowth, stage - 1) * (boss ? bal.bossHp : elite ? bal.eliteHp : 1) * (golden ? 3 : 1);
-    var atk = (bal.monAtkBase + Math.pow(stage, bal.monAtkPow) * bal.monAtkPerStage) *
-      Math.pow(bal.monAtkGrowth, stage - 1) * (boss ? bal.bossAtk : elite ? bal.eliteAtk : 1) * (golden ? 1.25 : 1);
+    var hp = (bal.monHpBase + Math.pow(effStage, bal.monHpPow) * bal.monHpPerStage) *
+      Math.pow(bal.monHpGrowth, effStage - 1) * (boss ? bal.bossHp : elite ? bal.eliteHp : 1) * (golden ? 3 : 1);
+    var atk = (bal.monAtkBase + Math.pow(effStage, bal.monAtkPow) * bal.monAtkPerStage) *
+      Math.pow(bal.monAtkGrowth, effStage - 1) * (boss ? bal.bossAtk : elite ? bal.eliteAtk : 1) * (golden ? 1.25 : 1);
     var affixes = [];
     if (elite || boss) {
       var keys = Object.keys(JY.MON_AFFIXES);
