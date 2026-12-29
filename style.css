@@ -280,3 +280,9 @@
 .jy .arena::after { content:''; position:absolute; left:0; right:0; bottom:0; height:90px;
   background:linear-gradient(180deg,transparent,rgba(8,45,75,.35)); pointer-events:none; }
 .jy .fighter { z-index:2; }
+/* v2.0.4 技能卡防抖：固定高度、等宽数字、无高度过渡 */
+.jy .skills { align-items: stretch; }
+.jy .skill { height: 118px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.jy .skill span { display: block; min-height: 44px; line-height: 1.35; }
+.jy .skill .charge, .jy .skill .cdmask { transition: none !important; }
+.jy .skill.ready { animation: none !important; }

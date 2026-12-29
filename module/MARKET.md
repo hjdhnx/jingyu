@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.0.3（versionCode 34）
+- 版本：2.0.4（versionCode 35）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.0.3/jingyu-v2.0.3-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.0.4/jingyu-v2.0.4-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.0.4：技能卡固定高度防抖动闪烁。
 v2.0.3：装备详情直观显示、洗练新旧对比可还原。
 v2.0.2：修复点击进入秘境无效。
 v2.0.1：修复龙宫全灭后不进下一波。
