@@ -106,9 +106,16 @@
 
     renderAchievements: function (el, ctx) {
       var save = ctx.save;
-      var done = JY.ACHIEVEMENTS.filter(function (a) { return save.achievements[a.id]; }).length;
-      var html = '<h4>成就（' + done + ' / ' + JY.ACHIEVEMENTS.length + '）</h4><div class="achs">';
-      JY.ACHIEVEMENTS.forEach(function (a) {
+      var doneList = JY.ACHIEVEMENTS.filter(function (a) { return save.achievements[a.id]; });
+      var todoList = JY.ACHIEVEMENTS.filter(function (a) { return !save.achievements[a.id]; });
+      todoList.sort(function (x, y) {
+        return E.achievementValue(save, y.metric) / y.need - E.achievementValue(save, x.metric) / x.need;
+      });
+      var tab = el._achTab || 'todo';
+      var html = '<h4>成就（' + doneList.length + ' / ' + JY.ACHIEVEMENTS.length + '）</h4>' +
+        '<div class="enh-row"><button data-achtab="todo" class="' + (tab === 'todo' ? 'primary' : '') + '">未达成 (' + todoList.length + ')</button>' +
+        '<button data-achtab="done" class="' + (tab === 'done' ? 'primary' : '') + '">已达成 (' + doneList.length + ')</button></div><div class="achs">';
+      (tab === 'todo' ? todoList : doneList).forEach(function (a) {
         var got = !!save.achievements[a.id];
         var val = Math.min(E.achievementValue(save, a.metric), a.need);
         html += '<div class="ach' + (got ? ' got' : '') + '"><b>' + (got ? '🏆 ' : '') + esc(a.name) + '</b>' +
@@ -116,6 +123,9 @@
           '<span class="reward">金币+' + a.gold + ' 强化石+' + a.stones + '</span></div>';
       });
       el.innerHTML = html + '</div>';
+      Array.prototype.forEach.call(el.querySelectorAll('[data-achtab]'), function (b) {
+        b.addEventListener('click', function () { el._achTab = b.getAttribute('data-achtab'); JY.Panels.renderAchievements(el, ctx); });
+      });
     }
   };
 
