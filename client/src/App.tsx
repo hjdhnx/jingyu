@@ -221,6 +221,19 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   }, []);
   const saveRef = useRef<Save | null>(null);
   const battleRef = useRef<Battle | null>(null);
+  // v2.4.4 顶部资源统计行吸顶：实测高度写进 CSS 变量，面板吸顶提示条
+  // 与图鉴滚动定位据此避让（.jy-sticky-tip/.jy-scroll-anchor，见 theme.css）
+  const headerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const apply = () =>
+      document.documentElement.style.setProperty("--jy-header-h", `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [saveLoad]);
   const [, setFrame] = useState(0);
   const [tab, setTab] = useState<TabKey>("gear");
   // 装备下方常驻强化提示框：点已穿戴装备后打开（enhSlot），结果/材料都留在这里，
@@ -410,8 +423,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   }, [saveLoad]);
 
   const addFloater = (b: Battle, text: string, side: "hero" | "mon", kind = "") => {
-    b.floaters = [...b.floaters.slice(-8), { // v1.8.8 上限 9 个，超级倍速不再糊满舞台
-      id: floaterId++, text, side, kind, x: 38 + Math.random() * 24, born: Date.now(),
+    b.floaters = [...b.floaters.slice(-5), { // v2.4.5 上限 6 个，飘字不再糊满舞台
+      id: floaterId++, text, side, kind, x: 34 + Math.random() * 32, born: Date.now(),
     }];
   };
   const addLog = (b: Battle, line: string) => { b.log = [line, ...b.log].slice(0, 6); };
@@ -2858,18 +2871,23 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <TopScrim />
       <main className="mx-auto max-w-2xl px-3 pb-10">
-        {/* 状态条 */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm font-semibold">
+        {/* 状态条（v2.4.4 吸顶固定）：资源统计行+经验条 sticky 在安全区
+            下方，页面滚动时始终完整可见，不再滚走/被切一半；实色背景
+            盖住从底下滚过的内容，-mx-3 铺满 main 内边距防两侧漏字。
+            z-[15] 在面板吸顶提示（z-10）之上、弹窗（z-20/30）之下。 */}
+        <header ref={headerRef} aria-label="资源统计"
+          className="sticky top-safe z-[15] -mx-3 bg-[var(--bg)] px-3 pb-2.5 pt-3 shadow-[0_8px_14px_-10px_rgba(6,40,63,.5)]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
           <span>{cls ? `鲸鱼娘·${job2?.name ?? job?.name ?? cls.name}` : "鲸鱼娘"} Lv.{save.lv}{immortalRank(save.lv) ? ` 仙阶${immortalRank(save.lv)}` : ""}{save.lv >= LV_CAP ? " MAX" : ""}{(save.reinc ?? 0) > 0 ? ` · ♻️${reincName(save.reinc)}·${reincTitle(save.reinc)}` : ""}</span>
           <button type="button" aria-label={`版本 v${VERSION} ${EDITION}`} onClick={onVersionBadgeClick}
             className="min-h-0 cursor-pointer select-none whitespace-nowrap rounded-full border border-current px-2 py-px text-[11.5px] font-bold text-[var(--accent)]">
             v{VERSION} · {EDITION}
           </button>
-          <span aria-label="金币">🪙 {fmtNum(save.gold)}</span>
-          <span aria-label="强化石">💎 {fmtNum(save.stones)}</span>
-          <span aria-label={`珍珠 ${fmtNum(save.pearls)}`} className="text-[#c98a1b]">珍珠 {fmtNum(save.pearls)}</span>
-          <span aria-label={`归墟潮晶 ${fmtNum(save.tide || 0)}`} className="text-[#0b7d8c]">🌊潮晶 {fmtNum(save.tide || 0)}</span>
-          <span className="text-[var(--dim)]">击杀 {fmtNum(save.kills)}</span>
+          <span aria-label="金币" className="whitespace-nowrap">🪙 {fmtNum(save.gold)}</span>
+          <span aria-label="强化石" className="whitespace-nowrap">💎 {fmtNum(save.stones)}</span>
+          <span aria-label={`珍珠 ${fmtNum(save.pearls)}`} className="whitespace-nowrap text-[#c98a1b]">珍珠 {fmtNum(save.pearls)}</span>
+          <span aria-label={`归墟潮晶 ${fmtNum(save.tide || 0)}`} className="whitespace-nowrap text-[#0b7d8c]">🌊潮晶 {fmtNum(save.tide || 0)}</span>
+          <span className="whitespace-nowrap text-[var(--dim)]">击杀 {fmtNum(save.kills)}</span>
           {save.ng.unlocked && (
             <span aria-label={save.realm === 2 ? `二周目瑶池仙宫 仙力${fmtNum(save.ng.xianli)}` : `一周目下界 仙力${fmtNum(save.ng.xianli)} 反哺攻命加${xianliBackPct(save).toFixed(1)}%`}
               className="rounded-full bg-[rgba(242,185,60,.22)] px-2 py-0.5 text-xs font-black text-[#c98a1b]">
@@ -2888,14 +2906,15 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               : putPending ? "保存中…" : savedAt ? "存档已保存" : ""}
           </span>
         </div>
-        <div className="mb-2 h-2 overflow-hidden rounded-full bg-[var(--border)]"
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--border)]"
           aria-label={save.lv >= LV_CAP ? "已满级" : `经验 ${fmtNum(save.exp)}/${fmtNum(expNeed(save.lv))}`}>
           <div className="h-full bg-[#38b6e3] transition-all"
             style={{ width: `${save.lv >= LV_CAP ? 100 : Math.min(100, (save.exp / expNeed(save.lv)) * 100)}%` }} />
         </div>
+        </header>
 
         {saveConflict && (
-          <div role="alert" className="mb-3 rounded-3xl border-2 border-red-400 bg-red-50 px-4 py-3 text-center shadow dark:bg-red-950">
+          <div role="alert" className="mb-3 mt-2 rounded-3xl border-2 border-red-400 bg-red-50 px-4 py-3 text-center shadow dark:bg-red-950">
             <p className="font-black text-red-600 dark:text-red-300">⚠️ 存档已在另一处更新，本页已暂停</p>
             <p className="mt-1 text-sm text-red-500 dark:text-red-200">
               可能同时在手机和网页打开了游戏。为防旧进度覆盖新存档（回档），本页战斗与保存已停下，另一处的进度完好。刷新本页载入最新存档继续。
@@ -2909,10 +2928,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         )}
 
         {/* 战斗舞台 */}
-        <section aria-label="战斗舞台" className="relative overflow-hidden rounded-3xl shadow-lg">
+        <section aria-label="战斗舞台" className="relative mt-2 overflow-hidden rounded-3xl shadow-lg">
           <img src={bgReef} alt="海底珊瑚礁" className="absolute inset-0 h-full w-full object-cover"
             style={{ filter: b.monster.filter || undefined }} />
-          <div className={`relative flex flex-col justify-between p-3 ${b.mons ? "jy-squad-mode min-h-[348px] sm:min-h-[388px]" : "min-h-[328px] sm:min-h-[368px]"}`}>
+          <div className={`relative flex flex-col justify-between p-2.5 sm:p-3 ${b.mons ? "min-h-[336px] sm:min-h-[376px]" : "min-h-[312px] sm:min-h-[352px]"}`}>
             {/* v2.0.7 舞台头部两行：区域信息单行截断防重叠，小队战撤退常驻右上角必显 */}
             <div className="flex flex-col gap-1.5">
               <div className="flex items-start gap-2">
@@ -2969,12 +2988,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               <div className="flex flex-wrap justify-end gap-1.5">
                 <button type="button" aria-label="上一关" disabled={save.stage <= 1 || b.dungeonIdx >= 0 || !!b.mons}
                   onClick={() => gotoStage(save.stage - 1)}
-                  className="rounded-full bg-black/45 px-3 font-bold text-white disabled:opacity-40">‹</button>
+                  className="rounded-full bg-black/45 px-2.5 text-[13px] font-bold text-white disabled:opacity-40">‹</button>
                 <button type="button"
                   aria-label={save.stage >= save.maxStage ? `已在${save.realm === 2 ? "天界" : ""}最高关 刷满进度${save.progress}/${need}自动进下一关` : `下一关 前往第${save.stage + 1}关`}
                   disabled={save.stage >= save.maxStage || b.dungeonIdx >= 0 || !!b.mons}
                   onClick={() => gotoStage(save.stage + 1)}
-                  className="rounded-full bg-black/45 px-3 font-bold text-white disabled:opacity-40">›</button>
+                  className="rounded-full bg-black/45 px-2.5 text-[13px] font-bold text-white disabled:opacity-40">›</button>
                 <button type="button" aria-label="切换倍速"
                   onClick={() => {
                     if (devSpeed) {
@@ -2983,17 +3002,17 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     } else save.speed = save.speed === 1 ? 2 : 1;
                     persist(); bump();
                   }}
-                  className="rounded-full bg-black/45 px-3 font-bold text-white">{save.speed}×{devSpeed ? "⚡" : ""}</button>
+                  className="rounded-full bg-black/45 px-2.5 text-[13px] font-bold text-white">{save.speed}×{devSpeed ? "⚡" : ""}</button>
                 <button type="button" aria-label="自动技能开关" aria-pressed={save.auto}
                   onClick={() => { save.auto = !save.auto; persist(); bump(); }}
-                  className={`rounded-full px-3 font-bold text-white ${save.auto ? "bg-[#ff7a45]" : "bg-black/45"}`}>
+                  className={`rounded-full px-2.5 text-[13px] font-bold text-white ${save.auto ? "bg-[#ff7a45]" : "bg-black/45"}`}>
                   自动{save.auto ? "开" : "关"}
                 </button>
                 <button type="button"
                   aria-label={dndLeft > 0 ? `免打扰开启中 剩余${dndClock} 点击提前关闭` : "开启免打扰10分钟 跳过奇遇裂缝弹窗 装备掉落自动入包或分解"}
                   aria-pressed={dndLeft > 0}
                   onClick={toggleDnd}
-                  className={`rounded-full px-3 font-bold tabular-nums text-white ${dndLeft > 0 ? "bg-[#7c3aed] shadow-[0_0_10px_rgba(167,139,250,.8)]" : "bg-black/45"}`}>
+                  className={`rounded-full px-2.5 text-[13px] font-bold tabular-nums text-white ${dndLeft > 0 ? "bg-[#7c3aed] shadow-[0_0_10px_rgba(167,139,250,.8)]" : "bg-black/45"}`}>
                   🔕 {dndLeft > 0 ? `免打扰 ${dndClock}` : "免打扰"}
                 </button>
                 {/* v2.0.20 龙宫挑战券入口移顶部控制栏：不用再刷到龙宫面板底部，
@@ -3009,24 +3028,27 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                           ? `用挑战券进入龙宫 挑战券${fmtNum(tickets)}张`
                           : "龙宫今日次数已用完且没有挑战券"}
                   onClick={enterDungeon}
-                  className={`rounded-full px-3 font-black text-white active:scale-95 ${dungeon.left > 0 || tickets > 0 ? "border-2 border-[#ffd23e] bg-[#c2410c] shadow-[0_0_10px_rgba(255,122,69,.65)]" : "bg-black/45"}`}>
+                  className={`rounded-full px-2.5 text-[13px] font-black text-white active:scale-95 ${dungeon.left > 0 || tickets > 0 ? "border-2 border-[#ffd23e] bg-[#c2410c] shadow-[0_0_10px_rgba(255,122,69,.65)]" : "bg-black/45"}`}>
                   🎫 龙宫券×{fmtNum(tickets)}{dungeon.left > 0 ? ` · 剩${dungeon.left}次` : ""}
                 </button>
                 <button type="button"
                   aria-label={`打开海洋生物图鉴 已点亮${dexCount(save)}/${SPECIES_KEYS.length}`}
                   onClick={openDex}
-                  className="rounded-full border-2 border-[#f2b93c] bg-[#fff3d6] px-3 font-black text-[#c98a1b] shadow-[0_0_10px_rgba(242,185,60,.55)] active:scale-95">
+                  className="rounded-full border-2 border-[#f2b93c] bg-[#fff3d6] px-2.5 text-[13px] font-black text-[#c98a1b] shadow-[0_0_10px_rgba(242,185,60,.55)] active:scale-95">
                   📖 图鉴 {dexCount(save)}/{SPECIES_KEYS.length}
                 </button>
               </div>
             </div>
 
-            <div className={`relative flex items-end justify-between ${b.mons ? "gap-1 px-0 pb-2 sm:px-4" : "px-1 sm:px-8"}`}>
-              <div className={`relative shrink-0 text-center ${b.mons ? "w-24 sm:w-[124px]" : "w-[42%] max-w-[190px]"}`}>
+            {/* v2.4.5 单位大小层级：主角最大但收一号（小队战 88px/普通战
+                38%），伙伴改舞台底部状态条不再压主角，小队怪卡片变矮、
+                怪本体放大并按身份分大小，飘字从单位头顶内侧起飘不冲按钮 */}
+            <div className={`relative flex justify-between ${b.mons ? "items-center gap-2 px-0 sm:px-2" : "items-end px-1 sm:px-6"}`}>
+              <div className={`relative shrink-0 text-center ${b.mons ? "w-[88px] sm:w-[108px]" : "w-[38%] max-w-[152px]"}`}>
                 {b.floaters.filter((f) => f.side === "hero").map((f) => (
-                  <span key={f.id} className={`jy-floater pointer-events-none absolute -top-2 z-10 whitespace-nowrap font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,.7)] ${
-                    f.kind === "hurt" ? "text-lg text-red-300" : f.kind === "heal" ? "text-lg text-green-300"
-                    : f.kind === "skill" ? "text-base text-amber-200" : "text-sm text-cyan-100"}`}
+                  <span key={f.id} className={`jy-floater pointer-events-none absolute top-1 z-10 whitespace-nowrap font-extrabold [text-shadow:0_1px_3px_rgba(0,0,0,.85)] ${
+                    f.kind === "hurt" ? "text-base text-red-300" : f.kind === "heal" ? "text-base text-green-300"
+                    : f.kind === "skill" ? "text-sm text-amber-200" : "text-[13px] text-cyan-100"}`}
                     style={{ left: `${f.x}%` }}>{f.text}</span>
                 ))}
                 <FxRings fx={b.fx} side="hero" />
@@ -3038,17 +3060,17 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   label={`${fmtNum(Math.max(0, b.heroHp))}/${fmtNum(stats.hp)}${b.shield > 0 ? ` 🛡${fmtNum(b.shield)}` : ""}${b.poisonT > 0 ? " ☠" : ""}`} />
               </div>
               {b.mons ? (
-                <div className="relative w-[63%] min-w-0 shrink-0 text-center"
+                <div className="relative min-w-0 flex-1 text-center"
                   aria-label={b.monster.demonLayer !== undefined ? `无尽魔域第${b.monster.demonLayer}层小队${b.mons.length}只 点怪切换集火目标` : b.monster.turtle ? `通天神龟小队${b.mons.length}只 点怪切换集火目标` : b.monster.trial ? `定海神针试炼小队${b.mons.length}只 点怪切换集火目标` : b.monster.rift ? `异次元数码怪兽小队${b.mons.length}只 点怪切换集火目标` : "龙宫小队 点怪切换集火目标"}>
                   {b.floaters.filter((f) => f.side === "mon").map((f) => (
-                    <span key={f.id} className={`jy-floater pointer-events-none absolute -top-2 z-10 whitespace-nowrap font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,.7)] ${
-                      f.kind === "crit" ? "text-2xl text-amber-300" : f.kind === "gold" ? "text-base text-yellow-200"
-                      : f.kind === "pet" ? "text-base text-emerald-300"
-                      : f.kind === "heal" ? "text-base text-green-300" : "text-lg text-white"}`}
+                    <span key={f.id} className={`jy-floater pointer-events-none absolute top-4 z-10 whitespace-nowrap font-extrabold [text-shadow:0_1px_3px_rgba(0,0,0,.85)] ${
+                      f.kind === "crit" ? "text-xl text-amber-300" : f.kind === "gold" ? "text-sm text-yellow-200"
+                      : f.kind === "pet" ? "text-sm text-emerald-300"
+                      : f.kind === "heal" ? "text-sm text-green-300" : "text-base text-white"}`}
                       style={{ left: `${f.x}%` }}>{f.text}</span>
                   ))}
                   <FxRings fx={b.fx} side="mon" />
-                  <div className="grid items-end gap-1"
+                  <div className="grid items-end gap-1.5"
                     style={{ gridTemplateColumns: `repeat(${b.mons.length >= 4 ? 2 : Math.max(1, b.mons.length)}, minmax(0, 1fr))` }}>
                     {b.mons.map((x, i) => {
                       const dead = x.m.hp <= 0;
@@ -3065,16 +3087,19 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                             addLog(b, `🎯 集火切换：${x.m.name}（${x.m.role ? ROLE_NAMES[x.m.role] : ""}）`);
                             bump();
                           }}
-                          className={`w-full min-w-0 max-w-[110px] justify-self-center rounded-2xl bg-black/25 px-0.5 pb-1 pt-0.5 text-center ${(b.mons?.length ?? 0) < 4 && i % 2 === 1 ? "translate-y-1.5" : ""} ${rampageWarn && !dead ? "bg-[rgba(220,38,38,.35)] ring-2 ring-red-500" : focused ? "bg-[rgba(255,210,62,.22)] ring-2 ring-[#ffd23e]" : ""} ${dead ? "opacity-40 grayscale" : "active:scale-95"}`}>
-                          <span className="block truncate whitespace-nowrap text-[10px] font-black leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
+                          className={`w-full min-w-0 justify-self-center rounded-xl bg-black/30 px-1 py-1 text-center ${rampageWarn && !dead ? "bg-[rgba(220,38,38,.35)] ring-2 ring-red-500" : focused ? "bg-[rgba(255,210,62,.22)] ring-2 ring-[#ffd23e]" : ""} ${dead ? "opacity-40 grayscale" : "active:scale-95"}`}>
+                          <span className="block truncate whitespace-nowrap text-[10px] font-black leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
                             {x.m.role ? ROLE_NAMES[x.m.role] : ""}{focused ? " 🎯" : ""}{rampageWarn && !dead ? " ⚠️暴走" : ""}{stunnedNow && !dead ? " 💫晕" : ""}
                           </span>
+                          {/* v2.4.5 怪本体按身份分大小：龙王/魔王 scale 1.3 最大、
+                              肉盾 1.12-1.15 次之、其余基准；卡片不再空一大截 */}
                           <img src={MON_IMG[x.m.sprite] ?? MON_IMG["mon-crab"]} alt={x.m.name}
-                            className={`jy-float-slow mx-auto aspect-square w-full object-contain drop-shadow-xl ${(b.mons?.length ?? 0) >= 4 ? "max-w-12 sm:max-w-16" : "max-w-16 sm:max-w-[84px]"} ${stunnedNow && !dead ? "saturate-0 brightness-150" : rampageWarn && !dead ? "saturate-200 drop-shadow-[0_0_12px_rgba(239,68,68,.95)]" : ""}`} />
-                          <span className="mb-0.5 block min-h-[26px] break-all text-[10px] font-bold leading-[1.15] text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
+                            style={{ width: `${Math.round(((b.mons?.length ?? 0) >= 4 ? 50 : 68) * Math.min(1.3, Math.max(0.85, x.m.scale || 1)))}px` }}
+                            className={`jy-float-slow mx-auto aspect-square max-w-full object-contain drop-shadow-xl ${stunnedNow && !dead ? "saturate-0 brightness-150" : rampageWarn && !dead ? "saturate-200 drop-shadow-[0_0_12px_rgba(239,68,68,.95)]" : ""}`} />
+                          <span className="mb-0.5 block truncate whitespace-nowrap text-[11px] font-bold leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
                             {x.m.name}{dead ? " 💀" : ""}
                           </span>
-                          <Bar value={Math.max(0, x.m.hp)} max={x.m.maxHp} color="#f87171"
+                          <Bar compact value={Math.max(0, x.m.hp)} max={x.m.maxHp} color="#f87171"
                             label={`${fmtNum(Math.max(0, x.m.hp))}/${fmtNum(x.m.maxHp)}`} />
                         </button>
                       );
@@ -3082,19 +3107,20 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   </div>
                 </div>
               ) : (
-              <div className="relative w-[42%] max-w-[190px] text-center">
+              <div className="relative w-[38%] max-w-[152px] text-center">
                 {b.floaters.filter((f) => f.side === "mon").map((f) => (
-                  <span key={f.id} className={`jy-floater pointer-events-none absolute -top-2 z-10 whitespace-nowrap font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,.7)] ${
-                    f.kind === "crit" ? "text-2xl text-amber-300" : f.kind === "gold" ? "text-base text-yellow-200"
-                    : f.kind === "pet" ? "text-base text-emerald-300"
-                    : f.kind === "heal" ? "text-base text-green-300" : "text-lg text-white"}`}
+                  <span key={f.id} className={`jy-floater pointer-events-none absolute top-1 z-10 whitespace-nowrap font-extrabold [text-shadow:0_1px_3px_rgba(0,0,0,.85)] ${
+                    f.kind === "crit" ? "text-xl text-amber-300" : f.kind === "gold" ? "text-sm text-yellow-200"
+                    : f.kind === "pet" ? "text-sm text-emerald-300"
+                    : f.kind === "heal" ? "text-sm text-green-300" : "text-base text-white"}`}
                     style={{ left: `${f.x}%` }}>{f.text}</span>
                 ))}
                 <FxRings fx={b.fx} side="mon" />
                 <div key={`m${b.animKey}`} className={b.monAnim}>
-                  {/* 缩放/金色滤镜放外层，免得被漂浮动画的 transform 覆盖 */}
+                  {/* 缩放/金色滤镜放外层，免得被漂浮动画的 transform 覆盖；
+                      v2.4.5 缩放封顶 1.25，Boss/黄金怪不再胀出舞台压按钮 */}
                   <div style={{
-                    transform: `scale(${b.monster.scale})`,
+                    transform: `scale(${Math.min(1.25, b.monster.scale)})`,
                     filter: b.monster.golden
                       ? "sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(1.18) drop-shadow(0 0 14px rgba(255,196,0,.95))"
                       : undefined,
@@ -3121,25 +3147,28 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             </div>
 
             {pet && (
+              /* v2.4.5 伙伴改舞台底部状态条：此前绝对定位压在主角身上、
+                 多行标签糊成一团；现在头像+一行信息（名字/星级/等级/
+                 专属技能冷却或生命状态）横排在舞台左下，不挡任何单位 */
               <div aria-label={`伙伴${pet.evo ? `${pet.def.evoName}超进化` : pet.def.name} ${pet.star}星${pet.lv >= PET_AWAKEN_LV ? "·觉醒" : ""} Lv${pet.lv} 陪打中${pet.evo ? ` 专属技能${pet.def.evoSkill.name}` : ""}`}
-                className={`pointer-events-none absolute z-10 text-center ${b.mons ? "bottom-[15%] left-[17%] w-[72px] sm:left-[21%]" : `bottom-[17%] left-[30%] sm:left-[32%] ${pet.evo ? "w-[84px]" : pet.lv >= PET_AWAKEN_LV ? "w-[72px]" : "w-14"}`}`}>
-                <div key={b.petAnimKey} className={b.petAnimKey > 0 ? "jy-pet-lunge" : ""}>
+                className="pointer-events-none mt-1.5 flex max-w-full items-center gap-2 self-start rounded-full bg-black/45 py-0.5 pl-1 pr-3 text-white shadow">
+                <div key={b.petAnimKey} className={b.petAnimKey > 0 ? "jy-pet-lunge shrink-0" : "shrink-0"}>
                   <img src={MON_IMG[pet.evo ? pet.def.evoSprite : pet.def.sprite]} alt={`伙伴${pet.evo ? pet.def.evoName : pet.def.name}`}
-                    className={`jy-float mx-auto object-contain ${b.petHp <= 0 && b.petMax > 0 ? "opacity-50 grayscale" : ""} ${pet.evo
-                      ? `${b.mons ? "h-[68px] w-[68px]" : "h-[84px] w-[84px]"} drop-shadow-[0_0_14px_rgba(255,122,69,.95)]`
+                    className={`jy-float object-contain ${b.petHp <= 0 && b.petMax > 0 ? "opacity-50 grayscale" : ""} ${pet.evo
+                      ? "h-10 w-10 drop-shadow-[0_0_10px_rgba(255,122,69,.95)]"
                       : pet.lv >= PET_AWAKEN_LV
-                        ? `${b.mons ? "h-[60px] w-[60px]" : "h-[72px] w-[72px]"} drop-shadow-[0_0_10px_rgba(242,185,60,.95)]`
-                        : `${b.mons ? "h-12 w-12" : "h-14 w-14"} drop-shadow-[0_3px_5px_rgba(0,0,0,.45)]`}`} />
+                        ? "h-9 w-9 drop-shadow-[0_0_8px_rgba(242,185,60,.95)]"
+                        : "h-8 w-8 drop-shadow-[0_2px_4px_rgba(0,0,0,.45)]"}`} />
                 </div>
-                <div className={`font-bold leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)] ${b.mons ? "text-[10px]" : "text-[11px]"}`}>
-                  {pet.evo ? `${pet.def.evoName}·超进化` : pet.def.name} {"★".repeat(pet.star)}{pet.lv >= PET_AWAKEN_LV ? "·觉醒" : ""} Lv{pet.lv}
-                  {pet.evo > 0 && <span className="block text-amber-200">{pet.def.evoSkill.icon}{pet.def.evoSkill.name}{b.petSkillCd > 0 ? ` ${Math.ceil(b.petSkillCd)}秒` : " 就绪"}</span>}
+                <span className="min-w-0 truncate text-[11px] font-bold leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
+                  {pet.evo ? pet.def.evoName : pet.def.name} {"★".repeat(pet.star)}{pet.lv >= PET_AWAKEN_LV ? "·觉醒" : ""} Lv{pet.lv}
+                  {pet.evo > 0 && <span className="text-amber-200"> · {pet.def.evoSkill.icon}{pet.def.evoSkill.name}{b.petSkillCd > 0 ? ` ${Math.ceil(b.petSkillCd)}秒` : " 就绪"}</span>}
                   {b.petMax > 0 && (b.mons || b.tauntT > 0 || b.petHp <= 0) && (
-                    <span className={`block ${b.petHp <= 0 ? "text-red-300" : "text-emerald-200"}`}>
-                      {b.petHp <= 0 ? (b.monster.rift ? "已倒下·秘境结束恢复" : b.monster.trial ? "已倒下·试炼结束恢复" : b.monster.turtle ? "已倒下·挑战结束恢复" : b.mons ? "已倒下·下波恢复" : "已倒下·自愈中") : `生命 ${fmtNum(Math.max(0, b.petHp))}/${fmtNum(b.petMax)}`}
+                    <span className={b.petHp <= 0 ? "text-red-300" : "text-emerald-200"}>
+                      {" · "}{b.petHp <= 0 ? (b.monster.rift ? "已倒下·秘境结束恢复" : b.monster.trial ? "已倒下·试炼结束恢复" : b.monster.turtle ? "已倒下·挑战结束恢复" : b.mons ? "已倒下·下波恢复" : "已倒下·自愈中") : `生命 ${fmtNum(Math.max(0, b.petHp))}/${fmtNum(b.petMax)}`}
                     </span>
                   )}
-                </div>
+                </span>
               </div>
             )}
             {rampageWarn && (
@@ -3160,11 +3189,6 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-red-950/70">
                   <div className="h-full bg-yellow-300" style={{ width: `${Math.max(0, Math.min(100, (b.rampageWarnT / RAMPAGE.warning) * 100))}%` }} />
                 </div>
-              </div>
-            )}
-            {b.combo >= 5 && (
-              <div aria-label={`连击${b.combo}`} className="pointer-events-none absolute inset-x-0 top-[46%] text-center text-[15px] font-extrabold text-[#ffd23e] drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]">
-                连击×{b.combo}
               </div>
             )}
             {b.banner && Date.now() < b.bannerUntil && (
@@ -3515,7 +3539,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               </button>
             </div>
             {panelMsg && (
-              <p aria-label="背包提示" className="sticky top-2 z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+              <p aria-label="背包提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
               <span className="text-[var(--dim)]">掉落自动出售：</span>
@@ -3667,7 +3691,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               珍珠来自 Boss（+2）、黄金怪（+3）、每日悬赏与七日签到。
             </p>
             {panelMsg && (
-              <p aria-label="伙伴提示" className="sticky top-2 z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+              <p aria-label="伙伴提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
             <div className="mt-3 grid grid-cols-3 gap-2">
               {PETS.map((def) => {
@@ -3753,7 +3777,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               另需归墟潮晶（杀归墟异兽掉，龙宫面板可看来源）；部分皮肤需先达成解锁条件。
             </p>
             {panelMsg && (
-              <p aria-label="衣橱提示" className="sticky top-2 z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+              <p aria-label="衣橱提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {SKINS.map((skin) => {
@@ -3803,7 +3827,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               <span className="text-sm text-[var(--dim)]">每天 0 点刷新 · 珍珠 {fmtNum(save.pearls)}</span>
             </div>
             {panelMsg && (
-              <p aria-label="悬赏提示" className="sticky top-2 z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+              <p aria-label="悬赏提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
             {(() => {
               const si = save.signin;
@@ -3923,7 +3947,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               预警出来立刻点技能区下方「定海神针」主动群体晕眩 3 秒打断（冷却 30 秒，自动技能不代放），没神针就用晕眩技能/护盾/治疗应对。
             </p>
             {panelMsg && (
-              <p aria-label="龙宫提示" className="sticky top-2 z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+              <p aria-label="龙宫提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
             <div className="mt-3 space-y-1.5">
               {dungeonWavesDisplay.map((wave, i) => (
@@ -4291,7 +4315,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             </div>
             <h3 className="mt-4 border-t border-[var(--border)] pt-4 font-black">🐉 二次转职（{JOB2_LV} 级解锁）</h3>
             {panelMsg && (
-              <p aria-label="成长提示" className="sticky top-2 z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+              <p aria-label="成长提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
             {save.lv < JOB2_LV ? (
               <p className="mt-1.5 text-sm text-[var(--dim)]">
@@ -4427,9 +4451,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             : 0;
           return (
             <section ref={dexPanelRef} aria-label="海洋生物图鉴"
-              className={`mt-3 scroll-mt-3 rounded-2xl bg-[var(--surface)] p-3 ${dexFlash ? "jy-flash" : ""}`}>
+              className={`jy-scroll-anchor mt-3 rounded-2xl bg-[var(--surface)] p-3 ${dexFlash ? "jy-flash" : ""}`}>
               <h3 className="font-black">📖 海洋生物图鉴（{got} / {SPECIES_KEYS.length}）</h3>
-              <p aria-label="图鉴说明" className="sticky top-2 z-10 mt-1 rounded-2xl bg-[var(--surface)] px-2 py-1.5 text-[13px] leading-relaxed text-[var(--dim)] shadow-md">
+              <p aria-label="图鉴说明" className="jy-sticky-tip sticky z-10 mt-1 rounded-2xl bg-[var(--surface)] px-2 py-1.5 text-[13px] leading-relaxed text-[var(--dim)] shadow-md">
                 {pick && pickSeen > 0
                   ? `「${pick.name}」${pick.fact}（已击杀 ×${pickSeen}）`
                   : pick && pickIsGuixu
@@ -5017,11 +5041,11 @@ function FxRings({ fx, side }: { fx: Fx[]; side: "hero" | "mon" }) {
   );
 }
 
-function Bar({ value, max, color, label }: { value: number; max: number; color: string; label: string }) {
+function Bar({ value, max, color, label, compact }: { value: number; max: number; color: string; label: string; compact?: boolean }) {
   return (
-    <div className="relative h-5 overflow-hidden rounded-full bg-black/50" aria-label={label}>
+    <div className={`relative overflow-hidden rounded-full bg-black/50 ${compact ? "h-4" : "h-5"}`} aria-label={label}>
       <div className="h-full transition-all duration-150" style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%`, background: color }} />
-      <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow">
+      <span className={`absolute inset-0 flex items-center justify-center font-bold tabular-nums text-white drop-shadow ${compact ? "text-[10px]" : "text-[11px]"}`}>
         {label}
       </span>
     </div>

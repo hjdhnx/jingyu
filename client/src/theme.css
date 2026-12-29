@@ -51,9 +51,9 @@
 @keyframes jy-lunge-l { 0% { transform: translateX(0); } 40% { transform: translateX(-46px) scale(1.06); } 100% { transform: translateX(0); } }
 @keyframes jy-hit { 0%,100% { filter: none; } 30% { filter: brightness(2.2) saturate(.3); } }
 @keyframes jy-floater {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); }
-  18% { opacity: 1; transform: translate(-50%, -8px) scale(1.12); }
-  100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(.85); }
+  18% { opacity: 1; transform: translate(-50%, -6px) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
 }
 @keyframes jy-pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .jy-float { animation: jy-float 2.6s ease-in-out infinite; }
@@ -91,4 +91,16 @@
 .jy-fx-glyph { animation: jy-fx-glyph .65s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) {
   .jy-fx-ring, .jy-fx-glyph { animation: none; opacity: 0; }
+}
+
+/* 顶部资源统计行吸顶（v2.4.4）：统计行 sticky top-safe 固定在顶部，
+   高度随换行变化（仙力徽标/存档状态），App 用 ResizeObserver 把实测
+   高度写进 --jy-header-h；面板内吸顶提示条与滚动定位锚点据此避让，
+   免得滑到统计行底下被盖住。--twsa-safe-area-inset-top 由
+   tailwindcss-safe-area 在 :root 定义，与 top-safe 同源。 */
+.jy-sticky-tip {
+  top: calc(var(--twsa-safe-area-inset-top, 0px) + var(--jy-header-h, 92px) + 8px);
+}
+.jy-scroll-anchor {
+  scroll-margin-top: calc(var(--twsa-safe-area-inset-top, 0px) + var(--jy-header-h, 92px) + 8px);
 }
