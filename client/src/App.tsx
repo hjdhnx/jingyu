@@ -1132,7 +1132,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     if (save.progress >= need) {
       save.progress = 0;
       let advanced = false;
-      if (save.realm === 2) {
+      if (save.stageLock && save.stage >= save.maxStage) {
+        // v2.4.9 显式锁关：最高关刷满也不推进，停在当前关刷怪
+        b.banner = `🔒 锁关中 · 停在第 ${save.stage} 关刷怪 · 点「关闭锁关」恢复推进`;
+        b.bannerUntil = Date.now() + 2200;
+        addLog(b, `🔒 锁关中：第 ${save.stage} 关进度刷满也不推进，继续在本关刷怪；点舞台整行「🔓 关闭锁关」恢复自动推进`);
+      } else if (save.realm === 2) {
         // 二周目天界推关：进度与下界分开存，不触发主线通关/无尽深渊
         if (save.stage >= save.maxStage) {
           save.stage++;
@@ -1837,6 +1842,25 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     setTimeout(() => maybeStoryRef.current(), 50);
   };
 
+  // v2.4.9 锁关开关（舞台整行常显）：低于最高关点它=关闭锁关一键回
+  // 最高关；最高关点它=锁/解锁当前关（刷满进度不推进/恢复推进）
+  const toggleStageLock = () => {
+    if (b.mons || b.dungeonIdx >= 0) return;
+    if (save.stage < save.maxStage) {
+      save.stageLock = false;
+      gotoStage(save.maxStage);
+      addLog(b, `🔓 已关闭锁关：回到${save.realm === 2 ? "天界" : ""}最高第 ${save.maxStage} 关，刷满进度自动进下一关`);
+      bump();
+      return;
+    }
+    save.stageLock = !save.stageLock;
+    addLog(b, save.stageLock
+      ? `🔒 已锁关：停在第 ${save.stage} 关刷怪，刷满进度也不推进；再点「关闭锁关」恢复自动推进`
+      : `🔓 已关闭锁关：第 ${save.stage} 关刷满进度自动进下一关`);
+    persist();
+    bump();
+  };
+
   const equipItem = (item: Item, fromBag: boolean) => {
     const old = save.gear[item.slot];
     save.gear[item.slot] = item;
@@ -2446,6 +2470,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       return;
     }
     const from = reincName(save.reinc ?? 0);
+    const goldBefore = save.gold; // v2.4.9 轮回前后金币对照明示不丢失
     if (!reincarnate(save)) {
       setConfirmReinc(false);
       setPanelMsg((save.reinc ?? 0) >= REINC_MAX
@@ -2464,7 +2489,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     b.banner = `♻️ 轮回 · ${reincName(save.reinc)}！`;
     b.bannerUntil = Date.now() + 2800;
     addLog(b, `♻️ 轮回成功：${from} → ${reincName(save.reinc)}（第 ${save.reinc} 档）！从 1 级重开，怪物生命/攻击×${reincMonsterMult(save.reinc).toFixed(2)}，经验/金币×${reincRewardMult(save.reinc).toFixed(2)}，轮回印记攻/命+${reincMarkPct(save.reinc)}%`);
-    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，图鉴/时装/成就/伙伴/货币保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%`);
+    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶等货币同），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%`);
     setEnhSlot(null);
     setEnhMsg(`♻️ 轮回【${reincName(save.reinc)}】开启！装备已重置 Lv10、强化减半（品质词条保留），从 1 级重刷，15 级再转职、50 级二转、100 级再冲魔域/轮回`);
     setEnhKind("ok");
@@ -3017,10 +3042,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   <><span className="block truncate">{save.realm === 2 ? "☁️ " : ""}{b.monster.zone}{b.monster.abyss ? ` · ${b.monster.abyss.name}` : ""} · {save.realm === 2 ? `二周目·第 ${save.stage} 关` : `第 ${save.stage} 关`}
                   {b.monster.boss ? " · BOSS" : b.monster.golden ? " · ✨黄金怪" : b.monster.elite ? " · 精英" : isBossStage(save.stage) ? " · Boss关" : isEliteStage(save.stage) ? " · 精英关" : ""}</span>
                   <span className="block truncate text-xs font-normal text-cyan-100">
-                    进度{save.progress}/{need}{save.stage >= save.maxStage ? "·自动推进" : ""}
+                    进度{save.progress}/{need}{save.stage >= save.maxStage && !save.stageLock ? "·自动推进" : ""}
                     {save.stage < save.maxStage
                       ? ` · 🔒锁关中·${save.realm === 2 ? "天界" : ""}最高${save.maxStage}关`
-                      : ""}
+                      : save.stageLock ? ` · 🔒锁关中·停在第${save.stage}关不推进` : ""}
                     {save.stage < save.maxStage ? "" : b.monster.abyss ? ` · ${b.monster.abyss.desc}` : save.realm === 2 ? ` · 仙力${fmtNum(save.ng.xianli)}·血×8攻×3.2奖励×5` : ` · 推荐Lv${recLv(save.stage)}`}
                     {save.realm !== 2 && save.stage > MAX_STAGE ? ` · 最高${save.endlessBest}` : ""}
                     {rampageWarn ? ` · ⚠️暴走预警 ${b.rampageWarnT.toFixed(1)}秒后10倍伤害` : rampageSoon ? ` · ⚠️暴走${Math.ceil(b.rampageT)}秒后预警` : ""}
@@ -3037,17 +3062,29 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </button>
               )}
               </div>
+              {/* v2.4.9 锁关开关整行常显（用户反馈还是没看到）：不再挤在
+                  控制栏换行行里、最高关时也不消失——没锁时是「🔒 锁关
+                  刷怪」，锁关中是橙色整行「🔓 关闭锁关」，一眼可见 */}
+              {!b.mons && (
+                <button type="button"
+                  aria-label={save.stage < save.maxStage
+                    ? `关闭锁关 回到${save.realm === 2 ? "天界" : ""}最高第${save.maxStage}关继续推进`
+                    : save.stageLock
+                      ? `关闭锁关 恢复自动推进 第${save.stage}关刷满进度自动进下一关`
+                      : `锁关刷怪 停在第${save.stage}关 刷满进度也不推进`}
+                  aria-pressed={save.stage < save.maxStage || !!save.stageLock}
+                  onClick={toggleStageLock}
+                  className={save.stage < save.maxStage || save.stageLock
+                    ? "w-full rounded-full border-2 border-[#ffd23e] bg-[#c2410c] px-3 py-1.5 text-sm font-black text-white shadow-[0_0_12px_rgba(255,122,69,.75)] active:scale-[.98]"
+                    : "w-full rounded-full bg-black/45 px-3 py-1.5 text-sm font-black text-white active:scale-[.98]"}>
+                  {save.stage < save.maxStage
+                    ? `🔓 关闭锁关 · 回${save.realm === 2 ? "天界" : ""}最高第 ${save.maxStage} 关继续推进`
+                    : save.stageLock
+                      ? `🔓 关闭锁关 · 恢复自动推进（当前锁在第 ${save.stage} 关）`
+                      : `🔒 锁关刷怪 · 停在第 ${save.stage} 关不推进`}
+                </button>
+              )}
               <div className="flex flex-wrap justify-end gap-1.5">
-                {/* v2.4.8 关闭锁关按钮：锁关=当前关<最高关，此前只有 › 前进一关，
-                    深渊 429→709 要点 280 次且文案误称回最高关；现一键直达最高关 */}
-                {save.stage < save.maxStage && !b.mons && (
-                  <button type="button"
-                    aria-label={`关闭锁关 回到${save.realm === 2 ? "天界" : ""}最高第${save.maxStage}关继续推进`}
-                    onClick={() => gotoStage(save.maxStage)}
-                    className="rounded-full border-2 border-[#ffd23e] bg-[#c2410c] px-3 text-[13px] font-black text-white shadow-[0_0_10px_rgba(255,122,69,.65)] active:scale-95">
-                    🔓 关闭锁关·回最高{save.maxStage}关
-                  </button>
-                )}
                 <button type="button" aria-label="上一关" disabled={save.stage <= 1 || b.dungeonIdx >= 0 || !!b.mons}
                   onClick={() => gotoStage(save.stage - 1)}
                   className="rounded-full bg-black/45 px-2.5 text-[13px] font-bold text-white disabled:opacity-40">‹</button>
@@ -4335,6 +4372,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               <p className="text-xs leading-relaxed text-[var(--dim)]">
                 15 档：{REINC_TIERS.slice(1).join(" → ")}。100 级开启轮回：从 1 级重开，
                 保留职业、伙伴、货币与图鉴/时装/成就，装备保留品质词条但等级重置 Lv10、强化减半，重置等级、关卡、转职、天赋与二周目；
+                金币/强化石/珍珠/潮晶等全部货币原样保留、不会因轮回丢失（只是回第 1 关后单只怪金币变少，靠每档经验金币×1.5 补）；
                 每档怪物+35%、经验金币+50%、印记攻/命+5%。
               </p>
               {(save.reinc ?? 0) >= REINC_MAX ? (
@@ -4352,7 +4390,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   {confirmReinc && (
                     <p className="rounded-2xl bg-[rgba(192,57,43,.1)] px-3 py-2.5 text-center text-[13px] font-bold text-[#c0392b]">
                       确认轮回到【{reincName((save.reinc ?? 0) + 1)}】？等级/关卡/转职/天赋/二周目重置，
-                      图鉴/时装/成就/伙伴/货币保留，装备等级重置 Lv10 强化减半，怪物×{reincMonsterMult((save.reinc ?? 0) + 1).toFixed(2)}、
+                      图鉴/时装/成就/伙伴保留，金币 {fmtNum(save.gold)} 及强化石/珍珠/潮晶等货币全部原样保留不丢失，装备等级重置 Lv10 强化减半，怪物×{reincMonsterMult((save.reinc ?? 0) + 1).toFixed(2)}、
                       经验金币×{reincRewardMult((save.reinc ?? 0) + 1).toFixed(2)}、印记攻/命+{reincMarkPct((save.reinc ?? 0) + 1)}%。
                       再点一次下方按钮确认轮回
                     </p>

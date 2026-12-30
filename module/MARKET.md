@@ -2,11 +2,11 @@
 
 - 名称：鲸语
 - 模块 ID：io.github.hjdhnx.jingyu
-- 版本：2.4.8（versionCode 74）
+- 版本：2.4.9（versionCode 75）
 - 开发者：hjdhnx
 - 分类：工具 / 游戏
 - SDK：12（minSdk 26），架构 any
-- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.4.8/jingyu-v2.4.8-any.vpm
+- 下载：https://github.com/hjdhnx/jingyu/releases/download/module-v2.4.9/jingyu-v2.4.9-any.vpm
 - 仓库：https://github.com/hjdhnx/jingyu
 - 图标：module/icon.png.b64（CI 还原为 assets/module-icon.png）
 
@@ -17,6 +17,7 @@
 Q 版卡通美术，半自动战斗，约 6~8 小时通关。存档保存在本机。
 
 ## 更新日志
+v2.4.9：锁关按钮舞台下方整行常显（最高关可主动锁当前关刷怪不推进，已锁一键关闭恢复推进）；修复金币上限卡20亿导致深渊金币刷新被砍的问题，轮回不丢金币。
 v2.4.8：背包扩容40→100，神器（专武/定海神针/归墟神器）可手动卖/分解并可锁定保护，一键卖/分解重复神器（每种保留最强一件）；锁关时常显「关闭锁关·回最高关」一键直达。
 v2.4.7：事件扣金币性价比修复，金币不再越刷越少（商人石包33.79B→861M）；含v2.4.6吸顶栏不再压住舞台顶部。
 v2.4.6：修复吸顶栏压住战斗舞台顶部，进度行完整显示。

@@ -127,6 +127,7 @@ export interface Save {
   pendingReroll?: { itemId: string; oldStats: Partial<Record<StatKey, number>>;
     newStats: Partial<Record<StatKey, number>> } | null;
   rev?: number; // v2.0.31 存档版本号：双开两页时旧页保存会被服务器拒绝，防回档覆盖
+  stageLock?: boolean; // v2.4.9 显式锁关：最高关刷满进度也不推进，停在当前关刷怪（低于最高关本身即锁关）
 }
 export interface Monster {
   name: string; sprite: string; zone: string; filter: string;
@@ -145,7 +146,18 @@ export interface Monster {
 }
 
 // 版本号单一源（v2.4.1 单源码双产物）：空间徽标与 VPM 包版本都读这里，
-// 发版只改这一处。v2.4.8：背包扩容 40→100 + 神器可卖/可分解（主人
+// 发版只改这一处。v2.4.9：锁关按钮常显+金币上限修复——用户反馈还是
+// 没看到锁关按钮：v2.4.8 的关闭锁关只在低于最高关时出现在控制栏换行
+// 行里（与龙宫券/图鉴/飘字挤在一起、最高关时完全不出现，玩家以为没有
+// 锁关功能）。现舞台信息条下方整行常显锁关开关：低于最高关=橙色整行
+// 「🔓 关闭锁关·回最高X关」，最高关未锁=「🔒 锁关刷怪」可主动锁当前
+// 关（新增 save.stageLock，刷满进度不推进），已锁=「🔓 关闭锁关·恢复
+// 自动推进」。同版查轮回金币：reincarnate 本就不动任何货币，但
+// parseSave 清洗把 gold/stones/kills/counters 上限卡在 20 亿——深渊
+// 玩家金币 57.42B 一刷新/重开就被砍到 2B，看起来像轮回/重开丢金币。
+// 上限改 MAX_SAFE_INTEGER（装备属性 100 万上限同理抬高），轮回确认与
+// 成功提示明示金币等货币原样保留及金额。老档延续不重置。
+// v2.4.8：背包扩容 40→100 + 神器可卖/可分解（主人
 // 背包 38 件龙王戟堵满）——神器取消恒锁定，手动卖/分解走两步确认
 // （最后一件明示重新获得途径），自动出售/一键处理/满包腾位仍永不
 // 碰神器与锁定装备；背包新增「一键卖/分解重复神器」（每种保留穿戴
@@ -179,8 +191,8 @@ export interface Monster {
 // 条、小队怪卡片变矮但怪本体放大且按身份分大小（龙王/魔王最大、肉盾
 // 次之）、伤害飘字缩小收敛不再冲进顶部按钮、去掉与 buff 行重复的舞台
 // 连击大字。纯界面，不改数值与存档。
-export const VERSION = "2.4.8";
-export const EDITION = "每周悬赏";
+export const VERSION = "2.4.9";
+export const EDITION = "锁关常显";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
  *  所有存活怪物各造成 10 倍攻击伤害（必中、护盾可吸收）；预警内晕眩可打断。
@@ -1406,7 +1418,10 @@ export function reincarnate(save: Save): boolean {
   for (const item of save.bag) resetGearForReinc(item);
   save.pendingReroll = null;
   save.lv = 1; save.exp = 0;
-  save.stage = 1; save.maxStage = 1; save.progress = 0;
+  save.stage = 1; save.maxStage = 1; save.progress = 0; save.stageLock = false;
+  // v2.4.9 明示：轮回不动任何货币——gold/stones/pearls/tide/silk/
+  // tickets/shards/petShards/essence 全部原样保留，金币不会因轮回丢失
+  // （只是回第 1 关后单只怪金币变少，靠每档经验金币×1.5 补）
   save.job = null; save.job2 = null; save.talents = {};
   save.cleared = false; save.endlessBest = 0;
   save.realm = 1;
@@ -2215,10 +2230,12 @@ export function parseSave(raw: string | null): Save {
     if (!s.cls || !(s.cls in CLASSES)) s.cls = null;
     if (!s.cls || !CLASSES[s.cls].jobs.some((j) => j.id === s.job)) s.job = null;
     s.lv = int(s.lv, 1, LV_CAP, 1);
-    s.exp = int(s.exp, 0, 10_000_000, 0);
-    s.gold = int(s.gold, 0, 2_000_000_000, 0);
-    s.stones = int(s.stones, 0, 2_000_000_000, 0);
-    s.kills = int(s.kills, 0, 2_000_000_000, 0);
+    // v2.4.9 上限修复：旧清洗把金币卡在 20 亿，深渊玩家 57.42B 金币
+    // 一刷新就被砍到 2B（像轮回丢金币）。货币/计数上限抬到安全整数
+    s.exp = int(s.exp, 0, 1_000_000_000_000, 0);
+    s.gold = int(s.gold, 0, Number.MAX_SAFE_INTEGER, 0);
+    s.stones = int(s.stones, 0, Number.MAX_SAFE_INTEGER, 0);
+    s.kills = int(s.kills, 0, Number.MAX_SAFE_INTEGER, 0);
     s.stage = int(s.stage, 1, 100_000, 1);
     s.maxStage = Math.max(s.stage, int(s.maxStage, 1, 100_000, s.stage));
     s.progress = int(s.progress, 0, stageNeed(s.stage) - 1, 0);
@@ -2226,6 +2243,7 @@ export function parseSave(raw: string | null): Save {
     s.auto = s.auto !== false;
     s.sound = s.sound !== false;
     s.cleared = s.cleared === true;
+    s.stageLock = s.stageLock === true; // v2.4.9 显式锁关（老档无此字段=未锁）
     s.endlessBest = int(s.endlessBest, 0, 100_000, 0);
     s.lastSeen = num(s.lastSeen, 0, Date.now() + 86_400_000, 0);
     const cleanItem = (rawItem: unknown, forceSlot?: SlotKey): Item | null => {
@@ -2237,7 +2255,7 @@ export function parseSave(raw: string | null): Save {
       if (it.stats && typeof it.stats === "object") {
         for (const k of Object.keys(STAT_NAMES) as StatKey[]) {
           const v = it.stats[k];
-          if (typeof v === "number" && Number.isFinite(v) && v > 0) stats[k] = Math.min(v, 1_000_000);
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) stats[k] = Math.min(v, 1_000_000_000_000_000);
         }
       }
       // v2.1.0 神器部位校验：神器字段与装备部位对不上（坏档/旧 bug）时只丢神器标记不丢装备
@@ -2272,7 +2290,7 @@ export function parseSave(raw: string | null): Save {
     const rawCounters: Partial<Counters> = (parsed.counters && typeof parsed.counters === "object") ? parsed.counters : {};
     s.counters = { ...defaultSave().counters };
     for (const k of Object.keys(s.counters) as (keyof Counters)[]) {
-      s.counters[k] = int(rawCounters[k], 0, 2_000_000_000, 0);
+      s.counters[k] = int(rawCounters[k], 0, Number.MAX_SAFE_INTEGER, 0);
     }
     // v2→v3 迁移：奇遇增益/倒计时补字段，老存档不重置
     if (!s.buff || typeof s.buff !== "object" || !(s.buff.killsLeft > 0) ||
@@ -2416,7 +2434,7 @@ export function parseSave(raw: string | null): Save {
       if (rawStats && typeof rawStats === "object") {
         for (const k of Object.keys(STAT_NAMES) as StatKey[]) {
           const v = (rawStats as Partial<Record<StatKey, unknown>>)[k];
-          if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = Math.min(v, 1_000_000);
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = Math.min(v, 1_000_000_000_000_000);
         }
       }
       return out;
