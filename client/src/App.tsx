@@ -5,9 +5,9 @@ import type { SaveAdapter } from "./save-adapter";
 import {
   ACHIEVEMENTS, AFFIX_NAMES, ARTIFACTS, AUTO_SELL_WORSE, BAG_CAP, CLASSES, DIGI_KEYS, DIGI_SPECIES, DRAGON_KEYS, DRAGON_SPECIES, DUNGEON, EDITION, ENDING_STORY, ENH_CAP, GUIXU_KEYS, GUIXU_SPECIES, HEAVEN_MONSTERS, NEEDLE_ACTIVE, NEEDLE_CLUES, ORBS, PETS, RAMPAGE, RELIC_KEYS, achievementProgress,
   PET_AWAKEN_LV, PET_EVO_COST, PET_MAX_STAR, RIFT, SIGNIN, SKINS, VERSION, DEMON, REINC_MAX, REINC_TIERS,
-  JOB2_RESET_PEARLS, JOB_RESET_COST, LOOT_PITY, LV_CAP, MASTERY_PCT_PER_POINT, MAX_STAGE, RARITIES, ROLE_NAMES, SLOTS, SLOT_KEYS, SPECIES,
+  FESTIVAL, FESTIVAL_GOALS, JOB2_RESET_PEARLS, JOB_RESET_COST, LOOT_PITY, LV_CAP, MASTERY_PCT_PER_POINT, MAX_STAGE, RARITIES, ROLE_NAMES, SLOTS, SLOT_KEYS, SPECIES,
   SPECIES_KEYS, STAT_NAMES, TALENTS, TALENT_MAX, ZONES, activePet, applyEvent, claimDaily,
-  claimDemonReward, claimSignin, claimWeekly, demonIsBossLayer, demonMilestoneReward, dailyQuestsFor, dailyReward, decomposeStones, demonRewardUsed, demonSquad, dungeonState, dungeonWave, FINAL_BOSS, finalBossFor, finalCleared, finalReward, finalSummonFor,
+  claimDemonReward, claimFestivalGoal, claimFestivalLogin, claimSignin, claimWeekly, demonIsBossLayer, demonMilestoneReward, dailyQuestsFor, dailyReward, decomposeStones, demonRewardUsed, demonSquad, dungeonState, dungeonWave, ensureFestival, festivalActive, festivalClaimable, festivalDayIndex, festivalEndTime, festivalProg, festivalReward, festivalStartTime, festivalVisible, FINAL_BOSS, finalBossFor, finalCleared, finalReward, finalSummonFor,
   defaultSave, dex2Count, dex3Count, dex4Count, dexCount, dragonKingOf, hasRelic, relicOwnedCount, relicWornCount, tideDropFor, enhanceGoldCost, ensureDaily,
   enhanceRate, enhanceStoneCost, enhanceXianliCost, ensureWeekly, eventOptions, expNeed, fmtNum, gainExp, gearScore, greedMult, investMastery, itemStatRows,
   immortalRank, isBossStage, isEliteStage, job2Of, jobOf, JOB2_LV, localDateStr, localWeekStr, localYesterdayStr, lowStageLootMult, masteryAvailable, monsterFor, offlineGains,
@@ -18,6 +18,7 @@ import {
   type StatKey,
 } from "./game";
 import bgReef from "./assets/bg-reef.webp";
+import festivalBanner from "./assets/festival-newyear.webp"; // v2.5.4 跨年活动宣传横幅（公告弹窗+活动入口/面板共用）
 import heroWarrior from "./assets/hero-warrior.webp";
 import heroMage from "./assets/hero-mage.webp";
 import heroArcher from "./assets/hero-archer.webp";
@@ -289,6 +290,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   const [confirmBag, setConfirmBag] = useState<{ id: string; action: "sell" | "decompose" } | null>(null);
   const [confirmSellWorse, setConfirmSellWorse] = useState(false); // 一键卖不如身上的两步确认（v2.0.16）
   const [confirmDupArt, setConfirmDupArt] = useState<"sell" | "decompose" | null>(null); // 一键清理重复神器两步确认（v2.4.8）
+  const [noticeOpen, setNoticeOpen] = useState(false); // v2.5.4 游戏内公告弹窗（顶部按钮手动开；新版本未读自动弹，见 showNotice）
+  const festivalRef = useRef<HTMLDivElement | null>(null); // v2.5.4 活动横幅入口点开后滚动定位到活动区
   // 二次转职两步确认（不可更换）
   const [confirmJob2, setConfirmJob2] = useState<string | null>(null);
   const [confirmJob2Reset, setConfirmJob2Reset] = useState(false); // 二转重置双击确认（v2.3.0）
@@ -685,12 +688,14 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     bump();
   };
   // 悬赏进度（v2.3.0 日/周双计）：同一计数同时推进每日悬赏与每周悬赏，
-  // 跨天/跨周（周一）各自自动重置锁定新任务
+  // 跨天/跨周（周一）各自自动重置锁定新任务；v2.5.4 跨年活动目标
+  // （kills/boss/event）同计数一并推进，非活动日自动不计
   const dailyProg = (save: Save, key: string, n = 1) => {
     const d = ensureDaily(save, localDateStr());
     d.prog[key] = (d.prog[key] ?? 0) + n;
     const w = ensureWeekly(save, localWeekStr());
     w.prog[key] = (w.prog[key] ?? 0) + n;
+    festivalProg(save, key, localDateStr(), n);
   };
 
   // 背包满时腾位：分解最差的未锁定非神器装备，返回说明文字；
@@ -1419,6 +1424,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       const ev = rollEvent();
       if (dndActive()) {
         dndRef.current.events++;
+        festivalProg(save, "event", localDateStr()); // v2.5.4 活动「深海烟火」免打扰跳过也计数（悬赏口径不变）
         addLog(b, `🔕 免打扰：跳过深海奇遇「${ev.name}」`);
       } else { pausedRef.current = true; setPendingEvent(ev); } // v2.0.31 同步暂停防多倍速覆盖
     }
@@ -1707,7 +1713,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   const jobModalOpen = (save: Save | null) =>
     !!save && !!save.cls && save.lv >= 15 &&
     (jobOpen || (!save.job && !jobDismissed && !dndActive()));
-  pausedRef.current = conflictRef.current || !!pendingLoot || !!pendingEvent || pendingRift || !!story || !!offline || jobModalOpen(saveRef.current);
+  // v2.5.4 公告弹窗（手动开/新版本未读自动弹）期间同样暂停战斗
+  const noticeUnreadNow = !!saveRef.current?.cls && saveRef.current.noticeSeen !== VERSION;
+  pausedRef.current = conflictRef.current || !!pendingLoot || !!pendingEvent || pendingRift || !!story || !!offline || jobModalOpen(saveRef.current) || noticeOpen || noticeUnreadNow;
 
   // 换怪/下一波/下一层刷新：弹窗暂停时也必须推进（v2.0.1 龙宫全灭后掉装弹窗
   // 曾挡住 respawn，玩家看着三只 0 血怪不动；新波刷出后战斗仍暂停等弹窗处理）
@@ -2008,6 +2016,21 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   const weeklyClaimable = weekQuests.filter(
     (q) => !save.weekly.claimed[q.id] && (save.weekly.prog[q.id] ?? 0) >= q.need).length;
   const canSignin = save.signin.last !== localDateStr();
+  // v2.5.4 跨年活动《跨海迎新》派生状态：预告日/活动期横幅入口常显，
+  // 过期自动隐藏；倒计时按本地时间到开启/结束
+  const festToday = localDateStr();
+  const festOn = festivalActive(festToday);
+  const festShow = festivalVisible(festToday);
+  const festClaimable = festivalClaimable(save, festToday);
+  const festCountdown = (() => {
+    const ms = (festOn ? festivalEndTime() : festivalStartTime()) - Date.now();
+    if (ms <= 0) return "";
+    const mins = Math.floor(ms / 60000);
+    const days = Math.floor(mins / 1440);
+    const hours = Math.floor((mins % 1440) / 60);
+    return days > 0 ? `${days}天${hours}小时` : hours > 0 ? `${hours}小时${mins % 60}分` : `${Math.max(1, mins)}分钟`;
+  })();
+  const noticeUnread = save.noticeSeen !== VERSION; // v2.5.4 公告未读（红点/自动弹窗）
   const need = stageNeed(save.stage);
   const dndLeft = dndUntil > 0
     ? Math.max(0, Math.min(Math.ceil((dndUntil - Date.now()) / 1000), Math.ceil(dndRef.current.ticksLeft / 10)))
@@ -2605,6 +2628,45 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       addLog(b, `签到第 ${r.day} 天：珍珠+${r.pearls} 强化石+${fmtNum(r.stones)} 金币+${fmtNum(r.gold)}`);
       playSound("loot", save.sound);
     }
+    persist(true);
+    bump();
+  };
+
+  // v2.5.4 跨年活动领取：目标/登录礼各每日一次（game.ts claimed 守卫防连点）
+  const claimFestivalGoalReward = (goalId: string) => {
+    const goal = FESTIVAL_GOALS.find((g) => g.id === goalId);
+    const r = claimFestivalGoal(save, goalId, localDateStr());
+    if (r && goal) {
+      const fullNote = r.fullDay
+        ? `🎆 今日 3 个迎新目标全部完成！${(save.festival?.fullDays ?? 0) <= 1 ? "纪念成就【跨海迎新】已解锁，去成就页领取" : `已全勤 ${save.festival?.fullDays} 天`}`
+        : "";
+      setPanelMsg(`🎆 迎新目标【${goal.name}】完成：珍珠+${r.pearls}（现有 ${fmtNum(save.pearls)}）金币+${fmtNum(r.gold)} 强化石+${fmtNum(r.stones)} 伙伴碎片+${r.petShards}（现有 ${fmtNum(save.petShards)}）${fullNote ? ` ${fullNote}` : ""}`);
+      addLog(b, `跨海迎新【${goal.name}】奖励珍珠+${r.pearls} 金币+${fmtNum(r.gold)} 强化石+${fmtNum(r.stones)} 伙伴碎片+${r.petShards}${r.fullDay ? "，今日迎新目标全完成🎆" : ""}`);
+      playSound("loot", save.sound);
+    }
+    persist(true);
+    bump();
+  };
+  const claimFestivalLoginReward = () => {
+    const r = claimFestivalLogin(save, localDateStr());
+    if (r) {
+      setPanelMsg(`🧧 跨海迎新登录礼：珍珠+${r.pearls}（现有 ${fmtNum(save.pearls)}）伙伴碎片+${r.petShards}（现有 ${fmtNum(save.petShards)}），活动期间每天可领一次`);
+      addLog(b, `跨海迎新登录礼：珍珠+${r.pearls} 伙伴碎片+${r.petShards}`);
+      playSound("loot", save.sound);
+    }
+    persist(true);
+    bump();
+  };
+  // 活动横幅入口：切到悬赏页并滚动定位活动区（入口不藏、点开直达）
+  const openFestival = () => {
+    setTab("daily");
+    setPanelMsg("");
+    setTimeout(() => festivalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+  // v2.5.4 公告关闭即标记已读（记版本号），同版本不再自动弹
+  const closeNotice = () => {
+    save.noticeSeen = VERSION;
+    setNoticeOpen(false);
     persist(true);
     bump();
   };
@@ -3335,6 +3397,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             className="min-h-0 cursor-pointer select-none whitespace-nowrap rounded-full border border-current px-2 py-px text-[11.5px] font-bold text-[var(--accent)]">
             v{VERSION} · {EDITION}
           </button>
+          {/* v2.5.4 游戏内公告入口：顶部常显，未读红点，点开看更新公告+活动宣传图 */}
+          <button type="button" aria-label={noticeUnread ? "游戏公告 有未读" : "游戏公告"}
+            onClick={() => setNoticeOpen(true)}
+            className="relative min-h-0 whitespace-nowrap rounded-full bg-[#ff4757] px-2.5 py-0.5 text-[12px] font-black text-white active:scale-95">
+            📢 公告
+            {noticeUnread && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg)] bg-[#ffd32a]" />}
+          </button>
           <span aria-label="金币" className="whitespace-nowrap">🪙 {fmtNum(save.gold)}</span>
           <span aria-label="强化石" className="whitespace-nowrap">💎 {fmtNum(save.stones)}</span>
           <span aria-label={`珍珠 ${fmtNum(save.pearls)}`} className="whitespace-nowrap text-[#c98a1b]">珍珠 {fmtNum(save.pearls)}</span>
@@ -3377,6 +3446,34 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               🔄 刷新载入最新存档
             </button>
           </div>
+        )}
+
+        {/* v2.5.4 跨年活动横幅入口：预告日+活动期主界面顶部常显（吸取
+            图鉴/锁关找不到的教训，入口不藏），点开直达悬赏页活动区；
+            1月3日后自动隐藏。可领时红色角标提醒。 */}
+        {festShow && (
+          <button type="button" onClick={openFestival}
+            aria-label={festOn
+              ? `跨年活动跨海迎新 第${festivalDayIndex(festToday)}天 剩余${festCountdown}${festClaimable ? ` ${festClaimable}件可领` : ""} 点击查看`
+              : `跨年活动跨海迎新 12月31日开启 还剩${festCountdown} 点击预览`}
+            className="relative mt-3 block w-full overflow-hidden rounded-3xl text-left shadow-lg active:scale-[.99]">
+            <img src={festivalBanner} alt="跨海迎新活动宣传图：鲸鱼娘与伙伴们在挂满红灯笼的龙宫前迎新年"
+              className="h-24 w-full object-cover object-[center_32%] sm:h-28" />
+            <span className="absolute inset-0 bg-gradient-to-r from-[rgba(120,10,20,.55)] via-transparent to-transparent" aria-hidden="true" />
+            <span className="absolute inset-y-0 left-0 flex flex-col justify-center px-4 text-white [text-shadow:0_1px_6px_rgba(0,0,0,.65)]">
+              <span className="text-lg font-black leading-tight">🎆 跨海迎新</span>
+              <span className="text-xs font-bold">
+                {festOn
+                  ? `12月31日-1月3日 · 第${festivalDayIndex(festToday)}天 · 每日3目标+登录礼 · 剩${festCountdown}`
+                  : `12月31日-1月3日 · 每日3目标+登录礼 · ${festCountdown}后开启`}
+              </span>
+            </span>
+            {festClaimable > 0 && (
+              <span className="absolute right-3 top-3 rounded-full bg-[#ff4757] px-2.5 py-1 text-xs font-black text-white shadow">
+                🎁 {festClaimable} 可领
+              </span>
+            )}
+          </button>
         )}
 
         {/* 战斗舞台（v2.4.6 与吸顶栏间距 mt-2→mt-3，舞台顶部海域/进度
@@ -3815,7 +3912,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
           {([["gear", save.pendingReroll ? "装备·洗练待确认" : "装备"], ["bag", `背包${save.bag.length}`],
             ["pet", `伙伴${pet ? `·${pet.def.name}` : ""}`],
             ["skin", `衣橱${skinCount(save)}/${SKINS.length}`],
-            ["daily", `悬赏${questClaimable + weeklyClaimable + (canSignin ? 1 : 0) ? `·${questClaimable + weeklyClaimable + (canSignin ? 1 : 0)}可领` : ""}`],
+            ["daily", `悬赏${questClaimable + weeklyClaimable + festClaimable + (canSignin ? 1 : 0) ? `·${questClaimable + weeklyClaimable + festClaimable + (canSignin ? 1 : 0)}可领` : ""}`],
             ["dungeon", `龙宫·${dungeon.left}次`],
             ["talent", `天赋${talentPoints(save) > 0 ? `·${talentPoints(save)}` : ""}`],
             ["dex", `图鉴${dexCount(save)}`],
@@ -4107,8 +4204,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             </p>
             <div className="mt-3 space-y-2">
               {save.bag.length === 0 && <p className="text-sm text-[var(--dim)]">背包是空的，打怪会掉装备。</p>}
-              <p className="text-xs text-[var(--dim)]">点装备展开详情，与当前已穿同部位逐行对比（▲绿=更好 ▼红=更差）。</p>
-              {[...save.bag].sort((x, y) => gearScore(y) - gearScore(x)).map((item) => {
+              <p className="text-xs text-[var(--dim)]">🔒锁定装备全部排最前，其余按战力从高到低（▲绿=比身上好 ▼红=比身上差）。点装备展开详情，与当前已穿同部位逐行对比。</p>
+              {/* v2.5.4 背包排序：锁定件全部排上面，锁定组/未锁定组内
+                  再按原逻辑战力从高到低（玩家反馈想先看到锁定的） */}
+              {[...save.bag].sort((x, y) =>
+                Number(isItemLocked(y)) - Number(isItemLocked(x)) || gearScore(y) - gearScore(x)).map((item) => {
                 const diff = gearScore(item) - gearScore(save.gear[item.slot]);
                 const expanded = bagPick === item.id;
                 const pendingThis = save.pendingReroll?.itemId === item.id;
@@ -4381,6 +4481,75 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             </div>
             {panelMsg && (
               <p aria-label="悬赏提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
+            )}
+            {/* v2.5.4 跨年活动区：悬赏页最上方，横幅入口点开滚动定位到这里 */}
+            {festShow && (
+              <div ref={festivalRef} className="jy-scroll-anchor mt-3 overflow-hidden rounded-2xl ring-2 ring-[#ff4757]/60">
+                <img src={festivalBanner} alt="跨海迎新活动宣传图：鲸鱼娘与伙伴们在挂满红灯笼的龙宫前迎新年"
+                  className="w-full object-cover" />
+                <div className="bg-[rgba(255,71,87,.07)] p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h4 className="font-black text-[#d63031]">🎆 跨海迎新 · 跨年活动</h4>
+                    <span className="text-xs font-bold text-[var(--dim)]">
+                      {festOn
+                        ? `12月31日-1月3日 · 第${festivalDayIndex(festToday)}/4天 · 活动剩${festCountdown}`
+                        : `12月31日 0点开启 · 还剩${festCountdown} · 先看好目标`}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+                    每天 3 个迎新目标+登录礼，进度与悬赏同时累计（免打扰跳过的奇遇也计深海烟火）。
+                    4 天全勤珍珠约 152、伙伴碎片约 40；任意 1 天 3 目标全完成解锁纪念成就【跨海迎新】。
+                    {(save.festival?.fullDays ?? 0) > 0 ? `已全勤 ${save.festival?.fullDays} 天🎆` : ""}
+                  </p>
+                  {(() => {
+                    const fest = festOn ? ensureFestival(save, festToday) : null;
+                    const loginClaimed = !!fest?.loginClaimed.includes(festToday);
+                    const reward = festivalReward(save);
+                    return (
+                      <div className="mt-2 space-y-2">
+                        <div className={`flex items-center gap-3 rounded-2xl bg-[var(--surface)] p-3 ${loginClaimed ? "opacity-55" : ""}`}>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold">{loginClaimed ? "✅ " : "🧧 "}每日登录礼
+                              <span className="ml-2 text-sm font-semibold text-[var(--dim)]">{festOn ? (loginClaimed ? "今日已领" : "今日可领") : "12月31日开启"}</span>
+                            </div>
+                            <div className="text-xs text-[var(--dim)]">活动期间每天进游戏领一次 · 珍珠+{FESTIVAL.loginPearls} 🐾伙伴碎片+{FESTIVAL.loginPetShards}</div>
+                          </div>
+                          <button type="button" aria-label={loginClaimed ? "跨海迎新登录礼今日已领取" : "领取跨海迎新登录礼"}
+                            disabled={!festOn || loginClaimed} onClick={claimFestivalLoginReward}
+                            className="shrink-0 rounded-full bg-[#ff4757] px-4 py-1.5 font-bold text-white disabled:opacity-40">
+                            {loginClaimed ? "已领取" : festOn ? "领取" : "未开启"}
+                          </button>
+                        </div>
+                        {FESTIVAL_GOALS.map((g) => {
+                          const prog = fest ? Math.min(g.need, fest.prog[g.id] ?? 0) : 0;
+                          const claimed = !!fest?.claimed[g.id];
+                          const done = festOn && prog >= g.need;
+                          return (
+                            <div key={g.id} className={`flex items-center gap-3 rounded-2xl bg-[var(--surface)] p-3 ${claimed ? "opacity-55" : ""}`}>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold">{claimed ? "✅ " : done ? "🎁 " : "🎆 "}{g.name}
+                                  <span className="ml-2 text-sm font-semibold text-[var(--dim)]">{prog}/{g.need}</span>
+                                </div>
+                                <div className="text-xs text-[var(--dim)]">
+                                  {g.desc} · 奖励 珍珠+{reward.pearls} 🪙+{fmtNum(reward.gold)} 💎+{fmtNum(reward.stones)} 🐾伙伴碎片+{reward.petShards}
+                                </div>
+                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--border)]" aria-hidden="true">
+                                  <div className="h-full bg-[#ff4757] transition-all" style={{ width: `${(prog / g.need) * 100}%` }} />
+                                </div>
+                              </div>
+                              <button type="button" aria-label={`领取迎新目标${g.name} ${prog}/${g.need}`}
+                                disabled={!done || claimed} onClick={() => claimFestivalGoalReward(g.id)}
+                                className="shrink-0 rounded-full bg-[#ff4757] px-4 py-1.5 font-bold text-white disabled:opacity-40">
+                                {claimed ? "已领取" : done ? "领取" : festOn ? "进行中" : "未开启"}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
             )}
             {(() => {
               const si = save.signin;
@@ -5525,6 +5694,62 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               className="mt-4 w-full rounded-full bg-[var(--bg)] py-2.5 font-semibold">
               稍后再选
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* v2.5.4 游戏内公告：新版本首次进游戏自动弹（noticeSeen≠VERSION
+          且已选职业），顶部📢按钮随时重开；排在掉落/剧情/离线/奇遇/
+          裂缝/转职之后，不抢其它弹窗。关闭即记已读，同版本不再弹。 */}
+      {(noticeOpen || (noticeUnread && !!save.cls)) && !pendingLoot && !pendingEvent && !pendingRift && !story && !offline && !showJobModal && (
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 p-4 pb-safe sm:items-center">
+          <div className="jy-pop max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-[var(--surface)] text-[var(--text)] shadow-2xl" role="dialog" aria-label="游戏公告">
+            <img src={festivalBanner} alt="跨海迎新活动宣传图：鲸鱼娘与伙伴们在挂满红灯笼的龙宫前迎新年"
+              className="w-full rounded-t-3xl object-cover" />
+            <div className="p-5 pt-4">
+              <h2 className="text-center text-lg font-black">📢《鲸语》v{VERSION}《{EDITION}》更新公告</h2>
+              <div className="mt-3 space-y-3 text-sm leading-relaxed">
+                <div>
+                  <p className="font-black text-[#d63031]">🎆 跨年活动《跨海迎新》（12月31日-1月3日）</p>
+                  <p className="mt-0.5 text-[var(--dim)]">
+                    每天 3 个小目标：击杀 88 只怪物、击败 3 只精英/Boss、触发 2 次深海奇遇，
+                    每个目标珍珠+10、金币、强化石、伙伴碎片+2；每天进游戏再领登录礼珍珠+8、碎片+4。
+                    4 天全勤珍珠约 152、碎片约 40，任意 1 天全完成解锁纪念成就。
+                    主界面顶部横幅点开直达活动区，进度与悬赏同时累计。
+                  </p>
+                </div>
+                <div>
+                  <p className="font-black">🎒 本版小改进</p>
+                  <p className="mt-0.5 text-[var(--dim)]">
+                    背包排序：锁定装备全部排最前，其余按战力从高到低；
+                    游戏内公告入口上线（顶部📢按钮），以后更新内容直接在游戏里看。
+                  </p>
+                </div>
+                <div>
+                  <p className="font-black">🐳 v2.5.3《终焉之战》回顾</p>
+                  <ul className="mt-0.5 list-disc space-y-1 pl-5 text-[var(--dim)]">
+                    <li>装备不再封顶 85 级：普通档上限 Lv100，每进一档轮回涨约 27 级，混沌5 Lv500 满级；不打轮回刷深渊也突破不了当前档上限。</li>
+                    <li>轮回新增「终焉之战」：先打过魔化鲸鱼娘·女魔头才能轮回。70% 血召唤助战先集火清召唤，40% 狂暴，10% 无敌 10 秒后虚弱承伤+50%；失败/撤退无惩罚，首胜珍珠+潮晶+当档上限传说装备保底。</li>
+                    <li>牧师加强、一键穿戴神器优先不会被普通装换下、魔域可从第 1 层重打刷周常。</li>
+                    <li>锁关按钮舞台下方整行常显；轮回不丢金币（旧版 20 亿上限 bug 已解除）；背包 100 格，神器可卖可分解、一键清重复。</li>
+                  </ul>
+                </div>
+                <p className="text-[var(--dim)]">老存档自动延续，进度装备不重置。有新问题欢迎继续反馈截图，看到就修 🐳</p>
+              </div>
+              <div className="mt-5 space-y-2">
+                {festShow && (
+                  <button type="button" aria-label="去参加跨海迎新活动"
+                    onClick={() => { closeNotice(); openFestival(); }}
+                    className="w-full rounded-full bg-[#ff4757] py-2.5 text-sm font-black text-white active:scale-[.98]">
+                    🎆 去参加跨海迎新
+                  </button>
+                )}
+                <button type="button" aria-label="知道了 关闭公告" onClick={closeNotice}
+                  className={`w-full rounded-full py-2.5 text-sm font-bold ${festShow ? "bg-[var(--bg)]" : "bg-[#ff7a45] text-white"}`}>
+                  知道了，开始游戏
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

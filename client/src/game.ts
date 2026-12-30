@@ -1,3 +1,16 @@
+// 《鲸语》v2.5.4《跨海迎新》跨年活动+游戏内公告+背包排序：
+// 2026-12-31 至 2027-01-03（玩家本地时间）每日 3 目标（击杀88/
+// 精英Boss3/奇遇2，复用悬赏计数、免打扰跳过的奇遇也计数）+每日
+// 登录礼（珍珠8+伙伴碎片4），目标奖励锚定每日悬赏×2（珍珠10+
+// 9只怪金币+强化石悬赏口径+伙伴碎片2），4 天全勤珍珠约152、
+// 碎片约40；任意 1 天 3 目标全领解锁纪念成就《跨海迎新》。
+// 主界面顶部活动横幅入口常显（12-30 预告、活动期倒计时+可领
+// 角标，过期自动隐藏），点开进悬赏页活动区。游戏内公告：顶部
+// 公告按钮（未读红点）+新版本首次进游戏弹窗（含 v2.5.3 更新
+// 内容与活动宣传横幅），已读不再弹（save.noticeSeen 记版本）。
+// 背包排序改锁定装备全部排最前、其余按原战力从高到低（玩家
+// 反馈差距大的在上、红的靠下，锁定件想先看到）。存档新增
+// festival/noticeSeen 可选字段，老档默认空不重置，结构仍 v15。
 // 《鲸语》v2.5.3《试玩打磨》超级倍速再试玩：悬赏图鉴题口径纠正
 // （每日 need1、每周 need3，此前排除条件对调，已锁定的不可能图鉴题
 // 自动换题）；魔域层间刷新窗口龙宫/定海试炼拦截；终焉无敌期自动
@@ -149,6 +162,15 @@ export interface Save {
   rev?: number; // v2.0.31 存档版本号：双开两页时旧页保存会被服务器拒绝，防回档覆盖
   stageLock?: boolean; // v2.4.9 显式锁关：最高关刷满进度也不推进，停在当前关刷怪（低于最高关本身即锁关）
   finalWinTier?: number; // v15/v2.5.1 终焉之战：已战胜魔化鲸鱼娘的最高轮回档（-1=未战胜；轮回前必须战胜当前档）
+  festival?: FestivalSave; // v2.5.4 跨年活动《跨海迎新》：当日目标进度/已领+登录礼已领日期+全勤天数（活动结束保留无害）
+  noticeSeen?: string; // v2.5.4 游戏内公告：已读公告的版本号（与 VERSION 不同=未读，顶部红点+首次弹窗）
+}
+/** 跨年活动存档（v2.5.4）：date=当日目标所属日期（跨日重置 prog/claimed），
+ *  loginClaimed=已领登录礼的日期清单（按日期防重复领），
+ *  fullDays=3 目标全领的天数（纪念成就《跨海迎新》判定） */
+export interface FestivalSave {
+  date: string; prog: Record<string, number>; claimed: Record<string, number>;
+  loginClaimed: string[]; fullDays: number;
 }
 export interface Monster {
   name: string; sprite: string; zone: string; filter: string;
@@ -242,8 +264,8 @@ export interface Monster {
 // 实力+运气）；首胜珍珠/潮晶+当档上限传说装备保底，失败无惩罚
 // 可重试。存档 v15 新增 finalWinTier（已战胜的最高档，老档未战胜）。
 // 含 v2.5.0《轮回装备》全部内容（VPM 未单独发 2.5.0，三处同发 2.5.1）。
-export const VERSION = "2.5.3";
-export const EDITION = "试玩打磨";
+export const VERSION = "2.5.4";
+export const EDITION = "跨海迎新";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
  *  所有存活怪物各造成 10 倍攻击伤害（必中、护盾可吸收）；预警内晕眩可打断。
@@ -1281,6 +1303,100 @@ export function claimWeekly(
   return r;
 }
 
+// —— 跨年活动《跨海迎新》（v2.5.4）：2026-12-31 至 2027-01-03
+// （玩家本地时间）每日 3 个小目标+每日登录礼，轻量不逼肝、不给
+// 限定战力装备。目标复用悬赏计数 key（kills/boss/event），App 的
+// dailyProg 同时推进；免打扰跳过的奇遇也计 event（活动不因免
+// 打扰做不完）。奖励锚定每日悬赏：目标=珍珠10+金币（悬赏口径
+// ×2=9 只怪金币）+强化石（悬赏口径）+伙伴碎片2，登录礼=珍珠8+
+// 碎片4；4 天全勤珍珠约 152、碎片约 40，约一周周常量级。
+// 12-30 为预告日（横幅入口先露面倒计时，目标/登录礼未开启），
+// 1-03 23:59 后入口自动隐藏，festival 字段保留无害。日期串与
+// localDateStr 同格式（月/日不补零）。 ——
+export const FESTIVAL = {
+  name: "跨海迎新",
+  previewDate: "2026-12-30",
+  days: ["2026-12-31", "2027-1-1", "2027-1-2", "2027-1-3"],
+  loginPearls: 8, loginPetShards: 4,
+} as const;
+export interface FestivalGoal { id: string; name: string; desc: string; need: number }
+export const FESTIVAL_GOALS: FestivalGoal[] = [
+  { id: "kills", name: "迎新清剿", desc: "今日击杀 88 只怪物", need: 88 },
+  { id: "boss", name: "龙宫贺岁", desc: "今日击败 3 只精英或 Boss", need: 3 },
+  { id: "event", name: "深海烟火", desc: "今日触发 2 次深海奇遇（免打扰跳过也计）", need: 2 },
+];
+export const festivalActive = (dateStr: string) =>
+  (FESTIVAL.days as readonly string[]).includes(dateStr);
+/** 横幅入口可见：预告日（12-30）+活动 4 天，过期自动隐藏 */
+export const festivalVisible = (dateStr: string) =>
+  dateStr === FESTIVAL.previewDate || festivalActive(dateStr);
+/** 活动第几天（1-4），非活动日为 0 */
+export const festivalDayIndex = (dateStr: string) =>
+  (FESTIVAL.days as readonly string[]).indexOf(dateStr) + 1;
+/** 活动开始/结束的本地时间戳（倒计时用）：12-31 00:00 开、1-04 00:00 关 */
+export const festivalStartTime = () => new Date(2026, 11, 31).getTime();
+export const festivalEndTime = () => new Date(2027, 0, 4).getTime();
+export function ensureFestival(save: Save, dateStr: string): FestivalSave {
+  if (!save.festival || typeof save.festival !== "object") {
+    save.festival = { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0 };
+  }
+  const f = save.festival;
+  if (f.date !== dateStr) { f.date = dateStr; f.prog = {}; f.claimed = {}; } // 跨日目标刷新
+  return f;
+}
+/** 活动计数推进（App dailyProg 与免打扰跳过奇遇共用）：非活动日
+ *  或非目标 key 不计，进度封顶到 need 防溢出显示 */
+export function festivalProg(save: Save, key: string, dateStr: string, n = 1) {
+  if (!festivalActive(dateStr)) return;
+  const goal = FESTIVAL_GOALS.find((g) => g.id === key);
+  if (!goal) return;
+  const f = ensureFestival(save, dateStr);
+  f.prog[key] = Math.min(goal.need, (f.prog[key] ?? 0) + n);
+}
+export const festivalReward = (save: Save) => ({
+  pearls: 10,
+  // 当日悬赏金币口径×2（4.5 只怪×2=9 只），与 dailyReward 同锚定
+  gold: Math.round(monGoldBase(rewardStage(save)) * 9 * reincRewardMult(save.reinc ?? 0)),
+  stones: 5 + Math.floor(rewardStage(save) / 5),
+  petShards: 2,
+});
+export function claimFestivalGoal(
+  save: Save, goalId: string, dateStr: string,
+): { pearls: number; gold: number; stones: number; petShards: number; fullDay: boolean } | null {
+  if (!festivalActive(dateStr)) return null;
+  const goal = FESTIVAL_GOALS.find((g) => g.id === goalId);
+  if (!goal) return null;
+  const f = ensureFestival(save, dateStr);
+  if (f.claimed[goal.id] || (f.prog[goal.id] ?? 0) < goal.need) return null; // 每日只领一次，连点守卫
+  f.claimed[goal.id] = 1;
+  const fullDay = FESTIVAL_GOALS.every((g) => f.claimed[g.id]);
+  if (fullDay) f.fullDays = (f.fullDays ?? 0) + 1; // 纪念成就《跨海迎新》：任意 1 天全领
+  const r = festivalReward(save);
+  save.pearls = (save.pearls || 0) + r.pearls;
+  save.gold += r.gold;
+  save.stones += r.stones;
+  save.petShards = (save.petShards || 0) + r.petShards;
+  return { ...r, fullDay };
+}
+export function claimFestivalLogin(
+  save: Save, dateStr: string,
+): { pearls: number; petShards: number } | null {
+  if (!festivalActive(dateStr)) return null;
+  const f = ensureFestival(save, dateStr);
+  if (f.loginClaimed.includes(dateStr)) return null; // 按日期防重复领
+  f.loginClaimed.push(dateStr);
+  save.pearls = (save.pearls || 0) + FESTIVAL.loginPearls;
+  save.petShards = (save.petShards || 0) + FESTIVAL.loginPetShards;
+  return { pearls: FESTIVAL.loginPearls, petShards: FESTIVAL.loginPetShards };
+}
+/** 今日可领件数（横幅角标/悬赏页签计数）：目标达成未领+登录礼未领 */
+export function festivalClaimable(save: Save, dateStr: string): number {
+  if (!festivalActive(dateStr)) return 0;
+  const f = ensureFestival(save, dateStr);
+  return FESTIVAL_GOALS.filter((g) => !f.claimed[g.id] && (f.prog[g.id] ?? 0) >= g.need).length
+    + (f.loginClaimed.includes(dateStr) ? 0 : 1);
+}
+
 // —— 无尽深渊赛季词缀：每 10 层轮换一种，改变打法与收益 ——
 export interface AbyssAffix { id: string; name: string; desc: string }
 export const ABYSS_AFFIXES: AbyssAffix[] = [
@@ -1430,6 +1546,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (s) => (s.finalWinTier ?? -1) >= 0 },
   { id: "final14", name: "终焉主宰", desc: "战胜混沌4档的魔化鲸鱼娘（打通全部轮回门槛）", gold: 8000000, stones: 20000,
     check: (s) => (s.finalWinTier ?? -1) >= 14 },
+  // v2.5.4 跨年活动纪念成就（纯纪念，无战力）
+  { id: "festival1", name: "跨海迎新", desc: "跨年活动期间任意 1 天完成全部 3 个迎新目标（12月31日-1月3日）", gold: 88888, stones: 188,
+    check: (s) => (s.festival?.fullDays ?? 0) >= 1 },
 ];
 
 /** 成就完成度（v2.0.5）：当前/目标/百分比，未达成页签按完成度从高到低排序，
@@ -1481,6 +1600,7 @@ export function achievementProgress(
     mastery10: [s.mastery ?? 0, 10], mastery39: [s.mastery ?? 0, 39],
     reinc1: [s.reinc ?? 0, 1], reinc5: [s.reinc ?? 0, 7], reinc15: [s.reinc ?? 0, 15],
     final1: [(s.finalWinTier ?? -1) + 1, 1], final14: [(s.finalWinTier ?? -1) + 1, 15],
+    festival1: [s.festival?.fullDays ?? 0, 1],
   };
   const [curRaw, need] = table[a.id] ?? [a.check(s) ? 1 : 0, 1];
   const cur = Math.max(0, Math.min(need, curRaw));
@@ -1592,6 +1712,7 @@ export function reincarnate(save: Save): boolean {
   save.buff = null; save.eventIn = 12;
   save.daily = { date: "", prog: {}, claimed: {} }; // 悬赏按新档关卡重抽，防锁定高关任务做不了
   save.weekly = { week: "", prog: {}, claimed: {} }; // v2.3.0 周悬赏同理按新档重抽
+  // v2.5.4 跨年活动进度/登录礼/公告已读不因轮回重置（目标 1 级也能做，防轮回刷登录礼）
   save.mastery = 0; // v2.3.0 精通随天赋重置（等级重开后重新攒溢出点）
   // 当日龙宫次数不因轮回刷新（v2.5.3：此前重置 date/left，轮回当天可多打 3 次）
   return true;
@@ -2483,6 +2604,7 @@ export function defaultSave(): Save {
     shards: 0, needle: { clues: [], done: false }, dex3: {}, dex4: {}, tide: 0, skins: {}, skin: null, silk: 0,
     orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
     demon: { best: 0, clears: 0, rewardDate: "", rewardLayers: 0, milestones: [] }, reinc: 0, pendingReroll: null, rev: 0, finalWinTier: -1,
+    festival: { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0 }, noticeSeen: "",
   };
 }
 
@@ -2800,6 +2922,29 @@ export function parseSave(raw: string | null): Save {
         if (typeof n === "number" && n > 0) prog[q.id] = int(n, 0, Number.MAX_SAFE_INTEGER, 0);
       }
       box.prog = prog;
+    }
+    // v2.5.4 跨年活动/公告已读补字段并清洗，老存档不重置：进度只留
+    // 已知目标的有限整数并封顶 need，登录礼只留活动日日期去重，
+    // fullDays 夹到活动天数内，防坏档直接领奖/白嫖成就
+    {
+      const rawFest = (parsed.festival && typeof parsed.festival === "object") ? parsed.festival : null;
+      const fest: FestivalSave = { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0 };
+      if (rawFest) {
+        fest.date = typeof rawFest.date === "string" && festivalActive(rawFest.date) ? rawFest.date : "";
+        if (fest.date) {
+          for (const g of FESTIVAL_GOALS) {
+            const n = (rawFest.prog as Record<string, unknown> | undefined)?.[g.id];
+            if (typeof n === "number" && n > 0) fest.prog[g.id] = Math.min(g.need, int(n, 0, Number.MAX_SAFE_INTEGER, 0));
+            if ((rawFest.claimed as Record<string, unknown> | undefined)?.[g.id]) fest.claimed[g.id] = 1;
+          }
+        }
+        fest.loginClaimed = Array.isArray(rawFest.loginClaimed)
+          ? [...new Set(rawFest.loginClaimed.filter((d) => typeof d === "string" && festivalActive(d)))]
+          : [];
+        fest.fullDays = int(rawFest.fullDays, 0, FESTIVAL.days.length, 0);
+      }
+      s.festival = fest;
+      s.noticeSeen = typeof parsed.noticeSeen === "string" ? parsed.noticeSeen.slice(0, 16) : "";
     }
     const talentSpent = TALENTS.reduce((sum, t) => sum + (s.talents[t.id] ?? 0), 0);
     s.mastery = Math.max(0, Math.min(
