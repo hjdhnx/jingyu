@@ -128,6 +128,7 @@ export interface Save {
     newStats: Partial<Record<StatKey, number>> } | null;
   rev?: number; // v2.0.31 存档版本号：双开两页时旧页保存会被服务器拒绝，防回档覆盖
   stageLock?: boolean; // v2.4.9 显式锁关：最高关刷满进度也不推进，停在当前关刷怪（低于最高关本身即锁关）
+  finalWinTier?: number; // v15/v2.5.1 终焉之战：已战胜魔化鲸鱼娘的最高轮回档（-1=未战胜；轮回前必须战胜当前档）
 }
 export interface Monster {
   name: string; sprite: string; zone: string; filter: string;
@@ -143,10 +144,30 @@ export interface Monster {
   demonLayer?: number; // v2.0.0：无尽魔域层数（小队战冲层，通关珍珠+5 伙伴碎片+2）
   shieldHp?: number; // v2.2.0 护盾词缀：先于生命吸收伤害的护盾池（25%最大生命）
   summoned?: boolean; // v2.2.0 召唤词缀：半血召唤援军是否已触发（回血25%+攻击+20%，只触发一次）
+  finalBoss?: boolean; // v2.5.1 终焉之战 Boss 本体（魔化鲸鱼娘·女魔头，阶段/技能结算见 App）
+  finalSummon?: boolean; // v2.5.1 终焉之战二阶段召唤物（在场时 Boss 减伤 60%，逼集火先清召唤）
 }
 
 // 版本号单一源（v2.4.1 单源码双产物）：空间徽标与 VPM 包版本都读这里，
-// 发版只改这一处。v2.4.9：锁关按钮常显+金币上限修复——用户反馈还是
+// 发版只改这一处。v2.5.0《轮回装备》：玩家反馈装备打不到高等级——旧版
+// 装备等级写死封顶 85（rollLoot/makeArtifact/存档清洗三处），深渊冲到
+// 几百关掉的还是 Lv85。现装备等级跟随关卡成长，但上限由轮回档位决定：
+// cap=100+round(档位×400/15)，普通档 Lv100、混沌5（15 档）Lv500 满级，
+// 每档解锁约 +27 级；无尽深渊/天界（奖励关+40）/魔域（85+7.3×(层-1)）
+// 候选等级再高也不突破当前档上限，不打轮回搞不到更高级装备。新装备
+// 攻/血带轮回倍率 1.30^档（怪物 1.35^档，略低于怪物涨幅，每档仍需
+// 刷装强化才通关、不平推）与等级成长 1.03^(Lv-85)（Lv≤85 与旧版
+// 完全一致，主线数值不变）；防御不吃指数倍率（减伤公式在分母，指数
+// 缩放会无敌）只随等级线性涨，暴击/闪避等百分比词条 100 级后按
+// 0.1 倍速压缩成长（总上限本就封顶 80/60）。神器同表（等级随最高关、
+// 封顶当前档、带轮回倍率），存档清洗装备等级上限 85→500，老装备
+// 原样保留。审计同类封顶：强化 +20 为设计上限（每级全属性+12% 按
+// 基础值计，自动跟随新数值缩放）；套装攻/血固定值改随穿戴件等级与
+// 轮回倍率缩放不再后期归零；洗练词条同新公式（含当前档轮回倍率）；
+// 出售价已锚定击杀收入、分解石随等级线性涨、强化/洗练金币后期可
+// 忽略（v2.4.7 已审计），均不构成成长封顶。装备页与龙宫轮回区明示
+// 当前档上限与下一档解锁等级。
+// v2.4.9：锁关按钮常显+金币上限修复——用户反馈还是
 // 没看到锁关按钮：v2.4.8 的关闭锁关只在低于最高关时出现在控制栏换行
 // 行里（与龙宫券/图鉴/飘字挤在一起、最高关时完全不出现，玩家以为没有
 // 锁关功能）。现舞台信息条下方整行常显锁关开关：低于最高关=橙色整行
@@ -191,8 +212,18 @@ export interface Monster {
 // 条、小队怪卡片变矮但怪本体放大且按身份分大小（龙王/魔王最大、肉盾
 // 次之）、伤害飘字缩小收敛不再冲进顶部按钮、去掉与 buff 行重复的舞台
 // 连击大字。纯界面，不改数值与存档。
-export const VERSION = "2.4.9";
-export const EDITION = "锁关常显";
+// v2.5.1《终焉之战》：轮回前必须先打过魔化鲸鱼娘·女魔头大 Boss
+// （100 级在龙宫面板挑战，Q 版独立立绘、阶段变色）。70% 二阶段召唤
+// 1-3 只普通/精英/Boss 级魔物（召唤在场 Boss 减伤 60% 逼集火），
+// 40% 三阶段狂暴（攻+40% 速+35%），10% 超级狂暴警告 3 秒后无敌
+// 10 秒并攻速大涨，无敌结束虚弱 12 秒承伤+50%；技能含魅惑（2 秒
+// 预警，定海神针/晕眩可打断，中招 3 秒不能攻击放技能）、护盾、
+// 吸血。强度锚定当档毕业装（装备成长倍率缩放，模拟 60-120 秒
+// 实力+运气）；首胜珍珠/潮晶+当档上限传说装备保底，失败无惩罚
+// 可重试。存档 v15 新增 finalWinTier（已战胜的最高档，老档未战胜）。
+// 含 v2.5.0《轮回装备》全部内容（VPM 未单独发 2.5.0，三处同发 2.5.1）。
+export const VERSION = "2.5.1";
+export const EDITION = "终焉之战";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
  *  所有存活怪物各造成 10 倍攻击伤害（必中、护盾可吸收）；预警内晕眩可打断。
@@ -239,6 +270,42 @@ export function fmtNum(n: number): string {
 export const LV_CAP = 100; // v2.0.0 仙阶 81-100
 export const BAG_CAP = 100; // v2.4.8 背包扩容 40→100
 export const ENH_CAP = 20; // v2.2.0 强化上限+15→+20（+16起另耗仙力，天界产出）
+
+// —— 装备等级上限随轮回档位成长（v2.5.0）——
+// 旧版装备等级写死封顶 85，深渊几百关掉的还是 Lv85。现等级跟随关卡，
+// 上限 cap=100+round(档位×400/15)：普通档（0 档）Lv100，每轮回一档
+// 解锁约 +27 级，混沌5（15 档）Lv500 满级。无尽深渊/天界/魔域的候选
+// 等级再高也不突破当前档上限——不打轮回搞不到更高级装备。
+export const GEAR_LV_MAX = 500;
+const clampReincTier = (tier: number) =>
+  Math.max(0, Math.min(15, Math.floor(tier) || 0));
+/** 当前轮回档位的装备等级上限（0 档=100，15 档=500） */
+export const gearCapForReinc = (tier: number) =>
+  100 + Math.round((clampReincTier(tier) * 400) / 15);
+/** 新装备攻/血的轮回倍率 1.30^档（怪物 1.35^档，略低一档涨幅：
+ *  每档靠上限解锁+刷装强化补齐，不平推也不卡关） */
+export const gearReincMult = (tier: number) =>
+  Math.pow(1.3, clampReincTier(tier));
+/** 装备攻/血的等级成长倍率：Lv≤85 为 1（与旧版公式完全一致），
+ *  85 级后每级 ×1.03（贴近怪物血量 1.031/关的涨幅，深渊/高档
+ *  装备强度跟得上关卡；Lv100≈×1.56、Lv500≈×21.3 万） */
+export const gearPowerMult = (lv: number) =>
+  lv <= 85 ? 1 : Math.pow(1.03, Math.min(lv, GEAR_LV_MAX) - 85);
+/** 百分比属性（暴击/闪避/吸血/暴伤/攻速）的有效等级：100 级后按
+ *  0.1 倍速压缩（Lv500 按 Lv140 计），总上限本就封顶（暴击 80/
+ *  闪避 60/吸血 40/攻速 2.6），不让词条数值失控糊屏 */
+export const gearPctLv = (lv: number) =>
+  lv <= 100 ? lv : 100 + (lv - 100) * 0.1;
+/** 候选等级（关卡/天界/魔域换算）→ 实际装备等级：封顶当前档上限 */
+export const gearLvFor = (candidate: number, reinc: number) =>
+  Math.max(1, Math.min(gearCapForReinc(reinc), Math.round(candidate) || 1));
+/** 天界候选等级：奖励关（60+天界关）+40（天界怪血×8/攻×3.2，
+ *  掉落等级高于同进度深渊，但仍封顶当前轮回档上限） */
+export const heavenGearStage = (rewardStageVal: number) => rewardStageVal + 40;
+/** 魔域候选等级：85+7.3×(层-1)（怪血每层×1.25≈7.3 关涨幅），
+ *  同样封顶当前轮回档上限 */
+export const demonGearStage = (layer: number) =>
+  85 + 7.3 * Math.max(0, Math.floor(layer) - 1);
 
 export const CLASSES: Record<ClassKey, ClassDef> = {
   warrior: {
@@ -805,6 +872,36 @@ const AFFIXES: { key: StatKey; min: number; max: number; perLv: number }[] = [
   { key: "spd", min: 0.03, max: 0.09, perLv: 0.003 },
 ];
 
+/** 装备主属性基数（v2.5.0）：攻/血/防按真实等级线性，闪避/暴击等
+ *  百分比主属性按压缩等级 gearPctLv；攻/血再乘等级成长×轮回倍率，
+ *  防御不吃指数倍率（减伤公式 100/(100+def×6) 在分母，指数缩放
+ *  会让玩家无敌），只随等级线性成长。Lv≤85 且 0 档时与旧版一致。 */
+const gearMainBase = (key: StatKey, lv: number): number => {
+  switch (key) {
+    case "atk": return 3 + lv * 1.1;
+    case "hp": return 30 + lv * 9;
+    case "def": return 2 + lv * 0.9;
+    case "dodge": return 2 + gearPctLv(lv) * 0.22;
+    case "crit": return 3 + gearPctLv(lv) * 0.25;
+    default: return 1;
+  }
+};
+/** 攻/血的生成倍率（等级成长×轮回倍率），烘焙进装备属性 */
+const gearFlatMult = (lv: number, reinc: number) =>
+  gearPowerMult(lv) * gearReincMult(reinc);
+/** 一条副词条的生成值：攻/血吃生成倍率，防御线性，百分比词条按
+ *  压缩等级成长（v2.5.0，掉落/洗练共用同一公式） */
+function rollAffixValue(
+  aff: { key: StatKey; min: number; max: number; perLv: number },
+  lv: number, rarityMult: number, reinc: number, rng: () => number,
+): number {
+  const effLv = aff.key === "atk" || aff.key === "hp" || aff.key === "def"
+    ? lv : gearPctLv(lv);
+  const v = (aff.min + rng() * (aff.max - aff.min) + aff.perLv * effLv) *
+    (0.7 + rarityMult * 0.3);
+  return aff.key === "atk" || aff.key === "hp" ? v * gearFlatMult(lv, reinc) : v;
+}
+
 export const STAT_NAMES: Record<StatKey, string> = {
   hp: "生命", atk: "攻击", def: "防御", crit: "暴击%", critDmg: "暴伤%",
   spd: "攻速", lifesteal: "吸血%", dodge: "闪避%",
@@ -826,11 +923,16 @@ export function itemStatRows(item: Item, enhOverride?: number): ItemStatRow[] {
   });
 }
 
-/** 套装加成：2 件 / 4 件，按区域档位递增 */
-export function setBonus(setIdx: number, count: number): Partial<Stats> {
+/** 套装加成：2 件 / 4 件，按区域档位递增。攻/血固定值随穿戴件等级
+ *  成长与轮回倍率缩放（v2.5.0 审计：旧固定值在深渊/高轮回档相对
+ *  总属性归零），防御/暴击/暴伤保持固定值。lv=该套穿戴件最高等级 */
+export function setBonus(
+  setIdx: number, count: number, lv = 85, reinc = 0,
+): Partial<Stats> {
   const t = setIdx;
   const out: Partial<Stats> = {};
-  if (count >= 2) { out.atk = 3 + 4 * t; out.hp = 30 + 55 * t; }
+  const flat = gearFlatMult(lv, reinc);
+  if (count >= 2) { out.atk = (3 + 4 * t) * flat; out.hp = (30 + 55 * t) * flat; }
   if (count >= 4) { out.crit = 2 + t; out.critDmg = 8 + 7 * t; out.def = 2 + 3 * t; }
   return out;
 }
@@ -843,7 +945,7 @@ export function setCounts(save: Save): number[] {
   return counts;
 }
 export const setBonusText = (setIdx: number) =>
-  `2件 攻击+${3 + 4 * setIdx} 生命+${30 + 55 * setIdx}；4件 暴击+${2 + setIdx}% 暴伤+${8 + 7 * setIdx}% 防御+${2 + 3 * setIdx}`;
+  `2件 攻击+${3 + 4 * setIdx} 生命+${30 + 55 * setIdx}（攻/血随装备等级与轮回档位缩放）；4件 暴击+${2 + setIdx}% 暴伤+${8 + 7 * setIdx}% 防御+${2 + 3 * setIdx}`;
 
 // —— 天赋 ——
 export interface TalentDef { id: string; name: string; desc: string; unlockLv?: number }
@@ -1282,6 +1384,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (s) => (s.mastery ?? 0) >= 10 },
   { id: "mastery39", name: "精通圆满", desc: "精通达到 39 层（100级满天赋后溢出点全部投入）", gold: 1500000, stones: 6000,
     check: (s) => (s.mastery ?? 0) >= 39 },
+  // v2.5.1 终焉之战成就
+  { id: "final1", name: "终焉初胜", desc: "首次战胜魔化鲸鱼娘·女魔头（终焉之战，轮回门槛）", gold: 1000000, stones: 4000,
+    check: (s) => (s.finalWinTier ?? -1) >= 0 },
+  { id: "final14", name: "终焉主宰", desc: "战胜混沌4档的魔化鲸鱼娘（打通全部轮回门槛）", gold: 8000000, stones: 20000,
+    check: (s) => (s.finalWinTier ?? -1) >= 14 },
 ];
 
 /** 成就完成度（v2.0.5）：当前/目标/百分比，未达成页签按完成度从高到低排序，
@@ -1332,6 +1439,7 @@ export function achievementProgress(
     weekly1: [s.counters.weeklyClaims ?? 0, 1], weekly12: [s.counters.weeklyClaims ?? 0, 12],
     mastery10: [s.mastery ?? 0, 10], mastery39: [s.mastery ?? 0, 39],
     reinc1: [s.reinc ?? 0, 1], reinc5: [s.reinc ?? 0, 7], reinc15: [s.reinc ?? 0, 15],
+    final1: [(s.finalWinTier ?? -1) + 1, 1], final14: [(s.finalWinTier ?? -1) + 1, 15],
   };
   const [curRaw, need] = table[a.id] ?? [a.check(s) ? 1 : 0, 1];
   const cur = Math.max(0, Math.min(need, curRaw));
@@ -1372,22 +1480,33 @@ export const reincMarkPct = (tier: number) => Math.max(0, tier) * 5;
 /** 轮回装备等级重置目标（v2.0.11）：保留品质/词条种类/套装/神器特效，
  *  等级一律重置为 10、强化减半（向下取整），防带着终局神装 1 级一路秒关 */
 export const REINC_GEAR_LV = 10;
-/** 装备单条属性从 fromLv 缩放到 toLv 的比例：主属性按 rollLoot 主属性基数比，
- *  副词条按词条期望值（中值+perLv×等级）比；神器固定副属性（暴击/暴伤/吸血）
- *  不随等级缩放、原样保留。本版装备属性是烘焙值，只改 lv 不降属性，必须同步缩放 */
+/** 装备单条属性从 fromLv 缩放到 toLv 的比例（轮回重置 Lv10 用）：
+ *  主属性按 gearMainBase 基数比，副词条按词条期望值（中值+perLv×
+ *  有效等级）比；攻/血再乘等级成长倍率比（v2.5.0，轮回倍率烘焙在
+ *  属性里、重置时保留——新档开局靠它打得动 ×1.35^档的怪物，新掉落
+ *  带更高一档倍率逐步替换）；防御/百分比不吃指数倍率。神器固定
+ *  百分比副属性不随等级缩放，归墟神铠的生命副属性按攻/血同规则
+ *  缩放（防高等级神铠轮回后保留天量生命）。属性是烘焙值，只改 lv
+ *  不降属性，必须同步缩放 */
 function gearStatScale(item: Item, key: StatKey, fromLv: number, toLv: number): number {
   if (fromLv === toLv) return 1;
-  if (item.artifact && key !== SLOTS[item.slot].main) return 1;
-  const mainBase: Partial<Record<StatKey, (lv: number) => number>> = {
-    atk: (lv) => 3 + lv * 1.1, hp: (lv) => 30 + lv * 9, def: (lv) => 2 + lv * 0.9,
-    dodge: (lv) => 2 + lv * 0.22, crit: (lv) => 3 + lv * 0.25,
-  };
-  const mainFn = key === SLOTS[item.slot].main ? mainBase[key] : undefined;
-  if (mainFn) return mainFn(toLv) / mainFn(fromLv);
+  const flatRatio = gearPowerMult(toLv) / gearPowerMult(fromLv);
+  if (item.artifact && key !== SLOTS[item.slot].main) {
+    return key === "hp"
+      ? (gearMainBase("hp", toLv) / gearMainBase("hp", fromLv)) * flatRatio
+      : 1;
+  }
+  if (key === SLOTS[item.slot].main) {
+    const baseRatio = gearMainBase(key, toLv) / gearMainBase(key, fromLv);
+    return key === "atk" || key === "hp" ? baseRatio * flatRatio : baseRatio;
+  }
   const aff = AFFIXES.find((a) => a.key === key);
   if (aff) {
     const mid = (aff.min + aff.max) / 2;
-    return (mid + aff.perLv * toLv) / (mid + aff.perLv * fromLv);
+    const eff = (lv: number) =>
+      key === "atk" || key === "hp" || key === "def" ? lv : gearPctLv(lv);
+    const baseRatio = (mid + aff.perLv * eff(toLv)) / (mid + aff.perLv * eff(fromLv));
+    return key === "atk" || key === "hp" ? baseRatio * flatRatio : baseRatio;
   }
   return toLv / fromLv;
 }
@@ -1410,6 +1529,8 @@ export function resetGearForReinc(item: Item): void {
  *  成功返回 true */
 export function reincarnate(save: Save): boolean {
   if (save.lv < LV_CAP || (save.reinc ?? 0) >= REINC_MAX) return false;
+  // v2.5.1 终焉之战门槛：轮回前必须先战胜当前档的魔化鲸鱼娘
+  if (!finalCleared(save)) return false;
   save.reinc = (save.reinc ?? 0) + 1;
   for (const slot of SLOT_KEYS) {
     const item = save.gear[slot];
@@ -1445,10 +1566,16 @@ export function totalStats(save: Save): Stats {
       s[k] += (item.stats[k] ?? 0) * (1 + item.enh * 0.12);
     }
   }
-  // 套装
+  // 套装（攻/血随该套穿戴件最高等级与轮回倍率缩放，v2.5.0）
   const counts = setCounts(save);
   counts.forEach((count, idx) => {
-    const bonus = setBonus(idx, count);
+    if (count < 2) return;
+    let maxLv = 1;
+    for (const slot of SLOT_KEYS) {
+      const item = save.gear[slot];
+      if (item && item.set === idx) maxLv = Math.max(maxLv, item.lv);
+    }
+    const bonus = setBonus(idx, count, maxLv, save.reinc ?? 0);
     for (const k of Object.keys(bonus) as StatKey[]) s[k] += bonus[k] ?? 0;
   });
   // 天赋（固定值部分）
@@ -1606,8 +1733,15 @@ export function monsterFor(stage: number, progress = 0, rng: () => number = Math
 }
 
 let uid = Date.now() % 100000;
-/** minRarity：保底品质（黄金怪必掉史诗以上 = 3） */
-export function rollLoot(stage: number, rng: () => number = Math.random, minRarity = 0): Item {
+/** 装备掉落生成（v2.5.0 轮回装备）：等级跟随关卡（候选等级+0~2 随机），
+ *  封顶当前轮回档上限 gearCapForReinc（普通档 Lv100、混沌5 Lv500）；
+ *  天界候选=奖励关+40、魔域候选=85+7.3×(层-1)，同样不突破档上限。
+ *  攻/血带等级成长×轮回倍率 1.30^档烘焙进属性。minRarity：保底品质
+ *  （黄金怪必掉史诗以上 = 3） */
+export function rollLoot(
+  stage: number, rng: () => number = Math.random, minRarity = 0,
+  opts?: { reinc?: number; heaven?: boolean; demonLayer?: number },
+): Item {
   const slot = SLOT_KEYS[Math.floor(rng() * SLOT_KEYS.length)] ?? "weapon";
   const weights = RARITIES.map((r, i) =>
     i < minRarity ? 0 : r.weight * (1 + i * Math.min(stage, 60) * 0.02));
@@ -1620,18 +1754,20 @@ export function rollLoot(stage: number, rng: () => number = Math.random, minRari
     if (roll <= 0) { ri = i; break; }
   }
   const rarity = RARITIES[ri] ?? RARITIES[0]!;
-  const lv = Math.min(85, stage + Math.floor(rng() * 3));
+  const reinc = opts?.reinc ?? 0;
+  const candidate = opts?.demonLayer !== undefined
+    ? demonGearStage(opts.demonLayer)
+    : opts?.heaven ? heavenGearStage(stage) : stage;
+  const lv = gearLvFor(candidate + Math.floor(rng() * 3), reinc);
   const stats: Partial<Record<StatKey, number>> = {};
-  const mainBase: Partial<Record<StatKey, number>> = {
-    atk: 3 + lv * 1.1, hp: 30 + lv * 9, def: 2 + lv * 0.9, dodge: 2 + lv * 0.22, crit: 3 + lv * 0.25,
-  };
   const main = SLOTS[slot].main;
-  stats[main] = Math.round((mainBase[main] ?? 1) * rarity.mult * (0.85 + rng() * 0.3) * 10) / 10;
+  const mainFlat = main === "atk" || main === "hp" ? gearFlatMult(lv, reinc) : 1;
+  stats[main] = Math.round(gearMainBase(main, lv) * rarity.mult * mainFlat * (0.85 + rng() * 0.3) * 10) / 10;
   const pool = AFFIXES.slice();
   for (let n = 0; n < rarity.affixes && pool.length; n++) {
     const aff = pool.splice(Math.floor(rng() * pool.length), 1)[0];
     if (!aff) break;
-    const v = (aff.min + rng() * (aff.max - aff.min) + aff.perLv * lv) * (0.7 + rarity.mult * 0.3);
+    const v = rollAffixValue(aff, lv, rarity.mult, reinc, rng);
     stats[aff.key] = Math.round(((stats[aff.key] ?? 0) + v) * 10) / 10;
   }
   const names = SLOTS[slot].names;
@@ -1835,20 +1971,28 @@ export function riftSquad(save: Save, rng: () => number = Math.random): Monster[
   return out;
 }
 
-/** 造一把神器（专武/定海神针）：神器品质，等级随最高关（30~85），主属性按本版武器公式×神器倍率 */
+/** 造一把神器（专武/定海神针/归墟四神器）：神器品质，等级随最高关
+ *  （下限 30，天界按奖励关+40），封顶当前轮回档上限（v2.5.0 与普通
+ *  装备同表：普通档 Lv100、混沌5 Lv500），攻/血带等级成长×轮回倍率 */
 export function makeArtifact(save: Save, kind: ArtifactKey): Item {
   const def = ARTIFACTS[kind];
-  const lv = Math.min(85, Math.max(30, effectiveMaxStage(save)));
+  const reinc = save.reinc ?? 0;
+  const candidate = Math.max(
+    30, effectiveMaxStage(save),
+    save.realm === 2 ? heavenGearStage(rewardStage(save)) : 0,
+  );
+  const lv = gearLvFor(candidate, reinc);
   const mult = RARITIES[5]?.mult ?? 3.2;
-  const mainBase: Partial<Record<StatKey, number>> = {
-    atk: 3 + lv * 1.1, hp: 30 + lv * 9, def: 2 + lv * 0.9, dodge: 2 + lv * 0.22, crit: 3 + lv * 0.25,
-  };
   const main = SLOTS[def.slot].main;
-  // 固定副属性（不随轮回等级缩放，见 gearStatScale）：武器沿用旧值，四神器各有侧重
+  const mainFlat = main === "atk" || main === "hp" ? gearFlatMult(lv, reinc) : 1;
+  // 固定百分比副属性（不随轮回等级缩放，见 gearStatScale）：武器沿用
+  // 旧值，四神器各有侧重；神铠生命副属性是固定值属性，随等级与轮回
+  // 倍率成长（与攻/血同规则）
   const sub: Partial<Record<StatKey, number>> = def.slot === "weapon"
     ? { crit: 12, critDmg: 40, lifesteal: 5 }
     : def.slot === "helm" ? { crit: 8, dodge: 4 }
-    : def.slot === "armor" ? { hp: Math.round((30 + lv * 9) * 1.2), lifesteal: 3 }
+    : def.slot === "armor"
+      ? { hp: Math.round(gearMainBase("hp", lv) * 1.2 * gearFlatMult(lv, reinc)), lifesteal: 3 }
     : def.slot === "boots" ? { spd: 0.12, crit: 6 }
     : { critDmg: 30, lifesteal: 4 };
   return {
@@ -1856,7 +2000,7 @@ export function makeArtifact(save: Save, kind: ArtifactKey): Item {
     slot: def.slot, rarity: 5, lv, enh: 0, set: 5, // v2.4.8 神器不再恒锁定，可手动卖/分解
     name: def.name, artifact: kind, icon: def.icon,
     stats: {
-      [main]: Math.round((mainBase[main] ?? 1) * mult * 10) / 10,
+      [main]: Math.round(gearMainBase(main, lv) * mult * mainFlat * 10) / 10,
       ...sub,
     },
   };
@@ -1914,6 +2058,81 @@ export function turtleSquad(save: Save): Monster[] {
       spd: 0.85, scale: b.role === "boss" ? 1.35 : 1,
     };
   });
+}
+
+// —— 终焉之战（v2.5.1）：轮回前必须打过魔化鲸鱼娘·女魔头大 Boss ——
+// 100 级在龙宫面板挑战（失败无惩罚可重试、撤退不掉关）。阶段：
+// 70% 二阶段召唤 1-3 只普通/精英/Boss 级魔物（召唤在场 Boss 减伤
+// 60% 逼集火，召唤全清后周期再召唤）；40% 三阶段狂暴攻+40%速+35%；
+// 10% 超级狂暴警告 3 秒→无敌 10 秒攻速大涨→虚弱 12 秒承伤+50%。
+// 技能：魅惑（预警 2 秒，定海神针群体晕眩/晕眩技能可打断，中招
+// 3 秒不能攻击与放技能）、护盾（8% 最大生命护盾池）、吸血（普攻
+// 30% 吸血，vamp 词缀结算）。强度锚定当档毕业装：血攻随装备成长
+// 倍率 gearPowerMult(cap)×1.30^档 缩放（普通怪 1.35^档 完全跟不上
+// v2.5.0 装备成长，锚怪会一刀秒），逐档模拟毕业装 60-120 秒
+// 实力+运气（召唤分流/护盾/魅惑/无敌拉长有效战斗时间）。
+export const FINAL_BOSS = {
+  name: "魔化鲸鱼娘·女魔头", sprite: "boss-demonwhale", unlockLv: 100,
+  phase2At: 0.7, phase3At: 0.4, phase4At: 0.1,
+  summonGuard: 0.4, // 召唤在场时 Boss 只吃 40% 伤害（减伤 60%）
+  charmCd: 22, charmWarn: 2, charmDur: 3,
+  shieldCd: 30, shieldPct: 0.08,
+  summonCd: 28, superWarn: 3, invulnDur: 10, weakDur: 12, weakMult: 1.5,
+} as const;
+/** 当前档终焉之战是否已战胜（轮回门槛） */
+export const finalCleared = (save: Save) =>
+  (save.finalWinTier ?? -1) >= (save.reinc ?? 0);
+/** 终焉奖励：首胜珍珠/潮晶大奖+当档上限传说保底；重复挑战小奖+史诗保底 */
+export const finalReward = (tier: number, first: boolean) => first
+  ? { pearls: 30 + tier * 10, tide: 20 + tier * 5, minRarity: 4 }
+  : { pearls: 5, tide: 3, minRarity: 3 };
+/** 装备成长缩放（相对普通档毕业装）：Boss 血攻锚点 */
+const finalGearScale = (tier: number) =>
+  (gearPowerMult(gearCapForReinc(tier)) * gearReincMult(tier)) / gearPowerMult(100);
+export function finalBossFor(save: Save): Monster {
+  const tier = clampReincTier(save.reinc ?? 0);
+  const scale = finalGearScale(tier);
+  const base = monsterFor(95, 0, () => 0.5, 1, { plain: true, reinc: tier });
+  const hp = Math.round(9_500_000 * scale * (1 + tier * 0.09)); // 逐档模拟：毕业装有效战斗约 60-115 秒
+  return {
+    name: FINAL_BOSS.name, sprite: FINAL_BOSS.sprite, role: "boss",
+    zone: `终焉之战 · ${reincName(tier)}档`,
+    filter: "brightness(.55) hue-rotate(55deg) saturate(1.5)",
+    boss: true, elite: false, golden: false, stage: 95,
+    affixes: ["vamp"], abyss: null, finalBoss: true,
+    hp, maxHp: hp,
+    // 毕业装防御减伤后单下约 1.4-2.8% 最大生命（逐档模拟校准：玩家
+    // 血防成长快于装备倍率，攻击另乘 1.18^档补齐），暴走 10 倍未打断
+    // 约 14-28% 生命——必须留定海神针/晕眩打断暴走与魅惑
+    atk: Math.round(85_000 * scale * (1 + tier * 0.05) * Math.pow(1.18, tier)),
+    def: 8 + tier,
+    exp: Math.round(base.exp * 20), gold: Math.round(base.gold * 20),
+    spd: 0.9, scale: 1.45, shieldHp: 0, summoned: false,
+  };
+}
+/** 二阶段召唤物：普通/精英/Boss 级随机（血攻按 Boss 本体比例） */
+export function finalSummonFor(boss: Monster, rng: () => number = Math.random): Monster {
+  const roll = rng();
+  const grade = roll < 0.5 ? 0 : roll < 0.85 ? 1 : 2; // 普通50% 精英35% Boss级15%
+  const pool = [...SPECIES_KEYS, ...DRAGON_KEYS, ...GUIXU_KEYS];
+  const sprite = pool[Math.floor(rng() * pool.length)] ?? "mon-crab";
+  const speciesName = SPECIES[sprite]?.name ?? DRAGON_SPECIES[sprite]?.name ??
+    GUIXU_SPECIES[sprite]?.name ?? "魔物";
+  const hp = Math.round(boss.maxHp * [0.03, 0.06, 0.12][grade]!);
+  return {
+    name: `${["魔化·", "精英魔化·", "Boss级魔化·"][grade]}${speciesName}`,
+    sprite, role: grade === 2 ? "boss" : grade === 1 ? "assassin" : "dps",
+    zone: boss.zone,
+    filter: "brightness(.6) hue-rotate(55deg) saturate(1.6)",
+    boss: grade === 2, elite: grade === 1, golden: false, stage: boss.stage,
+    affixes: [], abyss: null, finalSummon: true,
+    hp, maxHp: hp,
+    atk: Math.round(boss.atk * [0.35, 0.5, 0.7][grade]!),
+    def: boss.def,
+    exp: Math.round(boss.exp * 0.05), gold: Math.round(boss.gold * 0.05),
+    spd: 0.9 + grade * 0.1, scale: 1 + grade * 0.15,
+    shieldHp: 0, summoned: false,
+  };
 }
 
 /** 无尽魔域（v2.0.0）：100 级解锁小队战冲层，每层 3-5 只配合（必带肉盾+奶妈，
@@ -2025,9 +2244,10 @@ export const rerollCost = (item: Item) => ({
   stones: 3 + item.rarity * 2,
 });
 /** 洗练候选词条（v2.0.3）：只生成新 stats 不动装备本身，玩家对比新旧后
- *  保留才生效、还原则丢弃候选。主属性保留原值，只重随副词条。 */
+ *  保留才生效、还原则丢弃候选。主属性保留原值，只重随副词条。
+ *  新词条按当前轮回档倍率生成（v2.5.0，与掉落同公式） */
 export function rollRerollCandidate(
-  item: Item, rng: () => number = Math.random,
+  item: Item, rng: () => number = Math.random, reinc = 0,
 ): Partial<Record<StatKey, number>> {
   const main = SLOTS[item.slot].main;
   const stats: Partial<Record<StatKey, number>> = {};
@@ -2038,13 +2258,15 @@ export function rollRerollCandidate(
   for (let n = 0; n < rarity.affixes && pool.length; n++) {
     const aff = pool.splice(Math.floor(rng() * pool.length), 1)[0];
     if (!aff) break;
-    const v = (aff.min + rng() * (aff.max - aff.min) + aff.perLv * item.lv) * (0.7 + rarity.mult * 0.3);
+    const v = rollAffixValue(aff, item.lv, rarity.mult, reinc, rng);
     stats[aff.key] = Math.round(((stats[aff.key] ?? 0) + v) * 10) / 10;
   }
   return stats;
 }
-export function rerollAffixes(item: Item, rng: () => number = Math.random): Item {
-  item.stats = rollRerollCandidate(item, rng);
+export function rerollAffixes(
+  item: Item, rng: () => number = Math.random, reinc = 0,
+): Item {
+  item.stats = rollRerollCandidate(item, rng, reinc);
   return item;
 }
 
@@ -2153,11 +2375,12 @@ export function applyEvent(
       if (idx === 1) {
         if (save.gold < sc.gold * 2) return withClue({ msg: "金币不足，商人收起了装备", hpPct: 0, ups: 0 });
         save.gold -= sc.gold * 2;
-        let item = rollLoot(rewardStage(save) + 2, rng);
+        const lootOpts = { reinc: save.reinc ?? 0, heaven: save.realm === 2 };
+        let item = rollLoot(rewardStage(save) + 2, rng, 0, lootOpts);
         for (let tries = 0; item.rarity < 2 && tries < 30; tries++) {
-          item = rollLoot(rewardStage(save) + 2, rng); // 保底稀有以上
+          item = rollLoot(rewardStage(save) + 2, rng, 0, lootOpts); // 保底稀有以上
         }
-        if (item.rarity < 2) { item.rarity = 2; rerollAffixes(item, rng); }
+        if (item.rarity < 2) { item.rarity = 2; rerollAffixes(item, rng, save.reinc ?? 0); }
         if (item.rarity === 4) save.counters.legendFound++;
         if (save.bag.length >= BAG_CAP) {
           // 满包不自动出售新装备（可能传说）：分解背包最差的未锁定非神器腾位
@@ -2198,7 +2421,7 @@ export function applyEvent(
 
 export function defaultSave(): Save {
   return {
-    v: 14, cls: null, job: null, job2: null, lv: 1, exp: 0, gold: 60, stones: 0,
+    v: 15, cls: null, job: null, job2: null, lv: 1, exp: 0, gold: 60, stones: 0,
     stage: 1, maxStage: 1, progress: 0,
     gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
     bag: [], auto: true, speed: 1, kills: 0,
@@ -2213,7 +2436,7 @@ export function defaultSave(): Save {
     dex2: {}, tickets: 0,
     shards: 0, needle: { clues: [], done: false }, dex3: {}, dex4: {}, tide: 0, skins: {}, skin: null, silk: 0,
     orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
-    demon: { best: 0, clears: 0, rewardDate: "", rewardLayers: 0, milestones: [] }, reinc: 0, pendingReroll: null, rev: 0,
+    demon: { best: 0, clears: 0, rewardDate: "", rewardLayers: 0, milestones: [] }, reinc: 0, pendingReroll: null, rev: 0, finalWinTier: -1,
   };
 }
 
@@ -2221,7 +2444,7 @@ export function parseSave(raw: string | null): Save {
   if (!raw) return defaultSave();
   try {
     const parsed = JSON.parse(raw) as Partial<Save>;
-    const s: Save = { ...defaultSave(), ...parsed, v: 14 }; // v13→v14：神器取消恒锁定（v2.4.8），见 cleanItem
+    const s: Save = { ...defaultSave(), ...parsed, v: 15 }; // v14→v15：终焉之战 finalWinTier（v2.5.1，老档默认未战胜）
     // 字段级清洗（v1.7.3 试玩修复）：单个坏字段只修该字段，不整档重置丢进度
     const num = (v: unknown, min: number, max: number, dft: number) =>
       typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : dft;
@@ -2265,7 +2488,9 @@ export function parseSave(raw: string | null): Save {
         id: typeof it.id === "string" && it.id ? it.id : `fix${Math.floor(Math.random() * 1e9)}`,
         slot,
         rarity: int(it.rarity, 0, RARITIES.length - 1, 0),
-        lv: int(it.lv, 1, 85, 1),
+        // v2.5.0 装备等级上限随轮回档位（普通100→混沌5满级500），
+        // 清洗上限同步 85→500，老装备等级/属性原样保留不降级
+        lv: int(it.lv, 1, GEAR_LV_MAX, 1),
         enh: int(it.enh, 0, ENH_CAP, 0),
         stats,
         name: typeof it.name === "string" && it.name.trim() ? it.name.slice(0, 40) : SLOTS[slot].name,
@@ -2417,6 +2642,7 @@ export function parseSave(raw: string | null): Save {
     s.realm = s.realm === 2 && s.ng.unlocked ? 2 : 1;
     // v9→v10 迁移：无尽魔域/轮回档位补字段并清洗，老存档不重置（80 级玩家直接进仙阶）
     s.reinc = int(s.reinc, 0, REINC_MAX, 0);
+    s.finalWinTier = int(s.finalWinTier, -1, REINC_MAX, -1); // v15 终焉之战已战胜最高档
     s.rev = int(s.rev, 0, 2_000_000_000, 0); // v2.0.31 双开防回档版本号
     if (!s.demon || typeof s.demon !== "object") s.demon = { best: 0, clears: 0 };
     s.demon = {

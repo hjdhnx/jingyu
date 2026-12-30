@@ -96,6 +96,8 @@ import petEvoStar from "./assets/pet-evo-star.webp";
 import petEvoOcto from "./assets/pet-evo-octo.webp";
 import petEvoTurtle from "./assets/pet-evo-turtle.webp";
 import petEvoDolphin from "./assets/pet-evo-dolphin.webp";
+// v2.5.1 终焉之战 Boss 独立立绘（魔化鲸鱼娘·女魔头，Q版卡通生成图抠图透明 WebP，阶段变色走 CSS filter）
+import bossDemonwhale from "./assets/boss-demonwhale.webp";
 
 export const MON_IMG: Record<string, string> = {
   "mon-ammonite": monAmmonite, "mon-anemone": monAnemone, "mon-angler": monAngler, "mon-bluewhale": monBluewhale,
@@ -128,4 +130,5 @@ export const MON_IMG: Record<string, string> = {
   "pet-evo-clown": petEvoClown, "pet-evo-seahorse": petEvoSeahorse,
   "pet-evo-star": petEvoStar, "pet-evo-octo": petEvoOcto,
   "pet-evo-turtle": petEvoTurtle, "pet-evo-dolphin": petEvoDolphin,
+  "boss-demonwhale": bossDemonwhale, // v2.5.1 终焉之战·魔化鲸鱼娘
 };

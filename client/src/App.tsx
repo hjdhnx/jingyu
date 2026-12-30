@@ -7,12 +7,12 @@ import {
   PET_AWAKEN_LV, PET_EVO_COST, PET_MAX_STAR, RIFT, SIGNIN, SKINS, VERSION, DEMON, REINC_MAX, REINC_TIERS,
   JOB2_RESET_PEARLS, JOB_RESET_COST, LOOT_PITY, LV_CAP, MASTERY_PCT_PER_POINT, MAX_STAGE, RARITIES, ROLE_NAMES, SLOTS, SLOT_KEYS, SPECIES,
   SPECIES_KEYS, STAT_NAMES, TALENTS, TALENT_MAX, ZONES, activePet, applyEvent, claimDaily,
-  claimDemonReward, claimSignin, claimWeekly, demonIsBossLayer, demonMilestoneReward, dailyQuestsFor, dailyReward, decomposeStones, demonRewardUsed, demonSquad, dungeonState, dungeonWave,
+  claimDemonReward, claimSignin, claimWeekly, demonIsBossLayer, demonMilestoneReward, dailyQuestsFor, dailyReward, decomposeStones, demonRewardUsed, demonSquad, dungeonState, dungeonWave, FINAL_BOSS, finalBossFor, finalCleared, finalReward, finalSummonFor,
   defaultSave, dex2Count, dex3Count, dex4Count, dexCount, dragonKingOf, hasRelic, relicOwnedCount, relicWornCount, tideDropFor, enhanceGoldCost, ensureDaily,
   enhanceRate, enhanceStoneCost, enhanceXianliCost, ensureWeekly, eventOptions, expNeed, fmtNum, gainExp, gearScore, greedMult, investMastery, itemStatRows,
   immortalRank, isBossStage, isEliteStage, job2Of, jobOf, JOB2_LV, localDateStr, localWeekStr, localYesterdayStr, lowStageLootMult, masteryAvailable, monsterFor, offlineGains,
   maybePetShardGift, parseSave, petDamageMult, petMaxLv, petStarCost, petUnlocked, petUpgradeCost, powerScore, resetJob2,
-  effectiveMaxStage, hasNeedle, isItemLocked, isAutoProtected, artifactCopyCount, duplicateArtifacts, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
+  effectiveMaxStage, gearCapForReinc, gearReincMult, hasNeedle, isItemLocked, isAutoProtected, artifactCopyCount, duplicateArtifacts, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
   artifactBossMult, artifactHealMult, skillMult, skinCount, skinUnlocked, stageLootChance, stageNeed, strike, talentPoints, totalStats, unlockedTalentsMaxed, weeklyQuestsFor, weeklyReward, wornSkin, zoneOf,
   type ArtifactKey, type ClassKey, type GameEvent, type Item, type Monster, type Save, type Skill, type SlotKey,
   type StatKey,
@@ -184,6 +184,12 @@ interface Battle {
   // reviveCd 跳跳复活冷却（60秒）
   petSkillCd: number; tauntT: number; curseT: number;
   petPoisonT: number; petPoisonTick: number; reviveCd: number;
+  // v2.5.1 终焉之战状态：phase 1-4（70%召唤/40%狂暴/10%超级狂暴），
+  // 魅惑预警/中招、护盾/召唤冷却、超级狂暴警告/无敌/虚弱（真实秒）
+  final: null | { phase: number; baseAtk: number; baseSpd: number;
+    charmCd: number; charmWarnT: number; charmT: number;
+    shieldCd: number; summonCd: number;
+    superWarnT: number; invulnT: number; weakT: number; superDone: boolean };
   floaters: Floater[]; fx: Fx[]; heroAnim: string; monAnim: string; animKey: number;
   banner: string; bannerUntil: number; log: string[];
 }
@@ -199,7 +205,7 @@ function freshBattle(save: Save): Battle {
     rampageT: RAMPAGE.interval, rampageWarnT: 0, needleCd: 0, needleStunT: 0,
     rampageSquad: null, rampageMonster: null,
     mons: null, focus: 0, petHp: 0, petMax: 0, healTimer: 0, assassinWarned: false, demonLayer: -1,
-    petSkillCd: 3, tauntT: 0, curseT: 0, petPoisonT: 0, petPoisonTick: 0, reviveCd: 0,
+    petSkillCd: 3, tauntT: 0, curseT: 0, petPoisonT: 0, petPoisonTick: 0, reviveCd: 0, final: null,
     floaters: [], fx: [], heroAnim: "", monAnim: "", animKey: 0, banner: "", bannerUntil: 0, log: [],
   };
 }
@@ -475,6 +481,155 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     return true;
   };
 
+  // —— 终焉之战（v2.5.1）：魔化鲸鱼娘阶段/技能结算 ——
+  const finalBossOf = (b: Battle) => b.mons?.find((x) => x.m.finalBoss)?.m ?? null;
+  const finalSummonsAlive = (b: Battle) =>
+    b.mons?.filter((x) => x.m.finalSummon && x.m.hp > 0).length ?? 0;
+  const summonFinal = (save: Save, b: Battle, count: number) => {
+    const boss = finalBossOf(b);
+    if (!boss || !b.mons) return;
+    const adds = Array.from({ length: count }, () => finalSummonFor(boss))
+      .map((m, i) => ({ m, timer: 0.8 + i * 0.35 }));
+    b.mons = [...b.mons, ...adds];
+    addLog(b, `💜 魔化鲸鱼娘召唤 ${count} 只魔物（${adds.map((x) => x.m.name).join("、")}）！召唤在场时她减伤 60%，先集火清召唤`);
+    addFloater(b, `召唤×${count} 先清召唤！`, "mon", "skill");
+    addFx(b, "mon", "dark"); playSound("warning", save.sound);
+  };
+  // 阶段推进（Boss 掉血后检查）：70% 召唤 / 40% 狂暴 / 10% 超级狂暴警告
+  const checkFinalPhase = (save: Save, b: Battle) => {
+    const f = b.final;
+    const boss = finalBossOf(b);
+    if (!f || !boss || boss.hp <= 0) return;
+    const frac = boss.hp / boss.maxHp;
+    if (f.phase < 2 && frac <= FINAL_BOSS.phase2At) {
+      f.phase = 2;
+      b.banner = "💜 二阶段 · 魔物召唤！";
+      b.bannerUntil = Date.now() + 2400;
+      addLog(b, "💜 魔化鲸鱼娘进入二阶段（70%）：立绘变紫、召唤魔物助战，召唤在场她减伤 60%");
+      summonFinal(save, b, 1 + Math.floor(Math.random() * 3)); // 1-3 只
+      f.summonCd = FINAL_BOSS.summonCd;
+    }
+    if (f.phase < 3 && frac <= FINAL_BOSS.phase3At) {
+      f.phase = 3;
+      boss.atk = Math.round(f.baseAtk * 1.4);
+      boss.spd = f.baseSpd * 1.35;
+      b.banner = "🔥 三阶段 · 狂暴！";
+      b.bannerUntil = Date.now() + 2400;
+      addLog(b, "🔥 魔化鲸鱼娘三阶段狂暴（40%）：立绘变红、攻击+40% 攻速+35%，吸血更凶，留护盾/治疗稳住");
+      addFx(b, "mon", "fire"); playSound("rampage", save.sound);
+    }
+    if (f.phase < 4 && frac <= FINAL_BOSS.phase4At && !f.superDone) {
+      f.phase = 4;
+      f.superWarnT = FINAL_BOSS.superWarn;
+      b.banner = "⚠️ 超级狂暴警告！";
+      b.bannerUntil = Date.now() + 3000;
+      addLog(b, `⚠️ 魔化鲸鱼娘超级狂暴警告（10%）：${FINAL_BOSS.superWarn} 秒后无敌 ${FINAL_BOSS.invulnDur} 秒并攻速大涨——先清召唤、开护盾治疗硬扛，无敌结束她虚弱承伤+50% 是斩杀窗口`);
+      addFx(b, "mon", "fire"); playSound("warning", save.sound);
+    }
+  };
+  // 魅惑打断（定海神针群体晕眩/晕眩技能/冰冻在预警内命中）
+  const interruptFinalCharm = (save: Save, b: Battle, reason: string): boolean => {
+    if (!b.final || b.final.charmWarnT <= 0) return false;
+    b.final.charmWarnT = 0;
+    b.final.charmCd = FINAL_BOSS.charmCd;
+    b.banner = "🌊 魅惑被打断！";
+    b.bannerUntil = Date.now() + 1800;
+    addFloater(b, "魅惑打断！", "mon", "skill");
+    addLog(b, `🌊 ${reason}，魔化鲸鱼娘的魅惑被打断！下一次魅惑在 ${FINAL_BOSS.charmCd} 秒后`);
+    playSound("skill", save.sound);
+    return true;
+  };
+  // 终焉技能计时（真实秒，倍速不缩短预警/无敌/虚弱反应时间）
+  const updateFinal = (save: Save, b: Battle, realDt: number) => {
+    const f = b.final;
+    const boss = finalBossOf(b);
+    if (!f || !boss || boss.hp <= 0) return;
+    if (f.charmT > 0) f.charmT = Math.max(0, f.charmT - realDt);
+    if (f.weakT > 0) {
+      f.weakT = Math.max(0, f.weakT - realDt);
+      if (f.weakT <= 0) addLog(b, "魔化鲸鱼娘虚弱结束，承伤恢复正常");
+    }
+    // 超级狂暴：警告→无敌10秒（攻速大涨）→虚弱12秒承伤+50%
+    if (f.superWarnT > 0) {
+      if (!isStunned(b)) { // 晕眩期间警告暂停，醒来继续
+        f.superWarnT -= realDt;
+        if (f.superWarnT <= 0) {
+          f.superWarnT = 0;
+          f.superDone = true;
+          f.invulnT = FINAL_BOSS.invulnDur;
+          boss.atk = Math.round(f.baseAtk * 1.4 * 1.5);
+          boss.spd = f.baseSpd * 1.35 * 1.5;
+          b.banner = "💀 超级狂暴 · 无敌！";
+          b.bannerUntil = Date.now() + 2400;
+          addLog(b, `💀 魔化鲸鱼娘超级狂暴：无敌 ${FINAL_BOSS.invulnDur} 秒（打她不掉血，先清召唤/治疗开盾），攻击与攻速大涨；无敌结束虚弱 ${FINAL_BOSS.weakDur} 秒承伤+50%`);
+          addFx(b, "mon", "fire"); playSound("rampage", save.sound);
+        }
+      }
+      return; // 警告/无敌期间不再放魅惑护盾
+    }
+    if (f.invulnT > 0) {
+      f.invulnT -= realDt;
+      if (f.invulnT <= 0) {
+        f.invulnT = 0;
+        f.weakT = FINAL_BOSS.weakDur;
+        boss.atk = Math.round(f.baseAtk * 1.4);
+        boss.spd = f.baseSpd * 1.35;
+        b.banner = "💫 虚弱！承伤+50%";
+        b.bannerUntil = Date.now() + 2400;
+        addLog(b, `💫 无敌结束，魔化鲸鱼娘虚弱 ${FINAL_BOSS.weakDur} 秒：承伤+50%，全力斩杀！`);
+        addFloater(b, "虚弱 承伤+50%！", "mon", "skill");
+        playSound("skill", save.sound);
+      }
+      return;
+    }
+    if (isStunned(b)) {
+      interruptFinalCharm(save, b, "💫 晕眩");
+      return; // 晕眩期间技能冷却暂停
+    }
+    // 魅惑：预警 2 秒可打断，中招 3 秒不能攻击/放技能
+    if (f.charmWarnT > 0) {
+      f.charmWarnT -= realDt;
+      if (f.charmWarnT <= 0) {
+        f.charmWarnT = 0;
+        f.charmT = FINAL_BOSS.charmDur;
+        f.charmCd = FINAL_BOSS.charmCd;
+        b.banner = "💗 被魅惑了！";
+        b.bannerUntil = Date.now() + 2000;
+        addFloater(b, `💗魅惑 ${FINAL_BOSS.charmDur}秒`, "hero", "hurt");
+        addFx(b, "hero", "dark"); playSound("mon-dark", save.sound);
+        addLog(b, `💗 魔化鲸鱼娘魅惑命中：${FINAL_BOSS.charmDur} 秒内不能攻击与释放技能（伙伴照常陪打），下次魅惑预警时用定海神针/晕眩打断`);
+      }
+    } else if (f.charmT <= 0) {
+      f.charmCd -= realDt;
+      if (f.charmCd <= 0) {
+        f.charmWarnT = FINAL_BOSS.charmWarn;
+        addFloater(b, "💗魅惑预警！", "mon", "hurt");
+        addFx(b, "mon", "dark"); playSound("warning", save.sound);
+        addLog(b, `💗 魔化鲸鱼娘魅惑预警：${FINAL_BOSS.charmWarn} 秒后魅惑 ${FINAL_BOSS.charmDur} 秒——立刻点定海神针群体晕眩或放晕眩技能打断！`);
+      }
+    }
+    // 护盾：周期给自己套 8% 最大生命护盾池
+    f.shieldCd -= realDt;
+    if (f.shieldCd <= 0) {
+      f.shieldCd = FINAL_BOSS.shieldCd;
+      const pool = Math.round(boss.maxHp * FINAL_BOSS.shieldPct);
+      boss.shieldHp = Math.min(Math.round(boss.maxHp * 0.15), (boss.shieldHp ?? 0) + pool);
+      addFloater(b, `🔰护盾+${fmtNum(pool)}`, "mon", "shield");
+      addLog(b, `🔰 魔化鲸鱼娘给自己套护盾（+${fmtNum(pool)}，护盾池 ${fmtNum(boss.shieldHp)}），先打碎护盾再掉血`);
+      addFx(b, "mon", "ice"); playSound("mon-ice", save.sound);
+    }
+    // 二阶段后召唤周期：召唤全清才再召唤 1-2 只
+    if (f.phase >= 2) {
+      f.summonCd -= realDt;
+      if (f.summonCd <= 0) {
+        if (finalSummonsAlive(b) === 0) {
+          summonFinal(save, b, 1 + Math.floor(Math.random() * 2));
+          f.summonCd = FINAL_BOSS.summonCd;
+        } else f.summonCd = 3; // 召唤还在，3 秒后再看
+      }
+    }
+  };
+
   // 免打扰开关：开启 10 分钟倒计时，结束（到期或再点提前关闭）汇总跳过的奇遇/裂缝
   // 与自动入包/分解的装备件数
   const endDnd = (early: boolean) => {
@@ -509,10 +664,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     const save = saveRef.current;
     const b = battleRef.current;
     if (!save || !b || !b.mons) return;
-    const where = b.dungeonIdx >= 0 ? "龙宫" : b.monster.demonLayer !== undefined ? `无尽魔域第 ${b.monster.demonLayer} 层`
+    const where = b.final ? "终焉之战" : b.dungeonIdx >= 0 ? "龙宫" : b.monster.demonLayer !== undefined ? `无尽魔域第 ${b.monster.demonLayer} 层`
       : b.monster.rift ? "异次元秘境"
       : b.monster.trial ? "定海神针试炼" : b.monster.turtle ? "通天神龟挑战" : "小队战";
-    b.mons = null; b.dungeonIdx = -1; b.demonLayer = -1;
+    b.mons = null; b.dungeonIdx = -1; b.demonLayer = -1; b.final = null;
     b.heroHp = totalStats(save).hp; b.shield = 0;
     b.poisonT = 0; b.stunT = 0; resetRampage(b); b.enrageAnnounced = false; b.combo = 0;
     resetRampage(b); b.rampageSquad = null; b.rampageMonster = null;
@@ -521,7 +676,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     b.heroT = 0.5; b.monT = 1;
     b.banner = "🏳️ 已撤退回海面";
     b.bannerUntil = Date.now() + 2200;
-    addLog(b, `🏳️ 从${where}撤退回海面（副本次数不返还，可用挑战券再进），生命回满`);
+    addLog(b, where === "终焉之战"
+      ? "🏳️ 从终焉之战撤退回海面（无惩罚、不掉关，刷毕业装再来挑战魔化鲸鱼娘），生命回满"
+      : `🏳️ 从${where}撤退回海面（副本次数不返还，可用挑战券再进），生命回满`);
     setEnhSlot(null);
     setEnhMsg(`🏳️ 已从${where}撤退回海面，生命回满、不掉关${where === "龙宫" ? "（今日次数不返还，次数用完可用龙宫挑战券再进）" : where.startsWith("无尽魔域") ? `（最高通关 ${save.demon.best} 层保留，下次从第 ${save.demon.best + 1} 层继续冲）` : ""}。刷刷装备/强化/洗练词条再来，先集火奶妈、刺客在场先保伙伴`);
     setEnhKind("warn");
@@ -659,8 +816,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     const inTrial = !!b.monster.trial;
     const inTurtle = !!b.monster.turtle;
     const inDemon = b.monster.demonLayer !== undefined;
+    const inFinal = !!b.final;
     const from = save.stage;
-    if (inDemon) { b.demonLayer = -1; b.mons = null; } // 魔域战败：结束冲层，最高层保留，不退关
+    if (inFinal) { b.final = null; b.mons = null; } // v2.5.1 终焉战败：无惩罚不掉关，可重试
+    else if (inDemon) { b.demonLayer = -1; b.mons = null; } // 魔域战败：结束冲层，最高层保留，不退关
     else if (inDungeon) { b.dungeonIdx = -1; b.mons = null; } // 龙宫挑战失败：送回海面，不退关
     else if (inTrial) { b.mons = null; } // 定海神针试炼失败：送回海面，可重试，不掉关
     else if (inTurtle) { b.mons = null; } // 通天神龟挑战失败：回存档点，龙珠不消耗可重试
@@ -677,19 +836,26 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0 });
     if (b.monster.golden) addLog(b, `✨ 黄金怪出现：${b.monster.name}！打倒它奖励 5 倍！`);
     b.heroT = 0.5; b.monT = 1;
-    b.banner = inDemon ? "魔域冲层结束…被送回海面"
+    b.banner = inFinal ? "终焉之战失败…无惩罚可重试"
+      : inDemon ? "魔域冲层结束…被送回海面"
       : inDungeon ? "龙宫挑战失败…被送回海面"
       : inTurtle ? "通天神龟把你送回存档点…"
       : inTrial ? "定海神针试炼失败…可重试"
       : inRift ? `🌌 秘境倒下…被裂缝吐回海面，掉到第 ${save.stage} 关`
       : from > 1 ? `战败…退回第 ${save.stage} 关刷装` : "战败…原地再战";
     b.bannerUntil = Date.now() + 2200;
-    addLog(b, inDemon ? `无尽魔域冲层结束（最高通关 ${save.demon.best} 层保留），生命回满。强化装备再来冲层`
+    addLog(b, inFinal ? "💜 终焉之战失败：魔化鲸鱼娘把你送回海面（无惩罚、不掉关、不丢货币），生命回满。刷当档毕业装、留定海神针打断魅惑/暴走，先清召唤再打本体"
+      : inDemon ? `无尽魔域冲层结束（最高通关 ${save.demon.best} 层保留），生命回满。强化装备再来冲层`
       : inDungeon ? "龙宫挑战失败，生命回满。刷刷装备再来挑战龙王"
       : inTurtle ? "通天神龟把你送回存档点……龙珠不消耗，可重试，生命回满"
       : inTrial ? "定海神针试炼失败……器灵把你送回海面，可重试（不掉关），生命回满"
       : inRift ? `🌌 在异次元秘境倒下了……被裂缝吐回海面，关卡进度掉一关（第 ${save.stage} 关），生命回满`
       : "战败，生命回满。刷刷装备/强化/升级再挑战");
+    if (inFinal) {
+      setEnhSlot(null);
+      setEnhMsg("💜 终焉之战失败，无惩罚可重试（不掉关、不丢货币）：二阶段先清召唤（在场她减伤60%），魅惑/暴走预警留定海神针或晕眩打断，10% 无敌10秒开盾治疗硬扛、虚弱承伤+50% 时斩杀。刷当档上限毕业装再来，龙宫面板可再挑战");
+      setEnhKind("warn");
+    }
     if (inDemon) {
       setEnhSlot(null);
       setEnhMsg(`👹 无尽魔域冲层结束，最高通关 ${save.demon.best} 层保留（不掉关）。先杀奶妈、刺客在场保伙伴，刷刷装备再来冲第 ${save.demon.best + 1} 层`);
@@ -716,10 +882,20 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
 
   const damageMonster = (save: Save, b: Battle, rawDmg: number): number => {
     if (b.monster.hp <= 0) return 0;
+    // v2.5.1 终焉之战：无敌期间打 Boss 不掉血（召唤照常可打）；
+    // 召唤在场 Boss 减伤 60% 逼集火；虚弱期间承伤+50% 斩杀窗口
+    if (b.monster.finalBoss && b.final && b.final.invulnT > 0) {
+      addFloater(b, "💀无敌", "mon", "shield");
+      return 0;
+    }
+    const finalMult = b.monster.finalBoss && b.final
+      ? (finalSummonsAlive(b) > 0 ? FINAL_BOSS.summonGuard : 1) *
+        (b.final.weakT > 0 ? FINAL_BOSS.weakMult : 1)
+      : 1;
     const shellMult = b.monster.affixes.includes("shell") ? 0.65 : 1;
     // v2.2.0 慢慢群体诅咒：怪物防御-30% ≈ 受伤+30%
     const curseMult = b.curseT > 0 ? 1.3 : 1;
-    let dmg = Math.max(1, Math.round(rawDmg * shellMult * guardMult(b) * curseMult));
+    let dmg = Math.max(1, Math.round(rawDmg * shellMult * guardMult(b) * curseMult * finalMult));
     const totalDmg = dmg;
     // v2.2.0 护盾词缀：护盾池先于生命吸收伤害
     if ((b.monster.shieldHp ?? 0) > 0) {
@@ -743,11 +919,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         addLog(b, `📯 ${b.monster.name} 半血召唤援军：回复 ${fmtNum(heal)} 生命、攻击+20%（只召唤一次，集火打死它）`);
         playSound("warning", save.sound);
       }
+      checkFinalPhase(save, b); // v2.5.1 终焉阶段推进（70%召唤/40%狂暴/10%超级狂暴警告）
       return totalDmg;
     }
     const m = b.monster;
     // 小队战（龙宫/异次元秘境）：集火目标倒下但队友还在——只记击杀/图鉴，转火继续打，全灭才结算
-    if (b.mons && (m.dungeonIdx !== undefined || m.rift || m.trial || m.turtle || m.demonLayer !== undefined)) {
+    if (b.mons && (m.dungeonIdx !== undefined || m.rift || m.trial || m.turtle || m.demonLayer !== undefined || m.finalBoss || m.finalSummon)) {
       const alive = b.mons.map((x, i) => (x.m.hp > 0 ? i : -1)).filter((i) => i >= 0);
       if (alive.length) {
         save.kills++;
@@ -839,7 +1016,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       setEnhMsg(`🎫 数码怪兽掉落龙宫挑战券 ×1（现有 ${fmtNum(save.tickets)} 张）`);
       setEnhKind("ok");
       playSound("coin", save.sound);
-    } else if (m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && Math.random() < 0.015) {
+    } else if (m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && !m.finalBoss && !m.finalSummon && Math.random() < 0.015) {
       save.tickets = (save.tickets || 0) + 1;
       setEnhSlot(null);
       setEnhMsg(`🎫 掉落龙宫挑战券 ×1（现有 ${fmtNum(save.tickets)} 张，副本次数用完可用券继续打）`);
@@ -891,7 +1068,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     const tideGain = guixu.tide;
     maybeOrbDrop(save, b, m.sprite);
     // 二周目天界胜利攒仙力（副本/秘境/试炼/神龟战不算），回下界 10% 反哺攻/命
-    const xianliGain = save.realm === 2 && m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && m.demonLayer === undefined
+    const xianliGain = save.realm === 2 && m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && m.demonLayer === undefined && !m.finalBoss && !m.finalSummon
       ? 1 + Math.floor(save.stage / 10) : 0;
     if (xianliGain) {
       save.ng.xianli = (save.ng.xianli || 0) + xianliGain;
@@ -906,9 +1083,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     addFloater(b, shardGain ? `+${fmtNum(gold)}金币 碎片+${shardGain}` : pearlGain ? `+${fmtNum(gold)}金币 珍珠+${pearlGain}` : `+${fmtNum(gold)} 金币`, "mon", "gold");
     if (ups > 0) {
       b.heroHp = totalStats(save).hp;
-      b.banner = `升级！Lv.${save.lv}${save.lv === 15 ? " 可转职" : save.lv === 20 ? " 大招解锁" : save.lv === JOB2_LV && !save.job2 ? " 可二次转职！" : save.lv === 55 ? " 神魔技解锁！" : save.lv === 81 ? " 仙阶开启！" : save.lv >= LV_CAP ? " 满级！魔域/轮回解锁" : immortalRank(save.lv) > 0 ? ` 仙阶${immortalRank(save.lv)}` : ""}`;
+      b.banner = `升级！Lv.${save.lv}${save.lv === 15 ? " 可转职" : save.lv === 20 ? " 大招解锁" : save.lv === JOB2_LV && !save.job2 ? " 可二次转职！" : save.lv === 55 ? " 神魔技解锁！" : save.lv === 81 ? " 仙阶开启！" : save.lv >= LV_CAP ? " 满级！魔域/终焉之战解锁" : immortalRank(save.lv) > 0 ? ` 仙阶${immortalRank(save.lv)}` : ""}`;
       b.bannerUntil = Date.now() + 2000;
-      addLog(b, `升级到 Lv.${save.lv}${immortalRank(save.lv) ? `（仙阶${immortalRank(save.lv)}）` : ""}，生命回满，天赋点+${ups}${save.lv >= JOB2_LV && !save.job2 ? "。50 级可二次转职（见天赋面板）" : ""}${save.lv >= 55 ? "。神魔技已解锁" : ""}${save.lv >= LV_CAP ? "。100 级满级：龙宫面板可冲无尽魔域或开启轮回" : ""}`);
+      addLog(b, `升级到 Lv.${save.lv}${immortalRank(save.lv) ? `（仙阶${immortalRank(save.lv)}）` : ""}，生命回满，天赋点+${ups}${save.lv >= JOB2_LV && !save.job2 ? "。50 级可二次转职（见天赋面板）" : ""}${save.lv >= 55 ? "。神魔技已解锁" : ""}${save.lv >= LV_CAP ? "。100 级满级：龙宫面板可冲无尽魔域、挑战终焉之战打过魔化鲸鱼娘开启轮回" : ""}`);
       playSound("levelup", save.sound);
     }
     const kind = m.boss ? "boss" : m.elite ? "elite" : "normal";
@@ -917,8 +1094,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     // 当前关低于最高关 50 关起爆率衰减、差 200 关只剩 10%，Boss/精英/黄金/
     // 保底必掉同乘衰减；龙宫/魔域/裂缝/试炼/神龟小队战不衰减。
     // v2.0.14 魔域每日奖励上限：今日已领满 10 层后，魔域怪不再掉装备（防连点秒怪刷战力），只冲最高层
-    const demonLootOk = m.demonLayer === undefined || demonRewardUsed(save, localDateStr()) < DEMON.dailyRewardLayers;
-    const inSquadLoot = m.dungeonIdx !== undefined || m.demonLayer !== undefined || !!m.rift || !!m.trial || !!m.turtle;
+    const demonLootOk = (m.demonLayer === undefined || demonRewardUsed(save, localDateStr()) < DEMON.dailyRewardLayers) && !m.finalBoss; // 终焉保底装备在胜结算发放，不走通用掉落弹窗
+    const inSquadLoot = m.dungeonIdx !== undefined || m.demonLayer !== undefined || !!m.rift || !!m.trial || !!m.turtle || !!m.finalBoss || !!m.finalSummon;
     const lootMult = inSquadLoot ? 1 : lowStageLootMult(save.maxStage - save.stage);
     const wasPity = b.noLoot >= LOOT_PITY;
     const dropChance = inSquadLoot
@@ -927,7 +1104,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       : stageLootChance(save.stage, save.maxStage, kind, m.abyss?.id, m.golden, b.noLoot >= LOOT_PITY);
     if (demonLootOk && Math.random() < dropChance) {
       b.noLoot = 0;
-      const item = rollLoot(save.realm === 2 && m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && m.demonLayer === undefined ? rewardStage(save) : m.stage, Math.random, m.golden ? 3 : 0); // 天界掉落按 60+天界关（v1.8.8）
+      // 天界掉落按 60+天界关（v1.8.8）；装备等级跟随关卡、封顶当前轮回
+      // 档上限并带轮回倍率（v2.5.0，天界候选+40/魔域按层换算，同受上限）
+      const inHeavenLoot = save.realm === 2 && m.dungeonIdx === undefined && !m.rift && !m.trial && !m.turtle && m.demonLayer === undefined && !m.finalSummon;
+      const item = rollLoot(inHeavenLoot ? rewardStage(save) : m.stage, Math.random, m.golden ? 3 : 0,
+        { reinc: save.reinc ?? 0, heaven: inHeavenLoot, demonLayer: m.demonLayer });
       if (item.rarity === 4) save.counters.legendFound++;
       if (shouldAutoSell(save, item)) {
         const price = sellPrice(item, save);
@@ -994,7 +1175,32 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     const inTrial = !!m.trial;
     const inTurtle = !!m.turtle;
     const inDemon = m.demonLayer !== undefined;
-    if (inDemon) {
+    const inFinal = !!m.finalBoss;
+    if (inFinal) {
+      // v2.5.1 终焉之战胜利：解锁当前档轮回；首胜珍珠/潮晶+当档上限
+      // 传说装备保底，重复挑战小奖+史诗保底；召唤随 Boss 倒下消散
+      const tier = save.reinc ?? 0;
+      const first = (save.finalWinTier ?? -1) < tier;
+      const reward = finalReward(tier, first);
+      save.finalWinTier = Math.max(save.finalWinTier ?? -1, tier);
+      save.pearls = (save.pearls || 0) + reward.pearls;
+      save.tide = (save.tide || 0) + reward.tide;
+      const cap = gearCapForReinc(tier);
+      const item = rollLoot(cap, Math.random, reward.minRarity, { reinc: tier });
+      item.lv = cap; // 当档上限装备保底（等级拉满当前档上限）
+      if (item.rarity === 4) save.counters.legendFound++;
+      const roomNote = makeBagRoom(save);
+      save.bag = [item, ...save.bag];
+      b.final = null;
+      b.heroHp = totalStats(save).hp;
+      b.banner = first ? "💜 终焉之战胜利！" : "💜 再胜魔化鲸鱼娘！";
+      b.bannerUntil = Date.now() + 2800;
+      addLog(b, `💜 终焉之战${first ? "首胜" : "再胜"}【${reincName(tier)}档】：珍珠+${reward.pearls} 潮晶+${reward.tide}，${RARITIES[item.rarity]?.name}·${item.name} Lv${cap}（当档上限）已入包${roomNote}${first && tier < REINC_MAX ? `，轮回【${reincName(tier + 1)}】已解锁（龙宫面板开启）` : ""}`);
+      setEnhSlot(null);
+      setEnhMsg(`💜 终焉之战${first ? "首胜" : "再胜"}魔化鲸鱼娘·女魔头【${reincName(tier)}档】！珍珠+${reward.pearls} 潮晶+${reward.tide}，保底${RARITIES[item.rarity]?.name}装备「${item.name}」Lv${cap}（当档上限）已放入背包${roomNote}。${first && tier < REINC_MAX ? `当前档轮回门槛已打通，去龙宫面板开启轮回【${reincName(tier + 1)}】吧（下一档 100 级后还要再战终焉）` : tier >= REINC_MAX ? "混沌5 终焉也已征服，你是轮回终焉之主！" : "可重复挑战刷当档上限装备"}`);
+      setEnhKind("ok");
+      playSound("levelup", save.sound);
+    } else if (inDemon) {
       // 无尽魔域通关一层：每日前 10 层珍珠+5 伙伴碎片+2（v2.0.14 上限防连点刷），
       // 超上限只记最高层；回复 30%，自动进入下一层（怪血每层+25% 怪攻+15%）
       const layer = m.demonLayer ?? 1;
@@ -1202,8 +1408,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       if (save.buff.killsLeft <= 0) { addLog(b, `增益「${save.buff.name}」结束`); save.buff = null; }
     }
     // 深海奇遇：每约 12 杀触发一次选择事件（龙宫/秘境内不触发）
-    if (!inDungeon && !inRift && !inTrial && !inTurtle && !inDemon) save.eventIn = (save.eventIn || 12) - 1;
-    if (!inDungeon && !inRift && !inTrial && !inTurtle && !inDemon && save.eventIn <= 0) {
+    if (!inDungeon && !inRift && !inTrial && !inTurtle && !inDemon && !inFinal) save.eventIn = (save.eventIn || 12) - 1;
+    if (!inDungeon && !inRift && !inTrial && !inTurtle && !inDemon && !inFinal && save.eventIn <= 0) {
       save.eventIn = 10 + Math.floor(Math.random() * 7);
       const ev = rollEvent();
       if (dndActive()) {
@@ -1212,7 +1418,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       } else { pausedRef.current = true; setPendingEvent(ev); } // v2.0.31 同步暂停防多倍速覆盖
     }
     // 空间裂缝：推关胜利后 3% 概率出现（10 关后），排在奇遇/掉落之后弹窗
-    if (!inDungeon && !inRift && !inTrial && !inTurtle && !inDemon && save.realm !== 2 && save.stage >= RIFT.minStage && Math.random() < RIFT.chance) {
+    if (!inDungeon && !inRift && !inTrial && !inTurtle && !inDemon && !inFinal && save.realm !== 2 && save.stage >= RIFT.minStage && Math.random() < RIFT.chance) {
       if (dndActive()) {
         dndRef.current.rifts++;
         addLog(b, "🔕 免打扰：跳过空间裂缝");
@@ -1263,11 +1469,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       addFloater(b, "❄冰冻", "mon", "skill");
       addFx(b, "mon", "ice"); playSound("ice", save.sound);
       interruptRampage(save, b, "❄ 冰冻晕眩");
+      interruptFinalCharm(save, b, "❄ 冰冻晕眩");
     }
   };
 
   const castSkill = (save: Save, b: Battle, idx: number): boolean => {
     if (!save.cls || b.monster.hp <= 0) return false;
+    if (b.final && b.final.charmT > 0) return false; // v2.5.1 被魅惑不能放技能
     const skill = CLASSES[save.cls].skills[idx];
     if (!skill || save.lv < skill.unlock) return false;
     if ((b.cds[idx] ?? 0) > 0 || b.energy < skill.cost) return false;
@@ -1295,6 +1503,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     if (skill.stun) {
       b.stunT = Math.max(b.stunT, skill.stun);
       interruptRampage(save, b, `【${skill.name}】晕眩`);
+      interruptFinalCharm(save, b, `【${skill.name}】晕眩`); // v2.5.1 晕眩打断魅惑预警
     }
     // v2.2.0 100级神魔技强化×1.5 + 仙阶天赋·神魔每级神魔技+10%
     const godMult = idx === 4 && save.lv >= LV_CAP
@@ -1398,7 +1607,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         b.monster.hp <= 0 || b.respawnT > 0) return false;
     b.needleCd = NEEDLE_ACTIVE.cd;
     b.needleStunT = Math.max(b.needleStunT, NEEDLE_ACTIVE.stun);
-    const interrupted = interruptRampage(save, b, "🌊 定海神针群体晕眩");
+    const charmInterrupted = interruptFinalCharm(save, b, "🌊 定海神针群体晕眩"); // v2.5.1 定海打断魅惑
+    const interrupted = interruptRampage(save, b, "🌊 定海神针群体晕眩") || charmInterrupted;
     if (!interrupted) {
       b.banner = "🌊 定海神针·群体晕眩！";
       b.bannerUntil = Date.now() + 1800;
@@ -1522,7 +1732,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       }
       if (b.respawnT > 0) { advanceRespawn(save, b, dt); return; }
       if (updateRampage(save, b, realDt)) return; // 暴走把主人打倒并重置遭遇，本步结束
-      if (save.auto && save.cls) {
+      updateFinal(save, b, realDt); // v2.5.1 终焉技能计时（魅惑/护盾/召唤/无敌虚弱，真实秒）
+      const charmed = !!b.final && b.final.charmT > 0; // 被魅惑：不能攻击/放技能（伙伴照常）
+      if (save.auto && save.cls && !charmed) {
         for (let i = 4; i >= 0; i--) {
           const sk = CLASSES[save.cls].skills[i];
           // 纯治疗/护盾技满血时自动跳过，留能量给输出技（手动释放不受限）
@@ -1532,7 +1744,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         }
       }
       b.heroT -= dt;
-      if (b.heroT <= 0 && b.monster.hp > 0) {
+      if (b.heroT <= 0 && b.monster.hp > 0 && !charmed) {
         b.heroT = 1 / stats.spd;
         b.energy = Math.min(100, b.energy + 7);
         heroStrike(save, b, 1, 0, true);
@@ -1577,6 +1789,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             b.stunT = Math.max(b.stunT, 2.5);
             addFx(b, "mon", "ice"); playSound("ice", save.sound);
             interruptRampage(save, b, "❄️ 派星群体冰冻");
+            interruptFinalCharm(save, b, "❄️ 派星群体冰冻");
           } else if (petNow.def.id === "octo") {
             b.petPoisonT = 6; b.petPoisonTick = 0;
             addFx(b, "mon", "dark"); playSound("mon-dark", save.sound);
@@ -1807,6 +2020,16 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     label: `连击${b.combo}层 伤害加${(b.combo * 0.5).toFixed(1)}%`,
     detail: `🔥 连击 ×${b.combo}：伤害+${(b.combo * 0.5).toFixed(1)}%（每层+0.5%，上限 60 层+30%），命中+1 层、暴击额外+1，受击-5 层，死亡/撤退清零`,
     tone: "border-[#ff7a45] bg-[rgba(255,122,69,.14)] text-[#c2410c]" });
+  if (b.final) {
+    const f = b.final;
+    const phaseName = f.invulnT > 0 ? `无敌${f.invulnT.toFixed(0)}秒` : f.weakT > 0 ? `虚弱${f.weakT.toFixed(0)}秒承伤+50%`
+      : f.superWarnT > 0 ? `超级狂暴警告${f.superWarnT.toFixed(1)}秒` : f.charmT > 0 ? `被魅惑${f.charmT.toFixed(1)}秒`
+      : f.charmWarnT > 0 ? `魅惑预警${f.charmWarnT.toFixed(1)}秒` : `${["一", "二", "三", "四"][f.phase - 1]}阶段`;
+    buffIcons.push({ key: "final", icon: "💜", badge: phaseName,
+      label: `终焉之战 ${phaseName}`,
+      detail: `💜 终焉之战·魔化鲸鱼娘 ${phaseName}：70% 二阶段召唤魔物（在场她减伤60%，先集火清召唤）、40% 三阶段狂暴攻+40%速+35%、10% 超级狂暴警告后无敌10秒、虚弱12秒承伤+50%；魅惑预警${FINAL_BOSS.charmWarn}秒可用定海神针/晕眩打断，中招${FINAL_BOSS.charmDur}秒不能攻击放技能；她还会套护盾与吸血。失败无惩罚可重试`,
+      tone: f.superWarnT > 0 || f.charmWarnT > 0 ? "border-red-500 bg-red-600 text-white" : "border-[#c026d3] bg-[rgba(192,38,211,.14)] text-[#a21caf]" });
+  }
   if (rampageWarn || rampageSoon) buffIcons.push({ key: "rampage", icon: "⚠️",
     badge: rampageWarn ? `${b.rampageWarnT.toFixed(1)}秒` : `${Math.ceil(b.rampageT)}秒`,
     label: rampageWarn ? `怪物暴走预警 ${b.rampageWarnT.toFixed(1)}秒后10倍伤害` : `怪物暴走 ${Math.ceil(b.rampageT)}秒后预警`,
@@ -2463,6 +2686,49 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // v2.5.1 终焉之战入口：100 级挑战魔化鲸鱼娘，胜解锁当前档轮回
+  const enterFinal = () => {
+    const deny = (msg: string) => {
+      addLog(b, msg); setPanelMsg(msg); setEnhMsg(msg); setEnhKind("warn"); bump();
+    };
+    if (!save.cls) { deny("先选择职业，才能挑战终焉之战"); return; }
+    if (save.lv < FINAL_BOSS.unlockLv) {
+      deny(`💜 终焉之战 ${FINAL_BOSS.unlockLv} 级解锁（当前 Lv${save.lv}）：100 级后先战胜魔化鲸鱼娘·女魔头，才能开启轮回`); return;
+    }
+    if (b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      deny("💜 正在小队战中，先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再挑战终焉之战"); return;
+    }
+    b.respawnT = 0;
+    const boss = finalBossFor(save);
+    b.mons = [{ m: boss, timer: 0.9 }];
+    b.focus = 0;
+    b.monster = boss;
+    b.final = { phase: 1, baseAtk: boss.atk, baseSpd: boss.spd,
+      charmCd: 14, charmWarnT: 0, charmT: 0, shieldCd: 18, summonCd: FINAL_BOSS.summonCd,
+      superWarnT: 0, invulnT: 0, weakT: 0, superDone: false };
+    const petNow = activePet(save);
+    b.petMax = petNow ? Math.round(totalStats(save).hp * 0.5 + petNow.lv * 200) : 0;
+    b.petHp = b.petMax;
+    b.heroHp = totalStats(save).hp;
+    b.shield = 0; b.poisonT = 0; b.stunT = 0; resetRampage(b); b.enrageAnnounced = false;
+    b.heroT = 0.4; b.monT = 0.9;
+    const tier = save.reinc ?? 0;
+    const first = (save.finalWinTier ?? -1) < tier;
+    b.banner = "💜 终焉之战！";
+    b.bannerUntil = Date.now() + 2400;
+    addLog(b, `💜 终焉之战【${reincName(tier)}档】：魔化鲸鱼娘·女魔头现身（生命 ${fmtNum(boss.maxHp)}）！70% 召唤魔物（在场她减伤60%先清召唤）、40% 狂暴、10% 超级狂暴无敌10秒后虚弱承伤+50%；魅惑预警留定海神针/晕眩打断，失败无惩罚可重试`);
+    setPanelMsg(first
+      ? `💜 终焉之战【${reincName(tier)}档】开始：战胜魔化鲸鱼娘解锁轮回【${reincName(Math.min(REINC_MAX, tier + 1))}】，首胜珍珠+${finalReward(tier, true).pearls} 潮晶+${finalReward(tier, true).tide} 并保底当档上限 Lv${gearCapForReinc(tier)} 传说装备。打不过点「🏳️ 撤退」，无惩罚`
+      : `💜 终焉之战【${reincName(tier)}档】再挑战：再胜珍珠+${finalReward(tier, false).pearls} 潮晶+${finalReward(tier, false).tide} 并保底当档上限 Lv${gearCapForReinc(tier)} 史诗以上装备。打不过点「🏳️ 撤退」，无惩罚`);
+    setEnhSlot(null);
+    setEnhMsg("💜 终焉打法：70% 二阶段先清召唤（召唤在场 Boss 减伤60%）；魅惑/暴走预警立刻定海神针或晕眩打断；40% 狂暴留护盾治疗；10% 无敌10秒开盾硬扛，虚弱承伤+50% 时全力斩杀");
+    setEnhKind("warn");
+    playSound("warning", save.sound);
+    persist(true);
+    bump();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const doReincarnate = () => {
     if (b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
       setPanelMsg("战斗中不能轮回，先打完这一场或撤退回海面");
@@ -2475,23 +2741,25 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       setConfirmReinc(false);
       setPanelMsg((save.reinc ?? 0) >= REINC_MAX
         ? "已轮回至混沌5 最高档，不能再轮回"
-        : `达到 100 级才能轮回（当前 Lv${save.lv}），先冲仙阶到 100 级再来`);
+        : save.lv < LV_CAP
+          ? `达到 100 级才能轮回（当前 Lv${save.lv}），先冲仙阶到 100 级再来`
+          : `💜 轮回前必须先打过终焉之战：战胜【${reincName(save.reinc ?? 0)}档】魔化鲸鱼娘·女魔头（龙宫面板上方挑战，失败无惩罚可重试），胜了才能轮回【${reincName((save.reinc ?? 0) + 1)}】`);
       bump();
       return;
     }
     setConfirmReinc(false);
     setPendingLoot(null); setPendingEvent(null); setPendingRift(false);
-    b.mons = null; b.dungeonIdx = -1; b.demonLayer = -1;
+    b.mons = null; b.dungeonIdx = -1; b.demonLayer = -1; b.final = null;
     b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0 });
     b.heroHp = totalStats(save).hp; b.shield = 0; b.energy = 40; b.cds = [0, 0, 0, 0, 0];
     b.poisonT = 0; b.stunT = 0; resetRampage(b); b.respawnT = 0; b.enrageAnnounced = false; b.combo = 0;
     b.heroT = 0.4; b.monT = 0.9;
     b.banner = `♻️ 轮回 · ${reincName(save.reinc)}！`;
     b.bannerUntil = Date.now() + 2800;
-    addLog(b, `♻️ 轮回成功：${from} → ${reincName(save.reinc)}（第 ${save.reinc} 档）！从 1 级重开，怪物生命/攻击×${reincMonsterMult(save.reinc).toFixed(2)}，经验/金币×${reincRewardMult(save.reinc).toFixed(2)}，轮回印记攻/命+${reincMarkPct(save.reinc)}%`);
-    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶等货币同），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%`);
+    addLog(b, `♻️ 轮回成功：${from} → ${reincName(save.reinc)}（第 ${save.reinc} 档）！从 1 级重开，怪物生命/攻击×${reincMonsterMult(save.reinc).toFixed(2)}，经验/金币×${reincRewardMult(save.reinc).toFixed(2)}，轮回印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}、新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}`);
+    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶等货币同），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}（新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}）`);
     setEnhSlot(null);
-    setEnhMsg(`♻️ 轮回【${reincName(save.reinc)}】开启！装备已重置 Lv10、强化减半（品质词条保留），从 1 级重刷，15 级再转职、50 级二转、100 级再冲魔域/轮回`);
+    setEnhMsg(`♻️ 轮回【${reincName(save.reinc)}】开启！装备已重置 Lv10、强化减半（品质词条保留），装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}，从 1 级重刷更高等级装备，15 级再转职、50 级二转、100 级再冲魔域/轮回`);
     setEnhKind("ok");
     playSound("levelup", save.sound);
     persist(true);
@@ -2792,7 +3060,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     save.pendingReroll = {
       itemId: item.id,
       oldStats: { ...item.stats },
-      newStats: rollRerollCandidate(item),
+      newStats: rollRerollCandidate(item, Math.random, save.reinc ?? 0),
     };
     setEnhMsg(`🔮 ${item.name} 洗练完成！新词条尚未生效，请逐行对比后选保留或还原（还原不退材料）`);
     setEnhKind("ok");
@@ -3013,7 +3281,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1 rounded-2xl bg-black/45 px-3 py-1 text-sm font-bold text-white">
-                {b.monster.turtle ? (
+                {b.final ? (
+                  <><span className="block truncate">💜 {b.monster.zone} · 魔化鲸鱼娘 {["一", "二", "三", "四"][b.final.phase - 1]}阶段{b.mons && b.mons.length > 1 ? ` · 召唤 ${finalSummonsAlive(b)} 只` : ""}</span>
+                    <span className="block truncate text-xs font-normal text-fuchsia-200">
+                      {b.final.invulnT > 0 ? `💀无敌${b.final.invulnT.toFixed(0)}秒·先清召唤治疗开盾` : b.final.weakT > 0 ? `💫虚弱${b.final.weakT.toFixed(0)}秒承伤+50%·全力斩杀` : b.final.superWarnT > 0 ? `⚠️超级狂暴警告${b.final.superWarnT.toFixed(1)}秒` : b.final.charmWarnT > 0 ? `💗魅惑预警${b.final.charmWarnT.toFixed(1)}秒·定海/晕眩打断` : b.final.charmT > 0 ? `💗被魅惑${b.final.charmT.toFixed(1)}秒` : "70%召唤先清·40%狂暴·10%无敌后虚弱·失败无惩罚"}
+                    </span></>
+                ) : b.monster.turtle ? (
                   <><span className="block truncate">🐢 {b.monster.zone} · 神龟小队 {b.mons?.length ?? 3} 只</span>
                     <span className="block truncate text-xs font-normal text-amber-200">
                       点怪集火·先杀奶妈·胜开二周目·⚠️暴走18秒预警
@@ -3160,7 +3433,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               </div>
               {b.mons ? (
                 <div className="relative min-w-0 flex-1 text-center"
-                  aria-label={b.monster.demonLayer !== undefined ? `无尽魔域第${b.monster.demonLayer}层小队${b.mons.length}只 点怪切换集火目标` : b.monster.turtle ? `通天神龟小队${b.mons.length}只 点怪切换集火目标` : b.monster.trial ? `定海神针试炼小队${b.mons.length}只 点怪切换集火目标` : b.monster.rift ? `异次元数码怪兽小队${b.mons.length}只 点怪切换集火目标` : "龙宫小队 点怪切换集火目标"}>
+                  aria-label={b.final ? `终焉之战魔化鲸鱼娘${["一", "二", "三", "四"][b.final.phase - 1]}阶段 召唤${finalSummonsAlive(b)}只 点怪切换集火目标` : b.monster.demonLayer !== undefined ? `无尽魔域第${b.monster.demonLayer}层小队${b.mons.length}只 点怪切换集火目标` : b.monster.turtle ? `通天神龟小队${b.mons.length}只 点怪切换集火目标` : b.monster.trial ? `定海神针试炼小队${b.mons.length}只 点怪切换集火目标` : b.monster.rift ? `异次元数码怪兽小队${b.mons.length}只 点怪切换集火目标` : "龙宫小队 点怪切换集火目标"}>
                   {b.floaters.filter((f) => f.side === "mon").map((f) => (
                     <span key={f.id} className={`jy-floater pointer-events-none absolute top-4 z-10 whitespace-nowrap font-extrabold [text-shadow:0_1px_3px_rgba(0,0,0,.85)] ${
                       f.kind === "crit" ? "text-xl text-amber-300" : f.kind === "gold" ? "text-sm text-yellow-200"
@@ -3188,18 +3461,26 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                           }}
                           className={`w-full min-w-0 justify-self-center rounded-xl bg-black/30 px-1 py-1 text-center ${rampageWarn && !dead ? "bg-[rgba(220,38,38,.35)] ring-2 ring-red-500" : focused ? "bg-[rgba(255,210,62,.22)] ring-2 ring-[#ffd23e]" : ""} ${dead ? "opacity-40 grayscale" : "active:scale-95"}`}>
                           <span className="block truncate whitespace-nowrap text-[10px] font-black leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
-                            {x.m.role ? ROLE_NAMES[x.m.role] : ""}{focused ? " 🎯" : ""}{rampageWarn && !dead ? " ⚠️暴走" : ""}{stunnedNow && !dead ? " 💫晕" : ""}
+                            {x.m.finalBoss && b.final ? `💜${["一", "二", "三", "四"][b.final.phase - 1]}阶段${b.final.invulnT > 0 ? "·无敌" : b.final.weakT > 0 ? "·虚弱+50%" : ""}` : x.m.finalSummon ? "💜召唤" : x.m.role ? ROLE_NAMES[x.m.role] : ""}{focused ? " 🎯" : ""}{rampageWarn && !dead ? " ⚠️暴走" : ""}{stunnedNow && !dead ? " 💫晕" : ""}
                           </span>
                           {/* v2.4.5 怪本体按身份分大小：龙王/魔王 scale 1.3 最大、
                               肉盾 1.12-1.15 次之、其余基准；卡片不再空一大截 */}
                           <img src={MON_IMG[x.m.sprite] ?? MON_IMG["mon-crab"]} alt={x.m.name}
-                            style={{ width: `${Math.round(((b.mons?.length ?? 0) >= 4 ? 50 : 68) * Math.min(1.3, Math.max(0.85, x.m.scale || 1)))}px` }}
-                            className={`jy-float-slow mx-auto aspect-square max-w-full object-contain drop-shadow-xl ${stunnedNow && !dead ? "saturate-0 brightness-150" : rampageWarn && !dead ? "saturate-200 drop-shadow-[0_0_12px_rgba(239,68,68,.95)]" : ""}`} />
+                            style={{ width: `${x.m.finalBoss ? ((b.mons?.length ?? 0) <= 1 ? 150 : (b.mons?.length ?? 0) >= 4 ? 76 : 104) : Math.round(((b.mons?.length ?? 0) >= 4 ? 50 : 68) * Math.min(1.3, Math.max(0.85, x.m.scale || 1)))}px`,
+                              // v2.5.1 终焉阶段变色：一阶段原色/二阶段紫/三阶段红/四阶段黑红无敌金光/虚弱泛白
+                              filter: x.m.finalBoss && b.final
+                                ? b.final.invulnT > 0 ? "saturate(2.2) hue-rotate(-18deg) brightness(1.15) drop-shadow(0 0 16px rgba(255,210,62,.95))"
+                                  : b.final.weakT > 0 ? "saturate(.45) brightness(1.35)"
+                                  : b.final.phase >= 3 ? "hue-rotate(-32deg) saturate(1.9) brightness(1.05) drop-shadow(0 0 12px rgba(239,68,68,.85))"
+                                  : b.final.phase === 2 ? "hue-rotate(38deg) saturate(1.7) drop-shadow(0 0 12px rgba(192,38,211,.85))"
+                                  : "drop-shadow(0 0 10px rgba(192,38,211,.55))"
+                                : undefined }}
+                            className={`jy-float-slow mx-auto aspect-square max-w-full object-contain drop-shadow-xl ${stunnedNow && !dead ? "saturate-0 brightness-150" : rampageWarn && !dead && !x.m.finalBoss ? "saturate-200 drop-shadow-[0_0_12px_rgba(239,68,68,.95)]" : ""}`} />
                           <span className="mb-0.5 block truncate whitespace-nowrap text-[11px] font-bold leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.85)]">
                             {x.m.name}{dead ? " 💀" : ""}
                           </span>
                           <Bar compact value={Math.max(0, x.m.hp)} max={x.m.maxHp} color="#f87171"
-                            label={`${fmtNum(Math.max(0, x.m.hp))}/${fmtNum(x.m.maxHp)}`} />
+                            label={`${fmtNum(Math.max(0, x.m.hp))}/${fmtNum(x.m.maxHp)}${(x.m.shieldHp ?? 0) > 0 ? ` 🔰${fmtNum(x.m.shieldHp ?? 0)}` : ""}`} />
                         </button>
                       );
                     })}
@@ -3290,6 +3571,23 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </div>
               </div>
             )}
+            {b.final && (b.final.charmWarnT > 0 || b.final.superWarnT > 0) && (
+              <div role="alert" aria-label={b.final.superWarnT > 0 ? `超级狂暴警告 ${b.final.superWarnT.toFixed(1)}秒后无敌10秒` : `魅惑预警 ${b.final.charmWarnT.toFixed(1)}秒后被魅惑3秒 定海神针或晕眩打断`}
+                className="pointer-events-none absolute inset-x-3 top-[34%] z-20 rounded-2xl border-2 border-fuchsia-300 bg-fuchsia-800/90 px-3 py-2 text-center text-white shadow-[0_0_24px_rgba(192,38,211,.85)]">
+                <div className="text-lg font-black leading-tight sm:text-xl">
+                  {b.final.superWarnT > 0
+                    ? `⚠️ 超级狂暴警告！${b.final.superWarnT.toFixed(1)}秒后无敌 ${FINAL_BOSS.invulnDur} 秒`
+                    : `💗 魅惑预警！${b.final.charmWarnT.toFixed(1)}秒后被魅惑 ${FINAL_BOSS.charmDur} 秒`}
+                </div>
+                <div className="mt-0.5 text-xs font-bold leading-tight text-fuchsia-100">
+                  {b.final.superWarnT > 0
+                    ? "先清召唤、开护盾治疗硬扛无敌期，虚弱承伤+50% 时斩杀"
+                    : needleReady ? "立刻点下方「定海神针」群体晕眩打断魅惑！"
+                    : needleWorn ? `定海神针冷却中 ${Math.ceil(b.needleCd)}秒——放晕眩技能打断，或硬吃魅惑`
+                    : "放晕眩技能打断魅惑，或硬吃 3 秒（伙伴照常陪打）"}
+                </div>
+              </div>
+            )}
             {b.banner && Date.now() < b.bannerUntil && (
               <div className="jy-pop pointer-events-none absolute inset-x-0 top-[55%] px-3 text-center text-2xl font-black text-amber-200 drop-shadow-[0_2px_6px_rgba(0,0,0,.8)] sm:text-3xl">
                 {b.banner}
@@ -3330,7 +3628,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   if (pausedRef.current) return;
                   if (castSkill(save, b, i)) { bump(); return; }
                   // v1.8.8 手动点技能没放出来给反馈，不再像没点中
-                  addFloater(b, (b.cds[i] ?? 0) > 0 ? "冷却中" : b.energy < skill.cost ? "能量不足" : "未就绪", "hero", "hurt");
+                  addFloater(b, b.final && b.final.charmT > 0 ? "💗被魅惑中" : (b.cds[i] ?? 0) > 0 ? "冷却中" : b.energy < skill.cost ? "能量不足" : "未就绪", "hero", "hurt");
                   bump();
                 }} />
             ))}
@@ -3423,6 +3721,18 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         {tab === "gear" && (
           <section aria-label="已穿戴装备" className="mt-3">
             {rerollComparePanel()}
+            {/* v2.5.0 装备等级上限随轮回档位：明示当前上限与下一档解锁 */}
+            <p aria-label={`装备等级上限Lv${gearCapForReinc(save.reinc ?? 0)} 当前${reincName(save.reinc ?? 0)}档${(save.reinc ?? 0) >= REINC_MAX ? " 已满级" : ` 下一档${reincName((save.reinc ?? 0) + 1)}解锁Lv${gearCapForReinc((save.reinc ?? 0) + 1)}`}`}
+              className="mt-2 rounded-2xl bg-[rgba(192,57,43,.10)] px-3 py-2 text-[13px] font-bold leading-relaxed text-[#c0392b]">
+              ♻️ 装备等级上限 Lv{gearCapForReinc(save.reinc ?? 0)}（{reincName(save.reinc ?? 0)}档
+              {(save.reinc ?? 0) > 0 ? ` · 新装备攻/血×${gearReincMult(save.reinc ?? 0).toFixed(2)}` : ""}）
+              {(save.reinc ?? 0) >= REINC_MAX
+                ? " · 已达满级上限 Lv500"
+                : ` · 下一档【${reincName((save.reinc ?? 0) + 1)}】解锁 Lv${gearCapForReinc((save.reinc ?? 0) + 1)}`}
+              <span className="block text-xs font-semibold text-[var(--dim)]">
+                装备等级跟随关卡成长，深渊/天界/魔域掉落也不突破当前档上限——不打轮回搞不到更高级装备，100 级去龙宫面板打过终焉之战开启轮回解锁。
+              </span>
+            </p>
             <p className="mt-2 text-xs text-[var(--dim)]">点装备展开详情（品质/等级/套装/主副词条/战力），再点一次收起；强化、洗练与装备锁定都在详情下方（锁定防卖/分解/自动出售）。</p>
             <div className="mt-1.5 grid grid-cols-5 gap-2">
               {SLOT_KEYS.map((slot) => {
@@ -4359,6 +4669,40 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </button>
               )}
             </div>
+            {/* v2.5.1 终焉之战：轮回门槛 Boss，100 级挑战魔化鲸鱼娘 */}
+            <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span aria-label={`终焉之战 ${finalCleared(save) ? `已战胜${reincName(save.reinc ?? 0)}档魔化鲸鱼娘` : `未战胜${reincName(save.reinc ?? 0)}档魔化鲸鱼娘 轮回前必须打过`}`} className="font-black text-[#a21caf]">
+                  💜 终焉之战 · 魔化鲸鱼娘·女魔头【{reincName(save.reinc ?? 0)}档】
+                  {finalCleared(save) ? " · ✅已战胜" : " · ❌未战胜（轮回门槛）"}
+                </span>
+                <span className="text-xs text-[var(--dim)]">
+                  100 级挑战，轮回前必须打过当前档的她。70% 二阶段召唤 1-3 只普通/精英/Boss 级魔物（召唤在场她减伤 60%，先集火清召唤），
+                  40% 三阶段狂暴攻+40% 速+35%，10% 超级狂暴警告后无敌 10 秒、虚弱 12 秒承伤+50% 斩杀；
+                  魅惑预警 2 秒可用定海神针/晕眩打断（中招 3 秒不能攻击放技能），她还会套护盾与吸血。
+                  强度按当档毕业装校准（约 60-120 秒实力+运气），首胜珍珠+{finalReward(save.reinc ?? 0, true).pearls} 潮晶+{finalReward(save.reinc ?? 0, true).tide}
+                  并保底当档上限 Lv{gearCapForReinc(save.reinc ?? 0)} 传说装备；失败无惩罚可重试、撤退不掉关。
+                </span>
+              </div>
+              {b.final ? (
+                <p aria-label="终焉之战进行中" className="rounded-2xl bg-[rgba(192,38,211,.15)] px-3 py-2.5 text-center text-sm font-black text-[#a21caf]">
+                  💜 终焉之战进行中：{["一", "二", "三", "四"][b.final.phase - 1]}阶段{b.final.invulnT > 0 ? ` · 无敌${b.final.invulnT.toFixed(0)}秒` : b.final.weakT > 0 ? ` · 虚弱承伤+50% ${b.final.weakT.toFixed(0)}秒` : ""}
+                </p>
+              ) : save.lv < FINAL_BOSS.unlockLv ? (
+                <p className="rounded-2xl bg-[var(--bg)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--dim)]">
+                  达到 {FINAL_BOSS.unlockLv} 级解锁终焉之战（当前 Lv{save.lv}），打过魔化鲸鱼娘才能开启轮回
+                </p>
+              ) : (
+                <button type="button"
+                  aria-label={finalCleared(save)
+                    ? `再挑战终焉之战${reincName(save.reinc ?? 0)}档魔化鲸鱼娘 再胜珍珠加${finalReward(save.reinc ?? 0, false).pearls}潮晶加${finalReward(save.reinc ?? 0, false).tide}保底当档上限装备 失败无惩罚`
+                    : `挑战终焉之战${reincName(save.reinc ?? 0)}档魔化鲸鱼娘 胜利解锁轮回 首胜珍珠加${finalReward(save.reinc ?? 0, true).pearls}潮晶加${finalReward(save.reinc ?? 0, true).tide}保底当档上限传说装备 失败无惩罚可重试`}
+                  disabled={!!b.mons || b.dungeonIdx >= 0} onClick={enterFinal}
+                  className="w-full rounded-full bg-[#a21caf] py-2.5 font-black text-white disabled:opacity-40">
+                  💜 {finalCleared(save) ? "再挑战终焉之战（刷当档上限装备）" : `挑战终焉之战 · 胜解锁轮回【${reincName(Math.min(REINC_MAX, (save.reinc ?? 0) + 1))}】`}
+                </button>
+              )}
+            </div>
             <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span aria-label={`轮回档位${reincName(save.reinc ?? 0)}第${save.reinc ?? 0}档 印记攻命加${reincMarkPct(save.reinc ?? 0)}%`} className="font-black text-[#c0392b]">
@@ -4366,14 +4710,20 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </span>
                 <span className="text-xs text-[var(--dim)]">
                   怪物生命/攻击×{reincMonsterMult(save.reinc ?? 0).toFixed(2)} · 经验/金币×{reincRewardMult(save.reinc ?? 0).toFixed(2)} ·
-                  轮回印记攻/命+{reincMarkPct(save.reinc ?? 0)}%
+                  轮回印记攻/命+{reincMarkPct(save.reinc ?? 0)}% · 装备上限 Lv{gearCapForReinc(save.reinc ?? 0)}
+                  {(save.reinc ?? 0) > 0 ? ` · 新装备攻/血×${gearReincMult(save.reinc ?? 0).toFixed(2)}` : ""}
                 </span>
               </div>
               <p className="text-xs leading-relaxed text-[var(--dim)]">
-                15 档：{REINC_TIERS.slice(1).join(" → ")}。100 级开启轮回：从 1 级重开，
+                15 档：{REINC_TIERS.slice(1).join(" → ")}。100 级先打过终焉之战（上方魔化鲸鱼娘）才能开启轮回：从 1 级重开，
                 保留职业、伙伴、货币与图鉴/时装/成就，装备保留品质词条但等级重置 Lv10、强化减半，重置等级、关卡、转职、天赋与二周目；
                 金币/强化石/珍珠/潮晶等全部货币原样保留、不会因轮回丢失（只是回第 1 关后单只怪金币变少，靠每档经验金币×1.5 补）；
                 每档怪物+35%、经验金币+50%、印记攻/命+5%。
+                装备等级跟随关卡成长，上限随轮回档位解锁：普通档 Lv100、每档约+27 级、混沌5 Lv500 满级，
+                新装备攻/血每档×1.30；深渊/天界/魔域掉落也不突破当前档上限，不打轮回搞不到更高级装备
+                {(save.reinc ?? 0) >= REINC_MAX
+                  ? "（当前已满级上限 Lv500）"
+                  : `（下一档【${reincName((save.reinc ?? 0) + 1)}】解锁 Lv${gearCapForReinc((save.reinc ?? 0) + 1)}）`}。
               </p>
               {(save.reinc ?? 0) >= REINC_MAX ? (
                 <p className="rounded-2xl bg-[rgba(192,57,43,.12)] px-3 py-2.5 text-center text-sm font-black text-[#c0392b]">
@@ -4381,7 +4731,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </p>
               ) : save.lv < LV_CAP ? (
                 <p className="rounded-2xl bg-[var(--bg)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--dim)]">
-                  达到 100 级可开启轮回 →【{reincName((save.reinc ?? 0) + 1)}】（当前 Lv{save.lv}）
+                  达到 100 级先挑战终焉之战，打过魔化鲸鱼娘可开启轮回 →【{reincName((save.reinc ?? 0) + 1)}】（当前 Lv{save.lv}）
+                </p>
+              ) : !finalCleared(save) ? (
+                <p aria-label="轮回未解锁 先打过终焉之战" className="rounded-2xl bg-[rgba(192,38,211,.12)] px-3 py-2.5 text-center text-sm font-black text-[#a21caf]">
+                  💜 轮回未解锁：先打过上方终焉之战【{reincName(save.reinc ?? 0)}档魔化鲸鱼娘】，胜利后这里开启轮回 →【{reincName((save.reinc ?? 0) + 1)}】（失败无惩罚可重试）
                 </p>
               ) : (
                 <>
@@ -4391,7 +4745,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     <p className="rounded-2xl bg-[rgba(192,57,43,.1)] px-3 py-2.5 text-center text-[13px] font-bold text-[#c0392b]">
                       确认轮回到【{reincName((save.reinc ?? 0) + 1)}】？等级/关卡/转职/天赋/二周目重置，
                       图鉴/时装/成就/伙伴保留，金币 {fmtNum(save.gold)} 及强化石/珍珠/潮晶等货币全部原样保留不丢失，装备等级重置 Lv10 强化减半，怪物×{reincMonsterMult((save.reinc ?? 0) + 1).toFixed(2)}、
-                      经验金币×{reincRewardMult((save.reinc ?? 0) + 1).toFixed(2)}、印记攻/命+{reincMarkPct((save.reinc ?? 0) + 1)}%。
+                      经验金币×{reincRewardMult((save.reinc ?? 0) + 1).toFixed(2)}、印记攻/命+{reincMarkPct((save.reinc ?? 0) + 1)}%，
+                      装备等级上限 Lv{gearCapForReinc(save.reinc ?? 0)}→Lv{gearCapForReinc((save.reinc ?? 0) + 1)} 解锁、新装备攻/血×{gearReincMult((save.reinc ?? 0) + 1).toFixed(2)}。
                       再点一次下方按钮确认轮回
                     </p>
                   )}
