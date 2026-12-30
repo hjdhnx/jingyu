@@ -86,7 +86,7 @@ export function createLocalSaveAdapter(key: string = LOCAL_SAVE_KEY): SaveAdapte
       const rev = revOf(read()) + 1;
       // 墓碑：parseSave 解析成新存档（cls 为空选职业），rev 保留续排；
       // v 与 server resetSave 墓碑保持一致（存档结构版本，见 game.ts）
-      write(JSON.stringify({ v: 14, rev, reset: true, petShardGift: true }));
+      write(JSON.stringify({ v: 15, rev, reset: true, petShardGift: true, finalWinTier: -1 })); // v2.5.3 与 server resetSave 墓碑完全一致
       return { ok: true, rev };
     },
   };

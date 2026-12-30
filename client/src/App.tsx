@@ -671,8 +671,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     b.heroHp = totalStats(save).hp; b.shield = 0;
     b.poisonT = 0; b.stunT = 0; resetRampage(b); b.enrageAnnounced = false; b.combo = 0;
     resetRampage(b); b.rampageSquad = null; b.rampageMonster = null;
-    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0 });
-    if (b.monster.golden) addLog(b, `✨ 黄金怪出现：${b.monster.name}！打倒它奖励 5 倍！`);
+    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0, noGolden: true });
     b.heroT = 0.5; b.monT = 1;
     b.banner = "🏳️ 已撤退回海面";
     b.bannerUntil = Date.now() + 2200;
@@ -926,29 +925,35 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     // 小队战（龙宫/异次元秘境）：集火目标倒下但队友还在——只记击杀/图鉴，转火继续打，全灭才结算
     if (b.mons && (m.dungeonIdx !== undefined || m.rift || m.trial || m.turtle || m.demonLayer !== undefined || m.finalBoss || m.finalSummon)) {
       const alive = b.mons.map((x, i) => (x.m.hp > 0 ? i : -1)).filter((i) => i >= 0);
-      if (alive.length) {
+      // v2.5.2 终焉 Boss 本体倒下即胜利结算（召唤随之消散）：此前召唤
+      // 还在时只记击杀转火，杀光召唤后最后一只不是 Boss，胜利分支永不
+      // 触发，finalWinTier 不写、轮回门槛打不开、奖励不发
+      if (alive.length && !m.finalBoss) {
         save.kills++;
         dailyProg(save, "kills");
-        if (m.boss) save.counters.bossKills++;
-        if (m.elite) save.counters.eliteKills++;
-        if (m.boss || m.elite) dailyProg(save, "boss");
-        if (m.golden) { dailyProg(save, "golden"); save.counters.goldenKills = (save.counters.goldenKills ?? 0) + 1; }
-        if (DRAGON_SPECIES[m.sprite] || m.sprite === "mon-dragonking") dailyProg(save, "dragon");
+        // v2.5.3 终焉召唤怪只记击杀数：此前周期召唤可长期刷伙伴
+        // 碎片/挑战券/图鉴/潮晶/龙珠/屠龙悬赏，不打 Boss 也能 farming
+        const finalSummon = !!m.finalSummon;
+        if (!finalSummon && m.boss) save.counters.bossKills++;
+        if (!finalSummon && m.elite) save.counters.eliteKills++;
+        if (!finalSummon && (m.boss || m.elite)) dailyProg(save, "boss");
+        if (!finalSummon && m.golden) { dailyProg(save, "golden"); save.counters.goldenKills = (save.counters.goldenKills ?? 0) + 1; }
+        if (!finalSummon && (DRAGON_SPECIES[m.sprite] || m.sprite === "mon-dragonking")) dailyProg(save, "dragon");
         // v1.8.6 伙伴碎片：小队战里 Boss（龙王/器灵/神龟）50% 掉 1、黄金怪必掉 1
-        const squadShard = (m.golden ? 1 : 0) + (m.boss && Math.random() < 0.5 ? 1 : 0);
+        const squadShard = finalSummon ? 0 : (m.golden ? 1 : 0) + (m.boss && Math.random() < 0.5 ? 1 : 0);
         if (squadShard) {
           save.petShards = (save.petShards || 0) + squadShard;
           addLog(b, `🐾 ${m.name}掉落伙伴碎片+${squadShard}（现有 ${fmtNum(save.petShards)}）`);
         }
         // 数码怪兽 15% 掉龙宫挑战券（常驻提示）
-        if (DIGI_SPECIES[m.sprite] && Math.random() < 0.15) {
+        if (!finalSummon && DIGI_SPECIES[m.sprite] && Math.random() < 0.15) {
           save.tickets = (save.tickets || 0) + 1;
           setEnhSlot(null);
           setEnhMsg(`🎫 数码怪兽掉落龙宫挑战券 ×1（现有 ${fmtNum(save.tickets)} 张）`);
           setEnhKind("ok");
           playSound("coin", save.sound);
         }
-        const digiDown = DIGI_SPECIES[m.sprite];
+        const digiDown = finalSummon ? undefined : DIGI_SPECIES[m.sprite];
         if (digiDown) {
           if (!save.dex2[m.sprite]) {
             save.dex2[m.sprite] = 1;
@@ -959,7 +964,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             playSound("loot", save.sound);
           } else save.dex2[m.sprite] = (save.dex2[m.sprite] ?? 0) + 1;
         }
-        const dragonDown = DRAGON_SPECIES[m.sprite];
+        const dragonDown = finalSummon ? undefined : DRAGON_SPECIES[m.sprite];
         if (dragonDown) {
           if (!save.dex3[m.sprite]) {
             save.dex3[m.sprite] = 1;
@@ -970,7 +975,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             playSound("loot", save.sound);
           } else save.dex3[m.sprite] = (save.dex3[m.sprite] ?? 0) + 1;
         }
-        const spDown = SPECIES[m.sprite];
+        const spDown = finalSummon ? undefined : SPECIES[m.sprite];
         if (spDown) {
           if (!save.dex[m.sprite]) {
             save.dex[m.sprite] = 1;
@@ -980,9 +985,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             playSound("loot", save.sound);
           } else save.dex[m.sprite] = (save.dex[m.sprite] ?? 0) + 1;
         }
-        const squadGuixu = guixuKill(save, m);
+        const squadGuixu = finalSummon ? { tide: 0, dexMsg: "" } : guixuKill(save, m);
         if (squadGuixu.tide) addLog(b, `🌊 ${m.name}掉落归墟潮晶+${squadGuixu.tide}（现有 ${fmtNum(save.tide)}，龙宫面板兑换归墟神器）`);
-        maybeOrbDrop(save, b, m.sprite);
+        if (!finalSummon) maybeOrbDrop(save, b, m.sprite);
         const prio: Record<string, number> = { healer: 0, assassin: 1, dps: 2, boss: 3, tank: 4 };
         alive.sort((x, y) => (prio[b.mons?.[x]?.m.role ?? "tank"] ?? 4) - (prio[b.mons?.[y]?.m.role ?? "tank"] ?? 4));
         b.focus = alive[0] ?? 0;
@@ -991,7 +996,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         addLog(b, `${m.name} 倒下！转火 ${b.monster.name}（剩 ${alive.length} 只）`);
         persist();
         bump();
-        return dmg;
+        return totalDmg; // v2.5.2 与未击杀同口径（含护盾吸收），吸血/飘字一致
       }
       b.mons = null; // 小队全灭立刻清小队，走下方整波结算，下一波由 respawn 刷新（v2.0.1 弹窗不挡）
     }
@@ -1429,7 +1434,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     b.poisonT = 0;
     persist();
     setTimeout(() => maybeStoryRef.current(), 50);
-    return dmg;
+    return totalDmg; // v2.5.2 与未击杀同口径（含护盾吸收），吸血/飘字一致
   };
 
   // 对指定怪物造成伤害（墨墨群体中毒用）：临时切换集火目标走完整击杀结算，
@@ -1479,6 +1484,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     const skill = CLASSES[save.cls].skills[idx];
     if (!skill || save.lv < skill.unlock) return false;
     if ((b.cds[idx] ?? 0) > 0 || b.energy < skill.cost) return false;
+    // v2.5.3 终焉无敌期纯伤害技不释放（不耗能量/冷却）：此前自动
+    // 技能全砸进无敌期浪费；带晕眩/护盾/治疗的技能照常可用
+    if (b.monster.finalBoss && b.final && b.final.invulnT > 0 &&
+        skill.mult > 0 && !skill.stun && !skill.shieldPct && !skill.healPct) {
+      addFloater(b, "💀无敌·技能保留", "mon", "shield");
+      return false;
+    }
     b.energy -= skill.cost;
     b.cds[idx] = skill.cd;
     save.counters.skillsCast++;
@@ -1573,7 +1585,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       b.shield -= absorbed; dmg -= absorbed;
       if (absorbed > 0) addFloater(b, `护盾-${fmtNum(absorbed)}`, "hero", "shield");
     }
-    if (mon.affixes.includes("poison")) b.poisonT = 4;
+    if (dmg > 0 && mon.affixes.includes("poison")) b.poisonT = 4; // v2.5.2 护盾全吸收不中毒
     if (opts?.rampage) {
       addLog(b, `💥 ${mon.name} 暴走一击（${RAMPAGE.mult}倍伤害）造成 ${fmtNum(dmg)} 伤害${dmg <= 0 ? "（被护盾完全吸收）" : ""}`);
       if (dmg <= 0) addFloater(b, "暴走被护盾挡下", "hero", "shield");
@@ -1590,9 +1602,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         addFx(b, "mon", "dark");
       }
       const reflect = (jobOf(save)?.reflect ?? 0) + (job2Of(save)?.reflect ?? 0);
-      if (reflect > 0 && b.heroHp > 0 && b.monster.hp > 0) {
+      // v2.5.2 反伤打攻击者本人（此前打集火目标，小队战里反伤错人）
+      if (reflect > 0 && b.heroHp > 0 && mon.hp > 0) {
         const back = Math.max(1, Math.round(dmg * reflect / 100));
-        const actualBack = damageMonster(save, b, back);
+        const actualBack = damageMonsterTarget(save, b, mon, back);
         addFloater(b, `反伤${fmtNum(actualBack)}`, "mon", "skill");
       }
     }
@@ -1605,6 +1618,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     syncRampageEncounter(b);
     if (save.gear.weapon?.artifact !== "needle" || b.needleCd > 0 ||
         b.monster.hp <= 0 || b.respawnT > 0) return false;
+    // v2.5.3 被魅惑期间不能放技能含定海神针（与魅惑文案一致；
+    // 神针是预警期打断手段，中招后等魅惑结束）
+    if (b.final && b.final.charmT > 0) return false;
     b.needleCd = NEEDLE_ACTIVE.cd;
     b.needleStunT = Math.max(b.needleStunT, NEEDLE_ACTIVE.stun);
     const charmInterrupted = interruptFinalCharm(save, b, "🌊 定海神针群体晕眩"); // v2.5.1 定海打断魅惑
@@ -1733,13 +1749,27 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       if (b.respawnT > 0) { advanceRespawn(save, b, dt); return; }
       if (updateRampage(save, b, realDt)) return; // 暴走把主人打倒并重置遭遇，本步结束
       updateFinal(save, b, realDt); // v2.5.1 终焉技能计时（魅惑/护盾/召唤/无敌虚弱，真实秒）
+      // v2.5.3 终焉无敌期自动转火召唤：集火 Boss 时普攻/技能/伙伴
+      // 全打在无敌身上浪费，先清召唤（玩家仍可手动点回 Boss）
+      if (b.final && b.final.invulnT > 0 && b.mons && b.monster.finalBoss) {
+        const summonIdx = b.mons.findIndex((x) => x.m.finalSummon && x.m.hp > 0);
+        if (summonIdx >= 0) {
+          b.focus = summonIdx;
+          b.monster = b.mons[summonIdx]!.m;
+          addLog(b, `💀 魔化鲸鱼娘无敌中，自动转火召唤「${b.monster.name}」`);
+        }
+      }
       const charmed = !!b.final && b.final.charmT > 0; // 被魅惑：不能攻击/放技能（伙伴照常）
       if (save.auto && save.cls && !charmed) {
         for (let i = 4; i >= 0; i--) {
           const sk = CLASSES[save.cls].skills[i];
-          // 纯治疗/护盾技满血时自动跳过，留能量给输出技（手动释放不受限）
-          if (sk && sk.mult === 0 && b.heroHp >= stats.hp * 0.98 &&
-              (!sk.shieldPct || b.shield >= stats.hp * 0.2)) continue;
+          // 纯治疗/护盾技自动跳过时机（手动释放不受限）：护盾技满血且
+          // 护盾充足时跳过；纯治疗技血量高于「110-治疗%」时跳过
+          // （v2.5.2 此前 98% 才跳，牧师 97% 血也吃 45 能量治愈，
+          // 输出技常缺能量，是牧师推关慢一倍的成因之一）
+          if (sk && sk.mult === 0 && (sk.shieldPct
+              ? b.heroHp >= stats.hp * 0.98 && b.shield >= stats.hp * 0.2
+              : b.heroHp >= stats.hp * (110 - (sk.healPct ?? 0)) / 100)) continue;
           if (castSkill(save, b, i)) break;
         }
       }
@@ -1757,6 +1787,17 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         b.petMax = Math.round(stats.hp * 0.5 + petNow.lv * 200);
         b.petHp = b.petMax;
       }
+      // v2.5.3 伙伴生命池随当前属性/伙伴等级动态校准（保留剩余
+      // 比例）：此前只在进小队/换伙伴时算，升级伙伴/换装备后长期
+      // 不更新，嘲讽扛伤与当前强度脱节；已倒下不因校准复活
+      if (petNow && b.petMax > 0) {
+        const desiredPetMax = Math.round(stats.hp * 0.5 + petNow.lv * 200);
+        if (desiredPetMax !== b.petMax) {
+          const ratio = Math.max(0, b.petHp) / b.petMax;
+          b.petMax = desiredPetMax;
+          b.petHp = Math.round(desiredPetMax * ratio);
+        }
+      }
       if (petNow && !b.mons && b.petHp < b.petMax) {
         b.petHp = Math.min(b.petMax, b.petHp + b.petMax * 0.02 * dt);
       }
@@ -1771,7 +1812,12 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         }
       }
       // v2.2.0 宠物超进化专属技能：自动释放（冷却12/14秒），特效型非纯属性
-      if (petNow?.evo && b.monster.hp > 0 && b.respawnT <= 0 && b.petHp > 0) {
+      // v2.5.3 终焉无敌且无召唤可打时，进攻型超进化技能（冰冻/
+      // 中毒/诅咒）暂停冷却不浪费；护盾/嘲讽/治疗照常
+      const petSkillHeld = !!b.final && b.final.invulnT > 0 && b.monster.finalBoss &&
+        finalSummonsAlive(b) === 0 &&
+        (petNow?.def.id === "star" || petNow?.def.id === "octo" || petNow?.def.id === "turtle");
+      if (petNow?.evo && b.monster.hp > 0 && b.respawnT <= 0 && b.petHp > 0 && !petSkillHeld) {
         b.petSkillCd -= dt;
         if (b.petSkillCd <= 0) {
           b.petSkillCd = petNow.def.evoSkill.cd;
@@ -1821,7 +1867,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         }
       } else if (b.petPoisonT > 0) b.petPoisonT = 0;
       // 定海神针·定海一击：穿戴时每 12 秒对集火目标造成 500% 攻击伤害
-      if (save.gear.weapon?.artifact === "needle" && b.monster.hp > 0) {
+      if (save.gear.weapon?.artifact === "needle" && b.monster.hp > 0 &&
+          !(b.monster.finalBoss && b.final && b.final.invulnT > 0)) { // v2.5.3 无敌期定海一击计时暂停不浪费
         b.needleT += dt;
         if (b.needleT >= 12) {
           b.needleT = 0;
@@ -1972,7 +2019,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   const rampageSoon = rampageEligible(b) && !rampageWarn;
   const needleWorn = save.gear.weapon?.artifact === "needle";
   const needleInBag = !needleWorn && save.bag.some((i) => i.artifact === "needle");
-  const needleReady = needleWorn && b.needleCd <= 0 && b.monster.hp > 0 && b.respawnT <= 0;
+  const needleReady = needleWorn && b.needleCd <= 0 && b.monster.hp > 0 && b.respawnT <= 0 && !(b.final && b.final.charmT > 0); // v2.5.3 被魅惑不能放神针
   const stunnedNow = isStunned(b);
   // 低关刷装爆率衰减 UI（v2.0.17）：普通关卡才显示，小队战不衰减
   const lootGap = save.maxStage - save.stage;
@@ -2053,12 +2100,32 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   };
 
   const gotoStage = (stage: number) => {
-    if (b.mons || b.dungeonIdx >= 0) return; // 小队战（龙宫/秘境）中不能切关逃跑
-    save.stage = Math.min(save.maxStage, Math.max(1, stage));
+    // 小队战中不能切关逃跑；v2.5.2 魔域层间刷新窗口（小队已清、
+    // 下一层待刷新）同样拦截，否则切关后会被下一层魔物覆盖
+    if (b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      if (b.demonLayer >= 1) {
+        setEnhSlot(null);
+        setEnhMsg(`👹 无尽魔域第 ${b.demonLayer} 层冲层中，不能切关；打不过点舞台右上角「🏳️ 撤退」结束冲层`);
+        setEnhKind("warn");
+        bump();
+      }
+      return;
+    }
+    const targetStage = Math.min(save.maxStage, Math.max(1, stage));
+    // v2.5.3 已在该关且怪还活着：不重随怪物（防点切关刷黄金怪/词缀）
+    if (targetStage === save.stage && b.monster.hp > 0 && b.respawnT <= 0) {
+      setEnhSlot(null);
+      setEnhMsg(`已在第 ${save.stage} 关，继续战斗吧（切关不会刷新当前怪物）`);
+      setEnhKind("warn");
+      bump();
+      return;
+    }
+    save.stage = targetStage;
     save.progress = 0;
-    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0 });
-    if (b.monster.golden) addLog(b, `✨ 黄金怪出现：${b.monster.name}！打倒它奖励 5 倍！`);
-    b.respawnT = 0; b.stunT = 0; resetRampage(b); b.poisonT = 0; b.enrageAnnounced = false;
+    // 手动切关不重随黄金怪（反复 ‹/› 刷 3% 黄金怪是 exploit）；
+    // 中毒不因切关解除（防切关逃毒）
+    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0, noGolden: true });
+    b.respawnT = 0; b.stunT = 0; resetRampage(b); b.enrageAnnounced = false;
     b.heroT = 0.4; b.monT = 0.9;
     persist();
     bump();
@@ -2068,7 +2135,15 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   // v2.4.9 锁关开关（舞台整行常显）：低于最高关点它=关闭锁关一键回
   // 最高关；最高关点它=锁/解锁当前关（刷满进度不推进/恢复推进）
   const toggleStageLock = () => {
-    if (b.mons || b.dungeonIdx >= 0) return;
+    if (b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      if (b.demonLayer >= 1) {
+        setEnhSlot(null);
+        setEnhMsg(`👹 无尽魔域第 ${b.demonLayer} 层冲层中，锁关开关暂不可用；撤退结束冲层后再操作`);
+        setEnhKind("warn");
+        bump();
+      }
+      return;
+    }
     if (save.stage < save.maxStage) {
       save.stageLock = false;
       gotoStage(save.maxStage);
@@ -2300,14 +2375,21 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   // 一键穿戴最强：每部位换上背包里战力最高的（旧装备回背包）
   const equipBest = () => {
     // 神器特效不计入战力：一键穿戴按「神器优先」比较，
-    // 不会把已穿神器换下，背包神器也会优先穿上
-    const effScore = (item: Item | null) =>
-      item ? gearScore(item) + (item.artifact ? 1_000_000 : 0) : 0;
+    // 不会把已穿神器换下，背包神器也会优先穿上。
+    // v2.5.2 元组比较（神器标记, 战力）：此前神器权重固定 +100 万，
+    // 后期装备战力远超百万，普通装会把已穿神器换下
+    const better = (a: Item | null, bItem: Item | null) => {
+      if (!a) return false;
+      if (!bItem) return true;
+      const artA = a.artifact ? 1 : 0;
+      const artB = bItem.artifact ? 1 : 0;
+      return artA !== artB ? artA > artB : gearScore(a) > gearScore(bItem);
+    };
     let changed = 0;
     for (const slot of SLOT_KEYS) {
       let best = save.gear[slot];
       for (const item of save.bag) {
-        if (item.slot === slot && effScore(item) > effScore(best)) best = item;
+        if (item.slot === slot && better(item, best)) best = item;
       }
       const chosen = best;
       const old = save.gear[slot];
@@ -2345,9 +2427,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       b.petHp = b.petMax;
       b.tauntT = 0;
     }
-    b.petSkillCd = Math.min(b.petSkillCd, 3);
+    // v2.5.3 换伙伴不缩短专属技能冷却（此前压到 3 秒，多只超进化
+    // 伙伴轮换出战可近似每 3 秒放一个专属技能）
     setPanelMsg(`🐾 ${pet && (save.pet.evo?.[petId] ?? 0) > 0 ? `${pet.evoName}（超进化）` : pet?.name} 出战！被动：${pet?.desc}${pet && (save.pet.evo?.[petId] ?? 0) > 0 ? `；专属技能【${pet.evoSkill.name}】${pet.evoSkill.desc}` : ""}${b.mons && b.petHp <= 0 ? "（本波伙伴已倒下，下一波恢复陪打）" : ""}`);
-    b.petT = Math.min(b.petT, 0.6);
+    // 陪打计时同样不因换伙伴缩短（防轮换刷陪打频率）
     persist(true);
     bump();
   };
@@ -2580,6 +2663,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     if (b.dungeonIdx >= 0 || b.mons) {
       deny("🐉 正在小队战中，先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再进龙宫"); return;
     }
+    // v2.5.3 魔域层间刷新窗口（小队已清、下一层待刷新）同样拦截：
+    // 此前可误入龙宫消耗次数/挑战券，结算后下一层魔物突然刷出
+    if (b.demonLayer >= 1) {
+      deny(`👹 无尽魔域第 ${b.demonLayer} 层冲层中，不能进龙宫；打不过点舞台右上角「🏳️ 撤退」结束冲层`); return;
+    }
     if (effectiveMaxStage(save) < DUNGEON.unlockStage) {
       deny(`🐉 到达第 ${DUNGEON.unlockStage} 关解锁龙宫副本（当前最高 ${effectiveMaxStage(save)} 关），挑战券现有 ${fmtNum(save.tickets)} 张先攒着`); return;
     }
@@ -2619,8 +2707,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       setPanelMsg(`定海神针线索 ${save.needle.clues.length}/3，还差 ${3 - save.needle.clues.length} 条：深海奇遇里救受伤小鲸、潮汐祭坛献祭、开沉船宝箱，参与即得线索，集齐 3 条再来试炼`);
       bump(); return;
     }
-    if (b.mons || b.dungeonIdx >= 0) {
-      setPanelMsg("正在小队战中（龙宫/裂缝/魔域/神龟），先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再参加定海神针试炼");
+    if (b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      setPanelMsg(b.demonLayer >= 1
+        ? `👹 无尽魔域第 ${b.demonLayer} 层冲层中，不能参加定海神针试炼；打不过点舞台右上角「🏳️ 撤退」结束冲层`
+        : "正在小队战中（龙宫/裂缝/魔域/神龟），先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再参加定海神针试炼");
       bump(); return;
     }
     b.respawnT = 0; // 清待刷新计时，防进试炼后被普通怪刷新覆盖（v2.0.2/v2.0.7）
@@ -2645,7 +2735,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   };
 
   const enterTurtle = () => {
-    if (!save.cls || orbCount(save) < 5 || b.mons || b.dungeonIdx >= 0) return;
+    if (!save.cls || orbCount(save) < 5 || b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      const msg = !save.cls ? "先选择职业，才能挑战通天神龟"
+        : orbCount(save) < 5 ? `🐢 五行龙珠 ${orbCount(save)}/5，集齐五颗才能挑战通天神龟（屠神话龙掉落，3 精华换缺珠）`
+        : "正在小队战中，先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再挑战通天神龟";
+      addLog(b, msg); setPanelMsg(msg); setEnhMsg(msg); setEnhKind("warn"); bump();
+      return;
+    }
     b.respawnT = 0; // 清待刷新计时（v2.0.2）
     b.mons = turtleSquad(save).map((m, i) => ({ m, timer: 0.7 + i * 0.35 }));
     b.focus = Math.max(0, b.mons.findIndex((x) => x.m.role === "healer"));
@@ -2665,10 +2761,20 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const enterDemon = () => {
-    if (!save.cls || save.lv < DEMON.unlockLv || b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) return;
+  // v2.5.2 可从第 1 层重打：最高层太高时每周悬赏「魔域远征 15 层」
+  // 与每日奖励层无从下手；重打低层照常计悬赏进度，每日奖励仍限
+  // 前 10 层、装备掉落同口径，产出上限不变防刷
+  const enterDemon = (fromLayer?: number) => {
+    if (!save.cls || save.lv < DEMON.unlockLv || b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      const msg = !save.cls ? "先选择职业，才能进入无尽魔域"
+        : save.lv < DEMON.unlockLv ? `👹 无尽魔域 ${DEMON.unlockLv} 级解锁（当前 Lv${save.lv}）`
+        : b.demonLayer >= 1 ? `👹 已在无尽魔域第 ${b.demonLayer} 层冲层中`
+        : "正在小队战中，先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再进无尽魔域";
+      addLog(b, msg); setPanelMsg(msg); setEnhMsg(msg); setEnhKind("warn"); bump();
+      return;
+    }
     b.respawnT = 0; // 清待刷新计时，防进魔域后被普通怪刷新覆盖（v2.0.2）
-    const layer = save.demon.best + 1;
+    const layer = Math.max(1, Math.min(fromLayer ?? save.demon.best + 1, save.demon.best + 1));
     b.heroHp = totalStats(save).hp;
     b.poisonT = 0; b.stunT = 0; resetRampage(b); b.respawnT = 0; b.enrageAnnounced = false;
     const petNow = activePet(save);
@@ -2750,14 +2856,14 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     setConfirmReinc(false);
     setPendingLoot(null); setPendingEvent(null); setPendingRift(false);
     b.mons = null; b.dungeonIdx = -1; b.demonLayer = -1; b.final = null;
-    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0 });
+    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0, noGolden: true });
     b.heroHp = totalStats(save).hp; b.shield = 0; b.energy = 40; b.cds = [0, 0, 0, 0, 0];
     b.poisonT = 0; b.stunT = 0; resetRampage(b); b.respawnT = 0; b.enrageAnnounced = false; b.combo = 0;
     b.heroT = 0.4; b.monT = 0.9;
     b.banner = `♻️ 轮回 · ${reincName(save.reinc)}！`;
     b.bannerUntil = Date.now() + 2800;
     addLog(b, `♻️ 轮回成功：${from} → ${reincName(save.reinc)}（第 ${save.reinc} 档）！从 1 级重开，怪物生命/攻击×${reincMonsterMult(save.reinc).toFixed(2)}，经验/金币×${reincRewardMult(save.reinc).toFixed(2)}，轮回印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}、新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}`);
-    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶等货币同），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}（新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}）`);
+    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶/龙珠精华等货币同，当日龙宫次数也不刷新），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}（新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}）`);
     setEnhSlot(null);
     setEnhMsg(`♻️ 轮回【${reincName(save.reinc)}】开启！装备已重置 Lv10、强化减半（品质词条保留），装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}，从 1 级重刷更高等级装备，15 级再转职、50 级二转、100 级再冲魔域/轮回`);
     setEnhKind("ok");
@@ -2780,15 +2886,17 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   };
 
   const switchRealmUI = (to: number) => {
-    if (b.mons || b.dungeonIdx >= 0) {
-      setPanelMsg("战斗中不能传送，先打完这一场再回神龟存档点");
+    if (b.mons || b.dungeonIdx >= 0 || b.demonLayer >= 1) {
+      setPanelMsg(b.demonLayer >= 1
+        ? `👹 无尽魔域第 ${b.demonLayer} 层冲层中不能传送，先撤退结束冲层再回神龟存档点`
+        : "战斗中不能传送，先打完这一场再回神龟存档点");
       bump();
       return;
     }
     if (!switchRealm(save, to)) return;
     b.mons = null;
     b.dungeonIdx = -1;
-    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0 });
+    b.monster = monsterFor(save.stage, 0, Math.random, save.realm, { reinc: save.reinc ?? 0, noGolden: true }); // 传送不重随黄金怪
     b.heroHp = totalStats(save).hp;
     b.shield = 0; b.poisonT = 0; b.stunT = 0; resetRampage(b); b.respawnT = 0; b.enrageAnnounced = false;
     b.heroT = 0.4; b.monT = 0.9;
@@ -3628,7 +3736,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   if (pausedRef.current) return;
                   if (castSkill(save, b, i)) { bump(); return; }
                   // v1.8.8 手动点技能没放出来给反馈，不再像没点中
-                  addFloater(b, b.final && b.final.charmT > 0 ? "💗被魅惑中" : (b.cds[i] ?? 0) > 0 ? "冷却中" : b.energy < skill.cost ? "能量不足" : "未就绪", "hero", "hurt");
+                  addFloater(b, b.final && b.final.charmT > 0 ? "💗被魅惑中" : b.monster.finalBoss && b.final && b.final.invulnT > 0 && skill.mult > 0 && !skill.stun && !skill.shieldPct && !skill.healPct ? "💀无敌·技能保留" : (b.cds[i] ?? 0) > 0 ? "冷却中" : b.energy < skill.cost ? "能量不足" : "未就绪", "hero", "hurt");
                   bump();
                 }} />
             ))}
@@ -3642,9 +3750,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   ? "立即释放定海神针群体晕眩3秒打断怪物暴走"
                   : needleReady
                     ? `主动释放定海神针群体晕眩${NEEDLE_ACTIVE.stun}秒打断暴走 冷却${NEEDLE_ACTIVE.cd}秒${rampageSoon ? ` 暴走${Math.ceil(b.rampageT)}秒后预警` : ""}`
-                    : b.needleCd > 0
-                      ? `定海神针冷却中 ${Math.ceil(b.needleCd)}秒 群体晕眩${NEEDLE_ACTIVE.stun}秒`
-                      : "定海神针等待怪物出现"}
+                    : b.final && b.final.charmT > 0
+                      ? `被魅惑中 ${b.final.charmT.toFixed(1)}秒 不能释放定海神针`
+                      : b.needleCd > 0
+                        ? `定海神针冷却中 ${Math.ceil(b.needleCd)}秒 群体晕眩${NEEDLE_ACTIVE.stun}秒`
+                        : "定海神针等待怪物出现"}
               aria-pressed={needleReady}
               disabled={needleWorn && !needleReady}
               onClick={() => {
@@ -3672,9 +3782,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     ? "⚠️ 立即释放定海神针 · 打断暴走！"
                     : needleReady
                       ? "🌊 定海神针 · 主动群体晕眩"
-                      : b.needleCd > 0
-                        ? `🌊 定海神针冷却中 ${Math.ceil(b.needleCd)}秒`
-                        : "🌊 定海神针 · 等待怪物"}
+                      : b.final && b.final.charmT > 0
+                        ? `💗 被魅惑中 ${b.final.charmT.toFixed(1)}秒 · 不能放神针`
+                        : b.needleCd > 0
+                          ? `🌊 定海神针冷却中 ${Math.ceil(b.needleCd)}秒`
+                          : "🌊 定海神针 · 等待怪物"}
               </span>
               <span className="mt-0.5 block text-xs font-bold leading-tight opacity-90">
                 {needleInBag
@@ -4661,12 +4773,22 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   达到 {DEMON.unlockLv} 级解锁无尽魔域（当前 Lv{save.lv}{immortalRank(save.lv) ? ` 仙阶${immortalRank(save.lv)}` : ""}，仙阶 81-100 经验 2 万起每级×1.18）
                 </p>
               ) : (
-                <button type="button"
-                  aria-label={`进入无尽魔域第${save.demon.best + 1}层冲层 每日前10层通关珍珠加5伙伴碎片加2 今日已领${demonRewardUsed(save, localDateStr())}层`}
-                  disabled={!!b.mons || b.dungeonIdx >= 0} onClick={enterDemon}
-                  className="w-full rounded-full bg-[#8e44ad] py-2.5 font-black text-white disabled:opacity-40">
-                  👹 进入无尽魔域 · 第 {save.demon.best + 1} 层冲层
-                </button>
+                <>
+                  <button type="button"
+                    aria-label={`进入无尽魔域第${save.demon.best + 1}层冲层 每日前10层通关珍珠加5伙伴碎片加2 今日已领${demonRewardUsed(save, localDateStr())}层`}
+                    disabled={!!b.mons || b.dungeonIdx >= 0} onClick={() => enterDemon()}
+                    className="w-full rounded-full bg-[#8e44ad] py-2.5 font-black text-white disabled:opacity-40">
+                    👹 进入无尽魔域 · 第 {save.demon.best + 1} 层冲层
+                  </button>
+                  {save.demon.best >= 1 && (
+                    <button type="button"
+                      aria-label={`从第1层重打无尽魔域 刷每周悬赏魔域远征与每日奖励层 每日奖励仍限前10层 今日已领${demonRewardUsed(save, localDateStr())}层`}
+                      disabled={!!b.mons || b.dungeonIdx >= 0} onClick={() => enterDemon(1)}
+                      className="w-full rounded-full bg-[var(--bg)] py-2 text-sm font-black text-[#8e44ad] disabled:opacity-40">
+                      ↩️ 从第 1 层重打（刷周常「魔域远征」/每日奖励层，奖励上限不变）
+                    </button>
+                  )}
+                </>
               )}
             </div>
             {/* v2.5.1 终焉之战：轮回门槛 Boss，100 级挑战魔化鲸鱼娘 */}
