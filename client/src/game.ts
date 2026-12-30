@@ -1,3 +1,27 @@
+// 《鲸语》v2.6.0《潮汐远征》借鉴同类放置打宝 RPG 成熟玩法、
+// 与现有系统无缝融合（主人要求「借鉴类似游戏的好玩法，完美
+// 融合、一点不违和」）：①伙伴远征派遣（借鉴《剑与远征》悬赏
+// 板/Idle Delve 远征）：闲置伙伴（非出战）派往六海域 1/4/8
+// 小时，2 队（45 关后 3 队），各海域产出不同（金币经验/珍珠/
+// 强化石/伙伴碎片/潮晶/霓裳碎片），奖励锚定当前关击杀收入、
+// 伙伴等级星级超进化放大（派遣时锁定倍率），离线照常走表、
+// 回来领取——闲置伙伴从摆设变生产力，升星升级多一层回报。
+// ②装备熔炼合成（借鉴放置打宝锻造 3 合 1）：背包 3 件同部位
+// 同品质（锁定/神器/传说/洗练待确认不参与，自动挑战力最低
+// 3 件）熔炼成 1 件高一品质（等级取最高件、强化清零明示），
+// 一键熔炼全部两步确认——重复装备除卖/分解外多一条升品路，
+// 背包压力与传说追求都有出口。③快速巡海（借鉴《剑与远征》
+// 快速挂机）：每日第 1 次免费、之后珍珠 5/10/20/40 续购，
+// 每天上限 5 次，每次即领 2 小时离线口径收益+强化石+伙伴
+// 碎片，按当前关结算——珍珠多一个消耗口，忙时不用挂机等。
+// 同版倍速模拟轮回全程打磨+平衡：逐档（0-15）检查点 ttk
+// 0.1-1.3 秒、无卡关墙（普通玩家首轮/首次轮回同样无墙）；
+// 发现经验 ×1.5^档使 8 档后 Lv1→100 只需约 7 分钟、混沌档
+// 近乎瞬间满级，经验倍率与金币分离改 ×1.28^档（金币仍
+// ×1.5，锚定价不受影响），高档升级保留过程感。远征材料
+// 表按悬赏/龙宫同档校准（8 小时单队珍珠3/碎片4/潮晶4）。
+// 新增成就 3 个（远征/熔炼/巡海）；存档新增 expeditions/
+// patrol 可选字段+3 个计数器，老档默认空不重置，结构仍 v15。
 // 《鲸语》v2.5.4《跨海迎新》跨年活动+游戏内公告+背包排序：
 // 2026-12-31 至 2027-01-03（玩家本地时间）每日 3 目标（击杀88/
 // 精英Boss3/奇遇2，复用悬赏计数、免打扰跳过的奇遇也计数）+每日
@@ -106,6 +130,9 @@ export interface Counters {
   goldenKills: number; // v8：黄金怪击杀（成就）
   riftClears: number; // v8：异次元裂缝通关（成就）
   weeklyClaims: number; // v13：每周悬赏累计领取（成就）
+  expeditionClaims: number; // v2.6.0：伙伴远征累计领取（成就）
+  forgeCount: number; // v2.6.0：装备熔炼累计次数（成就）
+  patrolClaims: number; // v2.6.0：快速巡海累计次数（成就）
 }
 /** 深海奇遇临时增益：按击杀数倒计时 */
 export interface Buff {
@@ -164,6 +191,14 @@ export interface Save {
   finalWinTier?: number; // v15/v2.5.1 终焉之战：已战胜魔化鲸鱼娘的最高轮回档（-1=未战胜；轮回前必须战胜当前档）
   festival?: FestivalSave; // v2.5.4 跨年活动《跨海迎新》：当日目标进度/已领+登录礼已领日期+全勤天数（活动结束保留无害）
   noticeSeen?: string; // v2.5.4 游戏内公告：已读公告的版本号（与 VERSION 不同=未读，顶部红点+首次弹窗）
+  expeditions?: Expedition[]; // v2.6.0 伙伴远征派遣：进行中的远征队（闲置伙伴派往六海域，离线走表）
+  patrol?: { date: string; used: number }; // v2.6.0 快速巡海：今日已用次数（第1次免费，之后珍珠续购，上限5）
+}
+/** 伙伴远征（v2.6.0）：mult=派遣时锁定的伙伴倍率（等级/星级/超进化），
+ *  远征途中升级伙伴不改变本次奖励，预览与领取一致 */
+export interface Expedition {
+  petId: string; zone: number; hours: number;
+  startAt: number; endAt: number; mult: number;
 }
 /** 跨年活动存档（v2.5.4）：date=当日目标所属日期（跨日重置 prog/claimed），
  *  loginClaimed=已领登录礼的日期清单（按日期防重复领），
@@ -264,8 +299,8 @@ export interface Monster {
 // 实力+运气）；首胜珍珠/潮晶+当档上限传说装备保底，失败无惩罚
 // 可重试。存档 v15 新增 finalWinTier（已战胜的最高档，老档未战胜）。
 // 含 v2.5.0《轮回装备》全部内容（VPM 未单独发 2.5.0，三处同发 2.5.1）。
-export const VERSION = "2.5.4";
-export const EDITION = "跨海迎新";
+export const VERSION = "2.6.0";
+export const EDITION = "潮汐远征";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
  *  所有存活怪物各造成 10 倍攻击伤害（必中、护盾可吸收）；预警内晕眩可打断。
@@ -1549,6 +1584,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   // v2.5.4 跨年活动纪念成就（纯纪念，无战力）
   { id: "festival1", name: "跨海迎新", desc: "跨年活动期间任意 1 天完成全部 3 个迎新目标（12月31日-1月3日）", gold: 88888, stones: 188,
     check: (s) => (s.festival?.fullDays ?? 0) >= 1 },
+  // v2.6.0《潮汐远征》新系统成就
+  { id: "expedition10", name: "远征队长", desc: "领取 10 次伙伴远征奖励（闲置伙伴派往六海域）", gold: 100000, stones: 400,
+    check: (s) => (s.counters.expeditionClaims ?? 0) >= 10 },
+  { id: "forge10", name: "熔炼师", desc: "熔炼装备 10 次（3 件同部位同品质合成高一品质）", gold: 100000, stones: 400,
+    check: (s) => (s.counters.forgeCount ?? 0) >= 10 },
+  { id: "patrol7", name: "巡海人", desc: "快速巡海 7 次（每日第 1 次免费，即领 2 小时收益）", gold: 60000, stones: 250,
+    check: (s) => (s.counters.patrolClaims ?? 0) >= 7 },
 ];
 
 /** 成就完成度（v2.0.5）：当前/目标/百分比，未达成页签按完成度从高到低排序，
@@ -1601,6 +1643,9 @@ export function achievementProgress(
     reinc1: [s.reinc ?? 0, 1], reinc5: [s.reinc ?? 0, 7], reinc15: [s.reinc ?? 0, 15],
     final1: [(s.finalWinTier ?? -1) + 1, 1], final14: [(s.finalWinTier ?? -1) + 1, 15],
     festival1: [s.festival?.fullDays ?? 0, 1],
+    expedition10: [s.counters.expeditionClaims ?? 0, 10],
+    forge10: [s.counters.forgeCount ?? 0, 10],
+    patrol7: [s.counters.patrolClaims ?? 0, 7],
   };
   const [curRaw, need] = table[a.id] ?? [a.check(s) ? 1 : 0, 1];
   const cur = Math.max(0, Math.min(need, curRaw));
@@ -1634,8 +1679,14 @@ export const REINC_TITLES = ["", "噩梦行者", "地狱先锋", "地狱征服�
 export const reincTitle = (tier: number) => REINC_TITLES[Math.max(0, Math.min(REINC_MAX, Math.floor(tier) || 0))] ?? "";
 /** 每档怪物生命/攻击 ×1.35（复利） */
 export const reincMonsterMult = (tier: number) => Math.pow(1.35, Math.max(0, tier));
-/** 每档经验/金币 ×1.5（复利） */
+/** 每档金币 ×1.5（复利）：金币消耗口（伙伴升级固定价等）需要跟上 */
 export const reincRewardMult = (tier: number) => Math.pow(1.5, Math.max(0, tier));
+/** 每档经验 ×1.28（v2.6.0 平衡，经验与金币倍率分离）：旧版经验同
+ *  金币 ×1.5^档，倍速模拟轮回全程发现 8 档后 Lv1→100 纯刷怪
+ *  只需约 7 分钟、混沌档近乎瞬间满级，等级/仙阶失去过程感。
+ *  经验改 ×1.28^档（混沌5 约×40，仍远快于首轮），金币倍率
+ *  不变（事件/悬赏/熔炼等锚定价与收入同口径，不受影响）。 */
+export const reincExpMult = (tier: number) => Math.pow(1.28, Math.max(0, tier));
 /** 轮回印记：每档攻击/生命 +5% */
 export const reincMarkPct = (tier: number) => Math.max(0, tier) * 5;
 /** 轮回装备等级重置目标（v2.0.11）：保留品质/词条种类/套装/神器特效，
@@ -1703,7 +1754,7 @@ export function reincarnate(save: Save): boolean {
   save.stage = 1; save.maxStage = 1; save.progress = 0; save.stageLock = false;
   // v2.4.9 明示：轮回不动任何货币——gold/stones/pearls/tide/silk/
   // tickets/shards/petShards/essence 全部原样保留，金币不会因轮回丢失
-  // （只是回第 1 关后单只怪金币变少，靠每档经验金币×1.5 补）
+  // （只是回第 1 关后单只怪金币变少，靠每档金币×1.5、经验×1.28 补）
   save.job = null; save.job2 = null; save.talents = {};
   save.cleared = false; save.endlessBest = 0;
   save.realm = 1;
@@ -1884,7 +1935,7 @@ export function monsterFor(stage: number, progress = 0, rng: () => number = Math
     atk: Math.round((6 + 1.5 * effStage) * Math.pow(1.036, effStage - 1) * atkMult * (affixes.includes("rage") ? 1.3 : 1) * reincMonsterMult(reincTier)),
     def: Math.round(stage * 0.18 * (boss ? 1.5 : elite ? 1.25 : 1)),
     exp: Math.round(monExpBase(effStage) * (boss ? 6 : elite ? 3 : 1) * (golden ? 5 : 1) *
-      (abyss?.id === "tide" ? 1.5 : abyss?.id === "shell" ? 1.6 : 1) * (realm === 2 ? 5 : 1) * reincRewardMult(reincTier)),
+      (abyss?.id === "tide" ? 1.5 : abyss?.id === "shell" ? 1.6 : 1) * (realm === 2 ? 5 : 1) * reincExpMult(reincTier)),
     gold: Math.round(monGoldBase(effStage) * (0.8 + rng() * 0.5) * (boss ? 6 : elite ? 3 : 1) * (golden ? 5 : 1) *
       (abyss?.id === "tide" ? 1.5 : 1) * (realm === 2 ? 5 : 1) * reincRewardMult(reincTier)),
     spd: (boss ? 0.8 : elite ? 0.95 : 0.9 + rng() * 0.3) * (affixes.includes("rage") ? 1.2 : 1) *
@@ -2392,9 +2443,222 @@ export function offlineGains(save: Save, now: number): { hours: number; exp: num
   return {
     hours,
     // 二周目按奖励关（60+天界关）结算且不再叠 ×5，免得天界前期离线收益缩水（v1.8.8）
-    exp: Math.round(monExpBase(rewardStage(save)) * kills * greedMult(save) * reincRewardMult(save.reinc ?? 0)),
+    exp: Math.round(monExpBase(rewardStage(save)) * kills * greedMult(save) * reincExpMult(save.reinc ?? 0)),
     gold: Math.round(monGoldBase(rewardStage(save)) * kills * greedMult(save) * reincRewardMult(save.reinc ?? 0)),
   };
+}
+
+// —— v2.6.0《潮汐远征》：借鉴同类放置打宝 RPG 的成熟玩法 ——
+// ①伙伴远征派遣（《剑与远征》悬赏板式）：闲置伙伴派往已通关
+// 海域，真实时间走表、离线照常，回来领取。产出按海域分工
+// （浅滩金币经验/珊瑚林珍珠/沉船墓场强化石/深渊伙伴碎片/
+// 熔岩海沟潮晶/鲸落圣殿霓裳碎片），金币经验锚定当前关击杀
+// 收入（与悬赏/事件/离线同一口径，深渊不失控也不缩水），
+// 材料为固定表×时长档×伙伴倍率。伙伴倍率派遣时锁定快照，
+// 预览=领取；出战伙伴不能远征（陪打与远征二选一，闲置伙伴
+// 从摆设变生产力，升级升星超进化多一层回报）。
+export const EXPEDITION_HOURS = [1, 4, 8] as const;
+/** 时长档收益倍率：长档总量大、时均略低，鼓励每天回来收菜 */
+const EXPEDITION_TIME_MULT: Record<number, number> = { 1: 1, 4: 3.8, 8: 7 };
+export const EXPEDITION_ZONES = [
+  { name: "浅滩寻宝", desc: "金币+经验", unlockStage: 1 },
+  { name: "珊瑚采珠", desc: "珍珠+金币", unlockStage: 11 },
+  { name: "沉船打捞", desc: "强化石+金币", unlockStage: 21 },
+  { name: "深渊探险", desc: "伙伴碎片+经验", unlockStage: 31 },
+  { name: "熔岩采矿", desc: "潮晶+强化石", unlockStage: 41 },
+  { name: "圣殿朝圣", desc: "霓裳碎片+珍珠", unlockStage: 51 },
+] as const;
+/** 同时远征队数：2 队，最高关 45 后 3 队（伙伴解锁过半） */
+export const expeditionSlots = (save: Save) => (effectiveMaxStage(save) >= 45 ? 3 : 2);
+export const expeditionZoneUnlocked = (save: Save, zone: number) =>
+  effectiveMaxStage(save) >= (EXPEDITION_ZONES[zone]?.unlockStage ?? Infinity);
+/** 伙伴远征倍率：有效等级每级+1%、每星+10%、超进化+20%，封顶×2.5 */
+export function petExpeditionMult(save: Save, petId: string): number {
+  const lv = Math.max(1, save.pet.lv[petId] ?? 1);
+  const star = Math.max(1, Math.min(PET_MAX_STAR, save.pet.star?.[petId] ?? 1));
+  const evo = (save.pet.evo?.[petId] ?? 0) > 0 ? 0.2 : 0;
+  return Math.min(2.5, 1 + (petEffLv(lv) - 1) * 0.01 + (star - 1) * 0.1 + evo);
+}
+export interface ExpeditionReward {
+  gold: number; exp: number; pearls: number; stones: number;
+  petShards: number; tide: number; silk: number;
+}
+/** 远征奖励（确定性，预览与领取一致）：金币/经验按「只怪收入」
+// 锚定当前关（浅滩 1 小时≈22 只金币+14 只经验，约为离线效率
+// 的一半——伙伴单独出门比主人带队慢）；材料按海域固定表。 */
+export function expeditionReward(
+  save: Save, zone: number, hours: number, mult: number,
+): ExpeditionReward {
+  const tm = (EXPEDITION_TIME_MULT[hours] ?? 1) * Math.max(1, Math.min(2.5, mult));
+  const anchor = rewardStage(save);
+  const goldKills = [22, 8, 10, 0, 0, 0][zone] ?? 0;
+  const expKills = [14, 0, 0, 10, 0, 0][zone] ?? 0;
+  const stonesBase = zone === 2 ? 2 + anchor / 10 : zone === 4 ? 1 + anchor / 20 : 0;
+  // 材料表校准（v2.6.0 模拟）：8 小时单队倍率1 珍珠3/碎片4/潮晶4/
+  // 霓裳2，3 队全勤约与每日悬赏+龙宫同档，不冲垮珍珠/碎片经济
+  return {
+    gold: Math.round(monGoldBase(anchor) * goldKills * tm * greedMult(save) * reincRewardMult(save.reinc ?? 0)),
+    exp: Math.round(monExpBase(anchor) * expKills * tm * greedMult(save) * reincExpMult(save.reinc ?? 0)),
+    pearls: Math.floor(([0, 0.5, 0, 0, 0, 0.3][zone] ?? 0) * tm),
+    stones: Math.floor(stonesBase * tm),
+    petShards: Math.floor(([0, 0, 0, 0.6, 0, 0][zone] ?? 0) * tm),
+    tide: Math.floor(([0, 0, 0, 0, 0.6, 0][zone] ?? 0) * tm),
+    silk: Math.floor(([0, 0, 0, 0, 0, 0.3][zone] ?? 0) * tm),
+  };
+}
+export const expeditionOf = (save: Save, petId: string) =>
+  (save.expeditions ?? []).find((e) => e.petId === petId) ?? null;
+export const expeditionReadyCount = (save: Save, now: number) =>
+  (save.expeditions ?? []).filter((e) => now >= e.endAt).length;
+/** 派遣：闲置（已解锁、非出战、未在远征）伙伴+已解锁海域+有空位 */
+export function startExpedition(
+  save: Save, petId: string, zone: number, hours: number, now: number,
+): Expedition | null {
+  const def = PETS.find((p) => p.id === petId);
+  if (!def || !petUnlocked(save, def) || save.pet.id === petId) return null;
+  if (!EXPEDITION_ZONES[zone] || !expeditionZoneUnlocked(save, zone)) return null;
+  if (!(EXPEDITION_HOURS as readonly number[]).includes(hours)) return null;
+  if (!save.expeditions) save.expeditions = [];
+  if (save.expeditions.length >= expeditionSlots(save)) return null;
+  if (expeditionOf(save, petId)) return null;
+  const exp: Expedition = {
+    petId, zone, hours, startAt: now, endAt: now + hours * 3600000,
+    mult: petExpeditionMult(save, petId),
+  };
+  save.expeditions.push(exp);
+  return exp;
+}
+/** 召回：提前结束无奖励（App 两步确认防误点） */
+export function recallExpedition(save: Save, petId: string): boolean {
+  if (!expeditionOf(save, petId)) return false;
+  save.expeditions = (save.expeditions ?? []).filter((e) => e.petId !== petId);
+  return true;
+}
+/** 领取：到点才可领，奖励按派遣时锁定的伙伴倍率与领取时关卡锚定 */
+export function claimExpedition(
+  save: Save, petId: string, now: number,
+): (ExpeditionReward & { ups: number }) | null {
+  const exp = expeditionOf(save, petId);
+  if (!exp || now < exp.endAt) return null;
+  save.expeditions = (save.expeditions ?? []).filter((e) => e.petId !== petId);
+  const r = expeditionReward(save, exp.zone, exp.hours, exp.mult);
+  save.gold += r.gold;
+  save.counters.goldEarned += r.gold;
+  save.pearls = (save.pearls || 0) + r.pearls;
+  save.stones += r.stones;
+  save.petShards = (save.petShards || 0) + r.petShards;
+  save.tide = (save.tide || 0) + r.tide;
+  save.silk = (save.silk || 0) + r.silk;
+  save.counters.expeditionClaims = (save.counters.expeditionClaims ?? 0) + 1;
+  const ups = r.exp > 0 ? gainExp(save, r.exp) : 0;
+  return { ...r, ups };
+}
+
+// ②装备熔炼合成（放置打宝锻造式 3 合 1）：3 件同部位同品质
+// 熔炼成 1 件高一品质。锁定/神器/传说（不能熔出神器）/洗练
+// 待确认件不参与；自动挑战力最低的 3 件，保护好装备；产物
+// 等级取 3 件最高（封顶当前轮回档上限）、强化清零、套装随
+// 最高等级件、词条按新品质重随（与掉落同一公式）。金币花费
+// 锚定击杀收入（1.5 只怪金币×目标品质档），深渊不失控。
+export interface ForgeGroup {
+  slot: SlotKey; rarity: number; items: Item[]; // 可熔炼件（战力升序）
+  cost: number; productLv: number;
+}
+export const forgeCost = (save: Save, rarity: number) =>
+  Math.round(monGoldBase(rewardStage(save)) * 1.5 * (rarity + 1) * reincRewardMult(save.reinc ?? 0));
+const forgeEligible = (save: Save, item: Item) =>
+  !item.artifact && !item.locked && item.rarity < 4 &&
+  save.pendingReroll?.itemId !== item.id;
+/** 背包可熔炼分组（每组≥3 件才列出），按品质升序 */
+export function forgeGroups(save: Save): ForgeGroup[] {
+  const groups: ForgeGroup[] = [];
+  for (const slot of SLOT_KEYS) {
+    for (let rarity = 0; rarity < 4; rarity++) {
+      const items = save.bag
+        .filter((i) => i.slot === slot && i.rarity === rarity && forgeEligible(save, i))
+        .sort((a, b) => gearScore(a) - gearScore(b));
+      if (items.length >= 3) {
+        groups.push({
+          slot, rarity, items, cost: forgeCost(save, rarity),
+          productLv: Math.min(gearCapForReinc(save.reinc ?? 0),
+            Math.max(...items.slice(0, 3).map((i) => i.lv))),
+        });
+      }
+    }
+  }
+  return groups;
+}
+/** 熔炼一组：消耗战力最低 3 件+金币，产物入包（背包净-2 不超限） */
+export function forgeGear(
+  save: Save, slot: SlotKey, rarity: number, rng: () => number = Math.random,
+): Item | null {
+  const group = forgeGroups(save).find((g) => g.slot === slot && g.rarity === rarity);
+  if (!group || save.gold < group.cost) return null;
+  const consumed = group.items.slice(0, 3);
+  const consumedIds = new Set(consumed.map((i) => i.id));
+  save.gold -= group.cost;
+  save.bag = save.bag.filter((i) => !consumedIds.has(i.id));
+  const top = consumed.reduce((a, b) => (b.lv > a.lv ? b : a));
+  const lv = group.productLv;
+  const ri = rarity + 1;
+  const rarityDef = RARITIES[ri] ?? RARITIES[0]!;
+  const reinc = save.reinc ?? 0;
+  const stats: Partial<Record<StatKey, number>> = {};
+  const main = SLOTS[slot].main;
+  const mainFlat = main === "atk" || main === "hp" ? gearFlatMult(lv, reinc) : 1;
+  stats[main] = Math.round(gearMainBase(main, lv) * rarityDef.mult * mainFlat * (0.85 + rng() * 0.3) * 10) / 10;
+  const pool = AFFIXES.slice();
+  for (let n = 0; n < rarityDef.affixes && pool.length; n++) {
+    const aff = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+    if (!aff) break;
+    const v = rollAffixValue(aff, lv, rarityDef.mult, reinc, rng);
+    stats[aff.key] = Math.round(((stats[aff.key] ?? 0) + v) * 10) / 10;
+  }
+  const names = SLOTS[slot].names;
+  const setIdx = top.set ?? zoneOf(Math.min(save.stage, MAX_STAGE));
+  const item: Item = {
+    id: `g${uid++}_${Math.floor(rng() * 1e6)}`, slot, rarity: ri, lv, enh: 0, stats,
+    name: `${ZONES[setIdx]?.setName ?? ""}${names[Math.floor(rng() * names.length)] ?? names[0] ?? "装备"}`,
+    set: setIdx,
+  };
+  save.bag.push(item);
+  if (ri >= 4) save.counters.legendFound += 1;
+  save.counters.forgeCount = (save.counters.forgeCount ?? 0) + 1;
+  return item;
+}
+
+// ③快速巡海（《剑与远征》快速挂机式）：即领 2 小时离线口径
+// 收益（90 只怪经验/金币，与 offlineGains 同公式）+强化石+
+// 伙伴碎片。每日第 1 次免费，之后珍珠 5/10/20/40 续购，
+// 每天上限 5 次——珍珠多一个消耗口，忙时不用挂机等收益。
+export const PATROL = { maxPerDay: 5, pearlCosts: [0, 5, 10, 20, 40] } as const;
+export const patrolUsedToday = (save: Save, dateStr: string) =>
+  save.patrol?.date === dateStr ? Math.max(0, Math.min(PATROL.maxPerDay, save.patrol.used || 0)) : 0;
+export const patrolCost = (save: Save, dateStr: string) => {
+  const used = patrolUsedToday(save, dateStr);
+  return used >= PATROL.maxPerDay ? null : (PATROL.pearlCosts[used] ?? null);
+};
+export const patrolReward = (save: Save) => ({
+  exp: Math.round(monExpBase(rewardStage(save)) * 90 * greedMult(save) * reincExpMult(save.reinc ?? 0)),
+  gold: Math.round(monGoldBase(rewardStage(save)) * 90 * greedMult(save) * reincRewardMult(save.reinc ?? 0)),
+  stones: 5 + Math.floor(rewardStage(save) / 5),
+  petShards: 2,
+});
+export function claimPatrol(
+  save: Save, dateStr: string,
+): { exp: number; gold: number; stones: number; petShards: number; cost: number; ups: number } | null {
+  const cost = patrolCost(save, dateStr);
+  if (cost === null || (save.pearls || 0) < cost) return null;
+  save.pearls = (save.pearls || 0) - cost;
+  save.patrol = { date: dateStr, used: patrolUsedToday(save, dateStr) + 1 };
+  const r = patrolReward(save);
+  save.gold += r.gold;
+  save.counters.goldEarned += r.gold;
+  save.stones += r.stones;
+  save.petShards = (save.petShards || 0) + r.petShards;
+  save.counters.patrolClaims = (save.counters.patrolClaims ?? 0) + 1;
+  const ups = gainExp(save, r.exp);
+  return { ...r, cost, ups };
 }
 
 /** 总战力：给玩家一个直观的推关参照（输出×生存的粗略合成，防御按本版减伤公式折算） */
@@ -2456,7 +2720,7 @@ function eventScale(save: Save) {
   return {
     gold: Math.round(monGoldBase(st) * 3 * reincRewardMult(save.reinc ?? 0)),
     stones: 3 + Math.floor(st / 6),
-    exp: Math.round(monExpBase(st) * reincRewardMult(save.reinc ?? 0)),
+    exp: Math.round(monExpBase(st) * reincExpMult(save.reinc ?? 0)),
   };
 }
 export function rollEvent(rng: () => number = Math.random): GameEvent {
@@ -2593,7 +2857,7 @@ export function defaultSave(): Save {
     gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
     bag: [], auto: true, speed: 1, kills: 0,
     talents: {}, seenStory: [], claimed: [],
-    counters: { bossKills: 0, eliteKills: 0, enhanceOk: 0, legendFound: 0, decomposed: 0, deaths: 0, goldEarned: 0, skillsCast: 0, events: 0, goldenKills: 0, riftClears: 0, weeklyClaims: 0 },
+    counters: { bossKills: 0, eliteKills: 0, enhanceOk: 0, legendFound: 0, decomposed: 0, deaths: 0, goldEarned: 0, skillsCast: 0, events: 0, goldenKills: 0, riftClears: 0, weeklyClaims: 0, expeditionClaims: 0, forgeCount: 0, patrolClaims: 0 },
     autoSell: -1, sound: true, lastSeen: 0, cleared: false, endlessBest: 0,
     buff: null, eventIn: 12, dex: {}, pearls: 0,
     pet: { id: null, lv: {}, star: {}, evo: {} }, petShards: 0, petShardGift: true, daily: { date: "", prog: {}, claimed: {} },
@@ -2605,6 +2869,7 @@ export function defaultSave(): Save {
     orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
     demon: { best: 0, clears: 0, rewardDate: "", rewardLayers: 0, milestones: [] }, reinc: 0, pendingReroll: null, rev: 0, finalWinTier: -1,
     festival: { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0 }, noticeSeen: "",
+    expeditions: [], patrol: { date: "", used: 0 },
   };
 }
 
@@ -2945,6 +3210,34 @@ export function parseSave(raw: string | null): Save {
       }
       s.festival = fest;
       s.noticeSeen = typeof parsed.noticeSeen === "string" ? parsed.noticeSeen.slice(0, 16) : "";
+    }
+    // v2.6.0 伙伴远征/快速巡海补字段并清洗，老存档不重置：远征只留
+    // 已知伙伴（去重、最多 3 队）、已知海域/时长档、时长与 endAt
+    // 一致、倍率夹到 1~2.5，防坏档白嫖奖励；巡海次数夹到每日上限
+    {
+      const rawExps = Array.isArray(parsed.expeditions) ? parsed.expeditions : [];
+      const seenPets = new Set<string>();
+      const exps: Expedition[] = [];
+      for (const raw of rawExps) {
+        if (!raw || typeof raw !== "object" || exps.length >= 3) continue;
+        const e = raw as Partial<Expedition>;
+        if (typeof e.petId !== "string" || seenPets.has(e.petId)) continue;
+        if (!PETS.some((p) => p.id === e.petId)) continue;
+        const zone = int(e.zone, 0, EXPEDITION_ZONES.length - 1, -1);
+        const hours = (EXPEDITION_HOURS as readonly number[]).includes(e.hours ?? 0) ? (e.hours as number) : 0;
+        if (zone < 0 || !hours) continue;
+        const endAt = num(e.endAt, 0, Date.now() + 9 * 3600000, 0);
+        const startAt = num(e.startAt, 0, endAt, Math.max(0, endAt - hours * 3600000));
+        if (!endAt || endAt - startAt > hours * 3600000 + 60000) continue;
+        seenPets.add(e.petId);
+        exps.push({ petId: e.petId, zone, hours, startAt, endAt, mult: num(e.mult, 1, 2.5, 1) });
+      }
+      s.expeditions = exps;
+      const rawPatrol = (parsed.patrol && typeof parsed.patrol === "object") ? parsed.patrol : null;
+      s.patrol = {
+        date: typeof rawPatrol?.date === "string" ? rawPatrol.date.slice(0, 16) : "",
+        used: int(rawPatrol?.used, 0, PATROL.maxPerDay, 0),
+      };
     }
     const talentSpent = TALENTS.reduce((sum, t) => sum + (s.talents[t.id] ?? 0), 0);
     s.mastery = Math.max(0, Math.min(

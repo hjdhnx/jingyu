@@ -12,8 +12,11 @@ import {
   enhanceRate, enhanceStoneCost, enhanceXianliCost, ensureWeekly, eventOptions, expNeed, fmtNum, gainExp, gearScore, greedMult, investMastery, itemStatRows,
   immortalRank, isBossStage, isEliteStage, job2Of, jobOf, JOB2_LV, localDateStr, localWeekStr, localYesterdayStr, lowStageLootMult, masteryAvailable, monsterFor, offlineGains,
   maybePetShardGift, parseSave, petDamageMult, petMaxLv, petStarCost, petUnlocked, petUpgradeCost, powerScore, resetJob2,
-  effectiveMaxStage, gearCapForReinc, gearReincMult, hasNeedle, isItemLocked, isAutoProtected, artifactCopyCount, duplicateArtifacts, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
+  effectiveMaxStage, gearCapForReinc, gearReincMult, hasNeedle, isItemLocked, isAutoProtected, artifactCopyCount, duplicateArtifacts, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincExpMult, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
   artifactBossMult, artifactHealMult, skillMult, skinCount, skinUnlocked, stageLootChance, stageNeed, strike, talentPoints, totalStats, unlockedTalentsMaxed, weeklyQuestsFor, weeklyReward, wornSkin, zoneOf,
+  EXPEDITION_HOURS, EXPEDITION_ZONES, PATROL, claimExpedition, claimPatrol, expeditionOf, expeditionReadyCount,
+  expeditionReward, expeditionSlots, expeditionZoneUnlocked, forgeGear, forgeGroups, patrolCost, patrolReward,
+  patrolUsedToday, petExpeditionMult, recallExpedition, startExpedition, type ExpeditionReward,
   type ArtifactKey, type ClassKey, type GameEvent, type Item, type Monster, type Save, type Skill, type SlotKey,
   type StatKey,
 } from "./game";
@@ -291,6 +294,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   const [confirmSellWorse, setConfirmSellWorse] = useState(false); // 一键卖不如身上的两步确认（v2.0.16）
   const [confirmDupArt, setConfirmDupArt] = useState<"sell" | "decompose" | null>(null); // 一键清理重复神器两步确认（v2.4.8）
   const [noticeOpen, setNoticeOpen] = useState(false); // v2.5.4 游戏内公告弹窗（顶部按钮手动开；新版本未读自动弹，见 showNotice）
+  const [expZone, setExpZone] = useState(0); // v2.6.0 远征派遣所选海域
+  const [expHours, setExpHours] = useState<number>(4); // v2.6.0 远征派遣所选时长
+  const [confirmRecall, setConfirmRecall] = useState<string | null>(null); // 召回远征两步确认（无奖励）
+  const [confirmForgeAll, setConfirmForgeAll] = useState(false); // 一键熔炼全部两步确认
   const festivalRef = useRef<HTMLDivElement | null>(null); // v2.5.4 活动横幅入口点开后滚动定位到活动区
   // 二次转职两步确认（不可更换）
   const [confirmJob2, setConfirmJob2] = useState<string | null>(null);
@@ -2031,6 +2038,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     return days > 0 ? `${days}天${hours}小时` : hours > 0 ? `${hours}小时${mins % 60}分` : `${Math.max(1, mins)}分钟`;
   })();
   const noticeUnread = save.noticeSeen !== VERSION; // v2.5.4 公告未读（红点/自动弹窗）
+  const expReady = expeditionReadyCount(save, Date.now()); // v2.6.0 远征可领队数（伙伴页签角标）
+  const patrolFree = patrolCost(save, festToday) === 0; // v2.6.0 快速巡海免费次数（悬赏页签角标）
   const need = stageNeed(save.stage);
   const dndLeft = dndUntil > 0
     ? Math.max(0, Math.min(Math.ceil((dndUntil - Date.now()) / 1000), Math.ceil(dndRef.current.ticksLeft / 10)))
@@ -2435,6 +2444,14 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   };
 
   const choosePet = (petId: string) => {
+    // v2.6.0 远征中的伙伴不能出战（陪打与远征二选一），先领取/召回
+    const onExp = expeditionOf(save, petId);
+    if (onExp) {
+      const def = PETS.find((x) => x.id === petId);
+      setPanelMsg(`🧭 ${def?.name} 正在「${EXPEDITION_ZONES[onExp.zone]?.name}」远征中，领取奖励或召回后才能出战`);
+      bump();
+      return;
+    }
     save.pet.id = petId;
     const pet = PETS.find((x) => x.id === petId);
     // v1.8.8 小队战中换伙伴：按新伙伴等级重算生命池并保留剩余比例（已倒下则本波仍倒下）
@@ -2662,6 +2679,122 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     setTab("daily");
     setPanelMsg("");
     setTimeout(() => festivalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+  // —— v2.6.0《潮汐远征》：伙伴远征/装备熔炼/快速巡海 ——
+  const expeditionRewardText = (r: ExpeditionReward) => [
+    r.gold ? `🪙+${fmtNum(r.gold)}` : "", r.exp ? `经验+${fmtNum(r.exp)}` : "",
+    r.pearls ? `珍珠+${r.pearls}` : "", r.stones ? `💎强化石+${fmtNum(r.stones)}` : "",
+    r.petShards ? `🐾伙伴碎片+${r.petShards}` : "", r.tide ? `🌊潮晶+${r.tide}` : "",
+    r.silk ? `👗霓裳碎片+${r.silk}` : "",
+  ].filter(Boolean).join(" ") || "少量金币";
+  const dispatchExpedition = (petId: string) => {
+    const def = PETS.find((p) => p.id === petId);
+    const exp = startExpedition(save, petId, expZone, expHours, Date.now());
+    if (!exp || !def) {
+      setPanelMsg(`🧭 派遣失败：远征队已满（${expeditionSlots(save)} 队）或伙伴/海域未解锁，先领取已完成的远征`);
+      bump();
+      return;
+    }
+    const preview = expeditionReward(save, exp.zone, exp.hours, exp.mult);
+    setPanelMsg(`🧭 ${def.name} 出发远征「${EXPEDITION_ZONES[exp.zone]?.name}」${exp.hours} 小时（伙伴倍率×${exp.mult.toFixed(2)}），预计 ${expeditionRewardText(preview)}。离线也照常走表，回来点领取`);
+    addLog(b, `🧭 伙伴${def.name}远征「${EXPEDITION_ZONES[exp.zone]?.name}」${exp.hours}小时`);
+    playSound("loot", save.sound);
+    persist(true);
+    bump();
+  };
+  const claimExpeditionReward = (petId: string) => {
+    const def = PETS.find((p) => p.id === petId);
+    const exp = expeditionOf(save, petId);
+    const r = claimExpedition(save, petId, Date.now());
+    if (!r || !def || !exp) { bump(); return; }
+    setConfirmRecall(null);
+    setPanelMsg(`🎁 ${def.name} 远征「${EXPEDITION_ZONES[exp.zone]?.name}」归来：${expeditionRewardText(r)}${r.ups ? `，升到 Lv.${save.lv}` : ""}。可以再派它或换一只伙伴出发`);
+    addLog(b, `🎁 伙伴${def.name}远征归来：${expeditionRewardText(r)}`);
+    playSound("loot", save.sound);
+    persist(true);
+    bump();
+  };
+  const recallExpeditionPet = (petId: string) => {
+    const def = PETS.find((p) => p.id === petId);
+    if (confirmRecall !== petId) {
+      setConfirmRecall(petId);
+      setPanelMsg(`⚠️ 召回 ${def?.name} 将提前结束远征且没有奖励，再点一次「确认召回」执行；等它到点领取更划算`);
+      bump();
+      return;
+    }
+    setConfirmRecall(null);
+    if (recallExpedition(save, petId)) {
+      setPanelMsg(`🧭 已召回 ${def?.name}，本次远征无奖励。它现在可以出战或重新派遣`);
+      addLog(b, `🧭 召回远征伙伴${def?.name}（无奖励）`);
+    }
+    persist(true);
+    bump();
+  };
+  const doForge = (slot: SlotKey, rarity: number) => {
+    const group = forgeGroups(save).find((g) => g.slot === slot && g.rarity === rarity);
+    if (!group) { bump(); return; }
+    if (save.gold < group.cost) {
+      setPanelMsg(`🔥 熔炼金币不足：需 ${fmtNum(group.cost)} 金币（现有 ${fmtNum(save.gold)}）。熔炼 3 件${RARITIES[rarity]?.name}${SLOTS[slot].name}→1 件${RARITIES[rarity + 1]?.name}，打怪攒金币再来`);
+      bump();
+      return;
+    }
+    const consumed = group.items.slice(0, 3);
+    const item = forgeGear(save, slot, rarity);
+    if (!item) { bump(); return; }
+    setPanelMsg(`🔥 熔炼成功：消耗战力最低 3 件${RARITIES[rarity]?.name}${SLOTS[slot].name}（${consumed.map((i) => i.name).join("、")}）+${fmtNum(group.cost)}金币，得到【${RARITIES[item.rarity]?.name}】${item.name} Lv${item.lv}（战力 ${fmtNum(gearScore(item))}，强化清零）。背包 ${save.bag.length}/${BAG_CAP}`);
+    addLog(b, `🔥 熔炼得到【${RARITIES[item.rarity]?.name}】${item.name} Lv${item.lv}`);
+    playSound("enhanceOk", save.sound);
+    persist(true);
+    bump();
+  };
+  const doForgeAll = () => {
+    if (!confirmForgeAll) {
+      setConfirmForgeAll(true);
+      setPanelMsg("⚠️ 一键熔炼全部：将反复熔炼所有可熔炼分组（每组消耗战力最低 3 件同部位同品质，锁定/神器/传说不参与，产物可能继续参与下一轮），金币不够时自动停。再点一次「确认一键熔炼」执行");
+      bump();
+      return;
+    }
+    setConfirmForgeAll(false);
+    let count = 0;
+    let best: Item | null = null;
+    for (let i = 0; i < 60; i++) {
+      const group = forgeGroups(save).find((g) => save.gold >= g.cost);
+      if (!group) break;
+      const item = forgeGear(save, group.slot, group.rarity);
+      if (!item) break;
+      count++;
+      if (!best || item.rarity > best.rarity || gearScore(item) > gearScore(best)) best = item;
+    }
+    setPanelMsg(count
+      ? `🔥 一键熔炼完成 ${count} 次${best ? `，最好产物【${RARITIES[best.rarity]?.name}】${best.name} Lv${best.lv}（战力 ${fmtNum(gearScore(best))}）` : ""}。背包 ${save.bag.length}/${BAG_CAP}，去看看有没有能穿的`
+      : "🔥 没有可熔炼的分组了（需要 3 件同部位同品质且金币足够，锁定/神器/传说不参与）");
+    if (count) {
+      addLog(b, `🔥 一键熔炼 ${count} 次`);
+      playSound("enhanceOk", save.sound);
+    }
+    persist(true);
+    bump();
+  };
+  const doPatrol = () => {
+    const today = localDateStr();
+    const cost = patrolCost(save, today);
+    if (cost === null) {
+      setPanelMsg(`⛵ 今日快速巡海已用满 ${PATROL.maxPerDay} 次，明天 0 点刷新（第 1 次免费）`);
+      bump();
+      return;
+    }
+    if (save.pearls < cost) {
+      setPanelMsg(`⛵ 快速巡海珍珠不足：本次需 ${cost} 珍珠（现有 ${fmtNum(save.pearls)}）。珍珠来自 Boss、黄金怪、悬赏与伙伴远征「珊瑚采珠」`);
+      bump();
+      return;
+    }
+    const r = claimPatrol(save, today);
+    if (!r) { bump(); return; }
+    setPanelMsg(`⛵ 快速巡海完成（今日第 ${patrolUsedToday(save, today)}/${PATROL.maxPerDay} 次${r.cost ? `，珍珠-${r.cost}` : "，免费"}）：经验+${fmtNum(r.exp)} 🪙+${fmtNum(r.gold)} 💎强化石+${fmtNum(r.stones)} 🐾伙伴碎片+${r.petShards}${r.ups ? `，升到 Lv.${save.lv}` : ""}。按当前第 ${save.stage} 关结算，回最高关巡海收益更高`);
+    addLog(b, `⛵ 快速巡海：经验+${fmtNum(r.exp)} 金币+${fmtNum(r.gold)} 强化石+${fmtNum(r.stones)}`);
+    playSound("loot", save.sound);
+    persist(true);
+    bump();
   };
   // v2.5.4 公告关闭即标记已读（记版本号），同版本不再自动弹
   const closeNotice = () => {
@@ -2924,8 +3057,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     b.heroT = 0.4; b.monT = 0.9;
     b.banner = `♻️ 轮回 · ${reincName(save.reinc)}！`;
     b.bannerUntil = Date.now() + 2800;
-    addLog(b, `♻️ 轮回成功：${from} → ${reincName(save.reinc)}（第 ${save.reinc} 档）！从 1 级重开，怪物生命/攻击×${reincMonsterMult(save.reinc).toFixed(2)}，经验/金币×${reincRewardMult(save.reinc).toFixed(2)}，轮回印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}、新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}`);
-    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶/龙珠精华等货币同，当日龙宫次数也不刷新），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}（新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}）`);
+    addLog(b, `♻️ 轮回成功：${from} → ${reincName(save.reinc)}（第 ${save.reinc} 档）！从 1 级重开，怪物生命/攻击×${reincMonsterMult(save.reinc).toFixed(2)}，经验×${reincExpMult(save.reinc).toFixed(2)}金币×${reincRewardMult(save.reinc).toFixed(2)}，轮回印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}、新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}`);
+    setPanelMsg(`♻️ 已轮回到【${reincName(save.reinc)}】第 ${save.reinc} 档：1 级重开，金币 ${fmtNum(goldBefore)} 原样保留未丢失（强化石/珍珠/潮晶/龙珠精华等货币同，当日龙宫次数也不刷新），图鉴/时装/成就/伙伴保留，装备保留品质词条但等级重置 Lv10、强化减半，等级/关卡/转职/天赋/二周目重置。怪物×${reincMonsterMult(save.reinc).toFixed(2)}，经验×${reincExpMult(save.reinc).toFixed(2)}金币×${reincRewardMult(save.reinc).toFixed(2)}，印记攻/命+${reincMarkPct(save.reinc)}%，装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}（新装备攻/血×${gearReincMult(save.reinc).toFixed(2)}）`);
     setEnhSlot(null);
     setEnhMsg(`♻️ 轮回【${reincName(save.reinc)}】开启！装备已重置 Lv10、强化减半（品质词条保留），装备等级上限解锁 Lv${gearCapForReinc(save.reinc)}，从 1 级重刷更高等级装备，15 级再转职、50 级二转、100 级再冲魔域/轮回`);
     setEnhKind("ok");
@@ -3910,9 +4043,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         {/* 面板页签 */}
         <div className="mt-4 grid grid-cols-5 gap-1 sm:grid-cols-10" role="tablist" aria-label="面板">
           {([["gear", save.pendingReroll ? "装备·洗练待确认" : "装备"], ["bag", `背包${save.bag.length}`],
-            ["pet", `伙伴${pet ? `·${pet.def.name}` : ""}`],
+            ["pet", `伙伴${expReady ? `·${expReady}远征可领` : pet ? `·${pet.def.name}` : ""}`],
             ["skin", `衣橱${skinCount(save)}/${SKINS.length}`],
-            ["daily", `悬赏${questClaimable + weeklyClaimable + festClaimable + (canSignin ? 1 : 0) ? `·${questClaimable + weeklyClaimable + festClaimable + (canSignin ? 1 : 0)}可领` : ""}`],
+            ["daily", `悬赏${questClaimable + weeklyClaimable + festClaimable + (canSignin ? 1 : 0) + (patrolFree ? 1 : 0) ? `·${questClaimable + weeklyClaimable + festClaimable + (canSignin ? 1 : 0) + (patrolFree ? 1 : 0)}可领` : ""}`],
             ["dungeon", `龙宫·${dungeon.left}次`],
             ["talent", `天赋${talentPoints(save) > 0 ? `·${talentPoints(save)}` : ""}`],
             ["dex", `图鉴${dexCount(save)}`],
@@ -3920,7 +4053,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             ["stats", "属性"]] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key}
               aria-label={key === "dex" ? `海洋生物图鉴 已点亮${dexCount(save)}/${SPECIES_KEYS.length}` : undefined}
-              onClick={() => { setTab(key); setPanelMsg(""); setConfirmBag(null); setConfirmSellWorse(false); setConfirmReinc(false); }}
+              onClick={() => { setTab(key); setPanelMsg(""); setConfirmBag(null); setConfirmSellWorse(false); setConfirmReinc(false); setConfirmRecall(null); setConfirmForgeAll(false); }}
               className={`rounded-full px-0.5 py-2 text-[13px] font-bold sm:text-sm ${tab === key ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
               {label}
             </button>
@@ -4177,6 +4310,44 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </div>
               );
             })()}
+            {/* v2.6.0 装备熔炼：3 件同部位同品质→1 件高一品质 */}
+            {(() => {
+              const groups = forgeGroups(save);
+              return (
+                <div className="mt-2 rounded-2xl border-[1.5px] border-[#ff7a45]/60 bg-[rgba(255,122,69,.07)] px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-black text-[#c2410c]">🔥 装备熔炼</span>
+                    <span className="text-xs text-[var(--dim)]">3 件同部位同品质 → 1 件高一品质（自动消耗战力最低 3 件，产物等级取最高件、强化清零；锁定/神器/传说不参与）</span>
+                    <button type="button" onClick={doForgeAll} disabled={!groups.length}
+                      aria-label={confirmForgeAll ? "确认一键熔炼全部可熔炼装备" : "一键熔炼全部可熔炼装备"}
+                      className={`ml-auto shrink-0 rounded-full px-3 py-1.5 text-sm font-bold text-white disabled:opacity-40 ${confirmForgeAll ? "bg-red-500" : "bg-[#ff7a45]"}`}>
+                      {confirmForgeAll ? "确认一键熔炼" : "一键熔炼全部"}
+                    </button>
+                  </div>
+                  {groups.length ? (
+                    <div className="mt-2 space-y-1.5">
+                      {groups.map((g) => (
+                        <div key={`${g.slot}-${g.rarity}`} className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface)] px-2.5 py-1.5 text-sm">
+                          <span className="font-bold" style={{ color: RARITIES[g.rarity]?.color }}>
+                            {RARITIES[g.rarity]?.name}{SLOTS[g.slot].name} ×{g.items.length}
+                          </span>
+                          <span className="text-xs text-[var(--dim)]">
+                            → <b style={{ color: RARITIES[g.rarity + 1]?.color }}>{RARITIES[g.rarity + 1]?.name}{SLOTS[g.slot].name}</b> Lv{g.productLv} · 花费 🪙{fmtNum(g.cost)}
+                          </span>
+                          <button type="button" onClick={() => doForge(g.slot, g.rarity)}
+                            aria-label={`熔炼3件${RARITIES[g.rarity]?.name}${SLOTS[g.slot].name}为1件${RARITIES[g.rarity + 1]?.name}${SLOTS[g.slot].name} 花费${fmtNum(g.cost)}金币${save.gold < g.cost ? " 金币不足" : ""}`}
+                            className={`ml-auto shrink-0 rounded-full px-3 py-1 text-sm font-bold ${save.gold < g.cost ? "bg-[var(--bg)] text-[var(--dim)]" : "bg-[#ff7a45] text-white"}`}>
+                            熔炼 3→1
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-[var(--dim)]">暂无可熔炼分组：凑齐 3 件同部位同品质（未锁定、非神器、传说以下）即可熔炼升品，重复装备不用只卖/分解了。</p>
+                  )}
+                </div>
+              );
+            })()}
             {panelMsg && (
               <p aria-label="背包提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
@@ -4375,10 +4546,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     </span>
                     {unlocked && (
                       <>
-                        <button type="button" aria-label={active ? `${def.name}出战中` : `让${def.name}出战`}
-                          disabled={active} onClick={() => choosePet(def.id)}
+                        <button type="button" aria-label={active ? `${def.name}出战中` : expeditionOf(save, def.id) ? `${def.name}远征中不能出战` : `让${def.name}出战`}
+                          disabled={active || !!expeditionOf(save, def.id)} onClick={() => choosePet(def.id)}
                           className="mt-1 w-full rounded-full bg-[#ff7a45] px-2 py-1.5 font-bold text-white disabled:bg-[var(--border)] disabled:text-[var(--dim)]">
-                          {active ? "出战中" : "出战"}
+                          {active ? "出战中" : expeditionOf(save, def.id) ? "🧭 远征中" : "出战"}
                         </button>
                         {lv >= maxLv ? (
                           evo ? (
@@ -4412,6 +4583,104 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   </div>
                 );
               })}
+            </div>
+            {/* v2.6.0 伙伴远征派遣：闲置伙伴派往六海域，离线走表 */}
+            <div className="mt-4 border-t border-[var(--border)] pt-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="font-black">🧭 伙伴远征（{(save.expeditions ?? []).length}/{expeditionSlots(save)} 队）</h4>
+                <span className="text-xs font-bold text-[var(--dim)]">出战伙伴不能远征 · 45 关后 3 队</span>
+              </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-[var(--dim)]">
+                把闲置伙伴派往已通关海域寻宝，1/4/8 小时后领取（离线也照常走表）。
+                各海域产出不同，伙伴等级/星级/超进化越高奖励倍率越高（派遣时锁定，最高×2.5）；
+                金币经验按当前关收入结算。提前召回没有奖励。
+              </p>
+              {(save.expeditions ?? []).length > 0 && (
+                <div className="mt-2 space-y-1.5">
+                  {(save.expeditions ?? []).map((exp) => {
+                    const def = PETS.find((p) => p.id === exp.petId);
+                    if (!def) return null;
+                    const ready = Date.now() >= exp.endAt;
+                    const leftMs = Math.max(0, exp.endAt - Date.now());
+                    const leftText = leftMs >= 3600000
+                      ? `${Math.floor(leftMs / 3600000)}小时${Math.floor((leftMs % 3600000) / 60000)}分`
+                      : `${Math.max(1, Math.ceil(leftMs / 60000))}分钟`;
+                    const preview = expeditionReward(save, exp.zone, exp.hours, exp.mult);
+                    return (
+                      <div key={exp.petId} className={`flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2 ${ready ? "bg-[rgba(67,209,124,.14)] ring-1 ring-[#43d17c]" : "bg-[var(--bg)]"}`}>
+                        <img src={MON_IMG[(save.pet.evo?.[def.id] ?? 0) > 0 ? def.evoSprite : def.sprite]} alt={`${def.name}远征`} className="h-10 w-10 object-contain" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold">{def.name} · {EXPEDITION_ZONES[exp.zone]?.name} {exp.hours}小时
+                            <span className="ml-2 font-semibold text-[var(--dim)]">{ready ? "🎁 已归来" : `剩 ${leftText}`}</span>
+                          </div>
+                          <div className="text-xs text-[var(--dim)]">预计 {expeditionRewardText(preview)}（倍率×{exp.mult.toFixed(2)}）</div>
+                        </div>
+                        {ready ? (
+                          <button type="button" aria-label={`领取${def.name}远征奖励`} onClick={() => claimExpeditionReward(def.id)}
+                            className="shrink-0 rounded-full bg-[#43d17c] px-4 py-1.5 font-bold text-white">领取</button>
+                        ) : (
+                          <button type="button" aria-label={confirmRecall === def.id ? `确认召回${def.name} 无奖励` : `召回${def.name} 无奖励`}
+                            onClick={() => recallExpeditionPet(def.id)}
+                            className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-bold ${confirmRecall === def.id ? "bg-red-500 text-white" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                            {confirmRecall === def.id ? "确认召回" : "召回"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="远征海域">
+                {EXPEDITION_ZONES.map((z, i) => {
+                  const unlocked = expeditionZoneUnlocked(save, i);
+                  return (
+                    <button key={z.name} type="button" disabled={!unlocked}
+                      aria-label={unlocked ? `远征海域${z.name} 产出${z.desc}` : `远征海域${z.name}未解锁 到达第${z.unlockStage}关解锁`}
+                      aria-pressed={expZone === i} onClick={() => setExpZone(i)}
+                      className={`rounded-full px-3 py-1.5 text-sm font-bold disabled:opacity-45 ${expZone === i && unlocked ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--bg)] text-[var(--dim)]"}`}>
+                      {unlocked ? `${z.name}·${z.desc}` : `🔒${z.name}（${z.unlockStage}关）`}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="远征时长">
+                <span className="text-sm text-[var(--dim)]">时长：</span>
+                {EXPEDITION_HOURS.map((h) => (
+                  <button key={h} type="button" aria-label={`远征时长${h}小时`} aria-pressed={expHours === h}
+                    onClick={() => setExpHours(h)}
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${expHours === h ? "bg-[#ff7a45] text-white" : "bg-[var(--bg)] text-[var(--dim)]"}`}>
+                    {h} 小时
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {PETS.filter((def) => petUnlocked(save, def) && save.pet.id !== def.id && !expeditionOf(save, def.id)).map((def) => {
+                  const mult = petExpeditionMult(save, def.id);
+                  const preview = expeditionReward(save, expZone, expHours, mult);
+                  const full = (save.expeditions ?? []).length >= expeditionSlots(save);
+                  return (
+                    <div key={def.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--bg)] px-3 py-2">
+                      <img src={MON_IMG[(save.pet.evo?.[def.id] ?? 0) > 0 ? def.evoSprite : def.sprite]} alt={def.name} className="h-10 w-10 object-contain" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold">{def.name} <span className="font-semibold text-[var(--dim)]">倍率×{mult.toFixed(2)}</span></div>
+                        <div className="text-xs text-[var(--dim)]">去{EXPEDITION_ZONES[expZone]?.name} {expHours} 小时预计 {expeditionRewardText(preview)}</div>
+                      </div>
+                      <button type="button" disabled={full}
+                        aria-label={`派遣${def.name}远征${EXPEDITION_ZONES[expZone]?.name}${expHours}小时${full ? " 远征队已满" : ""}`}
+                        onClick={() => dispatchExpedition(def.id)}
+                        className="shrink-0 rounded-full bg-[var(--accent)] px-4 py-1.5 font-bold text-[var(--on-accent)] disabled:opacity-40">
+                        {full ? "队已满" : "派遣"}
+                      </button>
+                    </div>
+                  );
+                })}
+                {PETS.filter((def) => petUnlocked(save, def) && save.pet.id !== def.id && !expeditionOf(save, def.id)).length === 0 && (
+                  <p className="text-xs leading-relaxed text-[var(--dim)]">
+                    暂无闲置伙伴可派遣：出战伙伴陪打中、其余伙伴远征中或未解锁（伙伴在 5/15/25/35/45/55 关解锁）。
+                    解锁第 2 只伙伴后就能派它远征了。
+                  </p>
+                )}
+              </div>
             </div>
           </section>
         )}
@@ -4551,6 +4820,33 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 </div>
               </div>
             )}
+            {/* v2.6.0 快速巡海：即领 2 小时收益，每日首免 */}
+            {(() => {
+              const today = localDateStr();
+              const used = patrolUsedToday(save, today);
+              const cost = patrolCost(save, today);
+              const reward = patrolReward(save);
+              return (
+                <div className="mt-3">
+                  <h4 className="font-black">⛵ 快速巡海（今日 {used}/{PATROL.maxPerDay} 次）</h4>
+                  <div className="mt-2 flex items-center gap-3 rounded-2xl bg-[rgba(56,182,227,.12)] p-3 ring-1 ring-[#38b6e3]/50">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold">{cost === null ? "今日已巡满" : cost === 0 ? "今日免费巡海可领" : `下一次 ${cost} 珍珠`}</div>
+                      <div className="text-xs leading-relaxed text-[var(--dim)]">
+                        即领 2 小时收益：经验+{fmtNum(reward.exp)} 🪙+{fmtNum(reward.gold)} 💎强化石+{fmtNum(reward.stones)} 🐾伙伴碎片+{reward.petShards}。
+                        每日第 1 次免费，之后珍珠 5/10/20/40 续购；按当前第 {save.stage} 关结算，回最高关收益更高。
+                      </div>
+                    </div>
+                    <button type="button"
+                      aria-label={cost === null ? "快速巡海今日已用满" : cost === 0 ? "免费快速巡海领取2小时收益" : `快速巡海 花费${cost}珍珠领取2小时收益${save.pearls < cost ? " 珍珠不足" : ""}`}
+                      disabled={cost === null} onClick={doPatrol}
+                      className={`shrink-0 rounded-full px-4 py-1.5 font-bold disabled:opacity-40 ${cost !== null && save.pearls < cost ? "bg-[var(--surface)] text-[var(--dim)]" : "bg-[#0b6fa4] text-white"}`}>
+                      {cost === null ? "已巡满" : cost === 0 ? "免费巡海" : `巡海 ${cost}珍珠`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             {(() => {
               const si = save.signin;
               const today = localDateStr();
@@ -5000,7 +5296,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   ♻️ 轮回 · {reincName(save.reinc ?? 0)}（第 {save.reinc ?? 0}/{REINC_MAX} 档）{(save.reinc ?? 0) > 0 ? ` · 称号「${reincTitle(save.reinc)}」` : ""}
                 </span>
                 <span className="text-xs text-[var(--dim)]">
-                  怪物生命/攻击×{reincMonsterMult(save.reinc ?? 0).toFixed(2)} · 经验/金币×{reincRewardMult(save.reinc ?? 0).toFixed(2)} ·
+                  怪物生命/攻击×{reincMonsterMult(save.reinc ?? 0).toFixed(2)} · 经验×{reincExpMult(save.reinc ?? 0).toFixed(2)}金币×{reincRewardMult(save.reinc ?? 0).toFixed(2)} ·
                   轮回印记攻/命+{reincMarkPct(save.reinc ?? 0)}% · 装备上限 Lv{gearCapForReinc(save.reinc ?? 0)}
                   {(save.reinc ?? 0) > 0 ? ` · 新装备攻/血×${gearReincMult(save.reinc ?? 0).toFixed(2)}` : ""}
                 </span>
@@ -5008,8 +5304,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               <p className="text-xs leading-relaxed text-[var(--dim)]">
                 15 档：{REINC_TIERS.slice(1).join(" → ")}。100 级先打过终焉之战（上方魔化鲸鱼娘）才能开启轮回：从 1 级重开，
                 保留职业、伙伴、货币与图鉴/时装/成就，装备保留品质词条但等级重置 Lv10、强化减半，重置等级、关卡、转职、天赋与二周目；
-                金币/强化石/珍珠/潮晶等全部货币原样保留、不会因轮回丢失（只是回第 1 关后单只怪金币变少，靠每档经验金币×1.5 补）；
-                每档怪物+35%、经验金币+50%、印记攻/命+5%。
+                金币/强化石/珍珠/潮晶等全部货币原样保留、不会因轮回丢失（只是回第 1 关后单只怪金币变少，靠每档金币×1.5、经验×1.28 补）；
+                每档怪物+35%、金币+50%、经验+28%、印记攻/命+5%。
                 装备等级跟随关卡成长，上限随轮回档位解锁：普通档 Lv100、每档约+27 级、混沌5 Lv500 满级，
                 新装备攻/血每档×1.30；深渊/天界/魔域掉落也不突破当前档上限，不打轮回搞不到更高级装备
                 {(save.reinc ?? 0) >= REINC_MAX
@@ -5036,7 +5332,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     <p className="rounded-2xl bg-[rgba(192,57,43,.1)] px-3 py-2.5 text-center text-[13px] font-bold text-[#c0392b]">
                       确认轮回到【{reincName((save.reinc ?? 0) + 1)}】？等级/关卡/转职/天赋/二周目重置，
                       图鉴/时装/成就/伙伴保留，金币 {fmtNum(save.gold)} 及强化石/珍珠/潮晶等货币全部原样保留不丢失，装备等级重置 Lv10 强化减半，怪物×{reincMonsterMult((save.reinc ?? 0) + 1).toFixed(2)}、
-                      经验金币×{reincRewardMult((save.reinc ?? 0) + 1).toFixed(2)}、印记攻/命+{reincMarkPct((save.reinc ?? 0) + 1)}%，
+                      经验×{reincExpMult((save.reinc ?? 0) + 1).toFixed(2)}金币×{reincRewardMult((save.reinc ?? 0) + 1).toFixed(2)}、印记攻/命+{reincMarkPct((save.reinc ?? 0) + 1)}%，
                       装备等级上限 Lv{gearCapForReinc(save.reinc ?? 0)}→Lv{gearCapForReinc((save.reinc ?? 0) + 1)} 解锁、新装备攻/血×{gearReincMult((save.reinc ?? 0) + 1).toFixed(2)}。
                       再点一次下方按钮确认轮回
                     </p>
@@ -5520,7 +5816,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="shrink-0 text-[var(--dim)]">轮回 / 印记</dt>
-                <dd className="text-right font-bold tabular-nums">♻️ {reincName(save.reinc ?? 0)}（{save.reinc ?? 0}/{REINC_MAX}档）· 攻/命+{reincMarkPct(save.reinc ?? 0)}% · 怪×{reincMonsterMult(save.reinc ?? 0).toFixed(2)} 收益×{reincRewardMult(save.reinc ?? 0).toFixed(2)}</dd>
+                <dd className="text-right font-bold tabular-nums">♻️ {reincName(save.reinc ?? 0)}（{save.reinc ?? 0}/{REINC_MAX}档）· 攻/命+{reincMarkPct(save.reinc ?? 0)}% · 怪×{reincMonsterMult(save.reinc ?? 0).toFixed(2)} 经验×{reincExpMult(save.reinc ?? 0).toFixed(2)} 金币×{reincRewardMult(save.reinc ?? 0).toFixed(2)}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="shrink-0 text-[var(--dim)]">龙宫挑战券</dt>
@@ -5710,6 +6006,15 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               <h2 className="text-center text-lg font-black">📢《鲸语》v{VERSION}《{EDITION}》更新公告</h2>
               <div className="mt-3 space-y-3 text-sm leading-relaxed">
                 <div>
+                  <p className="font-black text-[#0b6fa4]">🧭 新玩法《潮汐远征》：借鉴同类放置游戏的好玩法</p>
+                  <ul className="mt-0.5 list-disc space-y-1 pl-5 text-[var(--dim)]">
+                    <li><b>伙伴远征</b>（伙伴页下方）：闲置伙伴派往六海域 1/4/8 小时，离线照常走表。浅滩金币经验、珊瑚林珍珠、沉船强化石、深渊伙伴碎片、熔岩潮晶、圣殿霓裳碎片；伙伴越强倍率越高。</li>
+                    <li><b>装备熔炼</b>（背包页）：3 件同部位同品质熔炼成 1 件高一品质，自动消耗战力最低 3 件，锁定/神器/传说不参与；重复装备多一条升品路。</li>
+                    <li><b>快速巡海</b>（悬赏页）：每日第 1 次免费即领 2 小时收益，之后珍珠 5/10/20/40 续购，每天上限 5 次。</li>
+                    <li><b>轮回平衡</b>：倍速模拟轮回 15 档全程无卡关墙；经验倍率与金币分离（每档经验×1.28、金币仍×1.5），高档轮回不再瞬间满级，仙阶保留过程感。</li>
+                  </ul>
+                </div>
+                <div>
                   <p className="font-black text-[#d63031]">🎆 跨年活动《跨海迎新》（12月31日-1月3日）</p>
                   <p className="mt-0.5 text-[var(--dim)]">
                     每天 3 个小目标：击杀 88 只怪物、击败 3 只精英/Boss、触发 2 次深海奇遇，
@@ -5719,14 +6024,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   </p>
                 </div>
                 <div>
-                  <p className="font-black">🎒 本版小改进</p>
-                  <p className="mt-0.5 text-[var(--dim)]">
-                    背包排序：锁定装备全部排最前，其余按战力从高到低；
-                    游戏内公告入口上线（顶部📢按钮），以后更新内容直接在游戏里看。
-                  </p>
-                </div>
-                <div>
-                  <p className="font-black">🐳 v2.5.3《终焉之战》回顾</p>
+                  <p className="font-black">🐳 近期回顾</p>
                   <ul className="mt-0.5 list-disc space-y-1 pl-5 text-[var(--dim)]">
                     <li>装备不再封顶 85 级：普通档上限 Lv100，每进一档轮回涨约 27 级，混沌5 Lv500 满级；不打轮回刷深渊也突破不了当前档上限。</li>
                     <li>轮回新增「终焉之战」：先打过魔化鲸鱼娘·女魔头才能轮回。70% 血召唤助战先集火清召唤，40% 狂暴，10% 无敌 10 秒后虚弱承伤+50%；失败/撤退无惩罚，首胜珍珠+潮晶+当档上限传说装备保底。</li>
