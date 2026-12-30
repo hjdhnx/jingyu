@@ -12,7 +12,7 @@ import {
   enhanceRate, enhanceStoneCost, enhanceXianliCost, ensureWeekly, eventOptions, expNeed, fmtNum, gainExp, gearScore, greedMult, investMastery, itemStatRows,
   immortalRank, isBossStage, isEliteStage, job2Of, jobOf, JOB2_LV, localDateStr, localWeekStr, localYesterdayStr, lowStageLootMult, masteryAvailable, monsterFor, offlineGains,
   maybePetShardGift, parseSave, petDamageMult, petMaxLv, petStarCost, petUnlocked, petUpgradeCost, powerScore, resetJob2,
-  effectiveMaxStage, hasNeedle, isItemLocked, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
+  effectiveMaxStage, hasNeedle, isItemLocked, isAutoProtected, artifactCopyCount, duplicateArtifacts, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
   artifactBossMult, artifactHealMult, skillMult, skinCount, skinUnlocked, stageLootChance, stageNeed, strike, talentPoints, totalStats, unlockedTalentsMaxed, weeklyQuestsFor, weeklyReward, wornSkin, zoneOf,
   type ArtifactKey, type ClassKey, type GameEvent, type Item, type Monster, type Save, type Skill, type SlotKey,
   type StatKey,
@@ -282,6 +282,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   // 背包传说/神器卖/分解两步确认，防误点
   const [confirmBag, setConfirmBag] = useState<{ id: string; action: "sell" | "decompose" } | null>(null);
   const [confirmSellWorse, setConfirmSellWorse] = useState(false); // 一键卖不如身上的两步确认（v2.0.16）
+  const [confirmDupArt, setConfirmDupArt] = useState<"sell" | "decompose" | null>(null); // 一键清理重复神器两步确认（v2.4.8）
   // 二次转职两步确认（不可更换）
   const [confirmJob2, setConfirmJob2] = useState<string | null>(null);
   const [confirmJob2Reset, setConfirmJob2Reset] = useState(false); // 二转重置双击确认（v2.3.0）
@@ -537,10 +538,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   };
 
   // 背包满时腾位：分解最差的未锁定非神器装备，返回说明文字；
-  // 绝不静默 slice 丢弃背包最后一件（v1.7.3），锁定/神器不作牺牲品（v2.0.16）
+  // 绝不静默 slice 丢弃背包最后一件（v1.7.3），锁定/神器不作牺牲品
+  // （v2.0.16，v2.4.8 神器可手动卖/分解但自动腾位仍不碰）
   const makeBagRoom = (save: Save): string => {
     if (save.bag.length < BAG_CAP) return "";
-    const pool = save.bag.filter((i) => i.rarity < 5 && !isItemLocked(i));
+    const pool = save.bag.filter((i) => i.rarity < 5 && !isAutoProtected(i));
     if (!pool.length) return "（背包全是锁定/神器，临时超限保存，不分解锁定装备）";
     const worst = pool.reduce((a, i) => (gearScore(i) < gearScore(a) ? i : a));
     const stones = decomposeStones(worst);
@@ -579,9 +581,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       const art = makeArtifact(save, save.cls);
       const roomNote = makeBagRoom(save);
       save.bag = [art, ...save.bag];
+      const copies = artifactCopyCount(save, save.cls);
       addLog(b, `🔥 专武「${art.name}」掉落！已放入背包${roomNote}`);
       setEnhSlot(null);
-      setEnhMsg(`🔥 神器掉落！专武「${art.name}」已放入背包${roomNote}：${ARTIFACTS[save.cls].desc}`);
+      setEnhMsg(`🔥 神器掉落！专武「${art.name}」已放入背包${roomNote}：${ARTIFACTS[save.cls].desc}${copies > 1 ? `（已有 ${copies} 件，重复的可在背包一键卖/分解清理）` : ""}`);
       setEnhKind("ok");
       playSound("loot", save.sound);
     } else {
@@ -952,8 +955,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
           d.looted++;
           addLog(b, `🔕 免打扰：掉落${rName}·${item.name}，自动入包（背包 ${save.bag.length}/${BAG_CAP}）`);
           playSound("loot", save.sound);
-        } else if ((item.rarity >= 4 || betterThanWorn) && save.bag.some((i) => i.rarity < 5 && !isItemLocked(i))) {
-          const worst = save.bag.filter((i) => i.rarity < 5 && !isItemLocked(i))
+        } else if ((item.rarity >= 4 || betterThanWorn) && save.bag.some((i) => i.rarity < 5 && !isAutoProtected(i))) {
+          const worst = save.bag.filter((i) => i.rarity < 5 && !isAutoProtected(i))
             .reduce((a, i) => (gearScore(i) < gearScore(a) ? i : a));
           const stones = decomposeStones(worst);
           save.stones += stones;
@@ -1140,9 +1143,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
           addLog(b, `☁️ 二周目推进到第 ${save.stage} 关（${m.zone.split("·")[0]}）`);
         } else {
           // v2.0.7 锁关明示：点了 ‹ 回低关刷怪不会推进天界关卡，横幅+日志说明
-          b.banner = `🔒 锁关刷怪中 · 点 › 回天界最高第 ${save.maxStage} 关`;
+          b.banner = `🔒 锁关刷怪中 · 点「关闭锁关」回天界最高第 ${save.maxStage} 关`;
           b.bannerUntil = Date.now() + 2200;
-          addLog(b, `🔒 锁关刷怪中：本关刷满也不会推进天界关卡，点 › 回到天界最高第 ${save.maxStage} 关，刷满进度才会自动进下一关`);
+          addLog(b, `🔒 锁关刷怪中：本关刷满也不会推进天界关卡，点舞台上的「关闭锁关」一键回到天界最高第 ${save.maxStage} 关，刷满进度才会自动进下一关`);
         }
       } else if (save.stage === MAX_STAGE && m.boss) {
         save.cleared = true;
@@ -1159,9 +1162,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         addLog(b, save.stage > MAX_STAGE ? `无尽深渊第 ${save.stage} 关` : `推进到第 ${save.stage} 关（${ZONES[zoneOf(save.stage)]?.name}）`);
       } else {
         // 低于最高关刷怪相当于锁关：不前进，也不回满（同关连刷靠吸血/技能续航）
-        b.banner = `🔒 锁关刷怪中 · 点 › 回最高第 ${save.maxStage} 关`;
+        b.banner = `🔒 锁关刷怪中 · 点「关闭锁关」回最高第 ${save.maxStage} 关`;
         b.bannerUntil = Date.now() + 2200;
-        addLog(b, `🔒 锁关刷怪中：本关刷满也不会推进关卡，点 › 回到最高第 ${save.maxStage} 关，刷满进度才会自动进下一关`);
+        addLog(b, `🔒 锁关刷怪中：本关刷满也不会推进关卡，点舞台上的「关闭锁关」一键回到最高第 ${save.maxStage} 关，刷满进度才会自动进下一关`);
       }
       if (advanced) {
         // 进入下一关恢复满血并清中毒，避免残血连环暴毙卡关
@@ -1852,15 +1855,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   };
 
   // 装备锁定（v2.0.16）：手动锁定防卖/分解/自动出售/一键处理/满包腾位；
-  // 神器恒锁定不可解锁。锁定不妨碍穿戴、强化与洗练。
+  // v2.4.8 神器取消恒锁定，与普通装备一样可锁定/解锁（解锁后可手动
+  // 卖/分解，自动处理仍永不碰神器）。锁定不妨碍穿戴、强化与洗练。
   const toggleItemLock = (item: Item) => {
-    if (item.artifact) {
-      const msg = `🔒 神器「${item.name}」恒锁定，不可卖、不可分解、不可自动出售，防误操作`;
-      setPanelMsg(msg); setEnhMsg(msg); setEnhKind("warn"); bump(); return;
-    }
     item.locked = !item.locked;
     setConfirmBag(null);
     setConfirmSellWorse(false);
+    setConfirmDupArt(null);
     const msg = item.locked
       ? `🔒 已锁定「${item.name}」：不可卖/分解/自动出售，一键分解与满包腾位也会跳过它`
       : `🔓 已解锁「${item.name}」：可以卖/分解了`;
@@ -1871,7 +1872,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
 
   const resolveLoot = (action: "equip" | "bag" | "sell" | "decompose") => {
     if (!pendingLoot) return;
-    // v2.0.14 神器锁定 + v2.0.16 手动锁定：不可卖、不可分解，误点一律改放入背包
+    // v2.0.16 手动锁定：不可卖、不可分解，误点一律改放入背包（神器未锁定时可卖/分解）
     if (isItemLocked(pendingLoot) && (action === "sell" || action === "decompose")) {
       makeBagRoom(save); save.bag = [pendingLoot, ...save.bag];
       addLog(b, `🔒 「${pendingLoot.name}」已锁定不可卖/分解，已放入背包`);
@@ -1943,15 +1944,16 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     dailyProg(save, "decompose");
     save.bag = save.bag.filter((i) => i.id !== item.id);
     setEnhSlot(null);
-    setEnhMsg(`分解 ${item.name}，强化石 +${fmtNum(stones)}（现有 ${fmtNum(save.stones)}）`);
+    const msg = `分解 ${item.name}，强化石 +${fmtNum(stones)}（现有 ${fmtNum(save.stones)}）`;
+    setEnhMsg(msg); setPanelMsg(msg);
     setEnhKind("ok");
     persist(true);
     bump();
   };
 
   const decomposeLow = () => {
-    // 洗练待确认/锁定装备不参与一键分解（v2.0.16），免得候选词条或锁住的装备一起没了
-    const targets = save.bag.filter((i) => i.rarity <= 1 && !isItemLocked(i) && save.pendingReroll?.itemId !== i.id);
+    // 洗练待确认/锁定/神器不参与一键分解（v2.0.16），免得候选词条或锁住的装备一起没了
+    const targets = save.bag.filter((i) => i.rarity <= 1 && !isAutoProtected(i) && save.pendingReroll?.itemId !== i.id);
     if (!targets.length) {
       setEnhSlot(null);
       setEnhMsg("背包里没有未锁定的普通/优秀装备可分解");
@@ -1976,7 +1978,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   // 锁定/神器/洗练待确认跳过；两步确认防误点（传说也可能在内）
   const sellWorseBag = () => {
     const targets = save.bag.filter((i) =>
-      !isItemLocked(i) && save.pendingReroll?.itemId !== i.id &&
+      !isAutoProtected(i) && save.pendingReroll?.itemId !== i.id &&
       gearScore(i) <= gearScore(save.gear[i.slot]));
     if (!targets.length) {
       setConfirmSellWorse(false);
@@ -2001,6 +2003,49 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     setPanelMsg(msg); setEnhMsg(msg); setEnhKind("ok");
     addLog(b, msg);
     playSound("coin", save.sound);
+    persist(true);
+    bump();
+  };
+
+  // 一键清理重复神器（v2.4.8）：专武反复掉落（如 38 件龙王戟）堵满背包——
+  // 每种神器保留穿戴中/最强一件（锁定件算保留），其余一键卖或分解；
+  // 两步确认，确认文案明示件数与收益，执行后背包立刻腾空。
+  const cleanDuplicateArtifacts = (action: "sell" | "decompose") => {
+    const targets = duplicateArtifacts(save);
+    if (!targets.length) {
+      setConfirmDupArt(null);
+      setPanelMsg("背包里没有重复神器可清理（每种神器只剩保留的一件，锁定的不清理）");
+      bump();
+      return;
+    }
+    const gold = targets.reduce((sum, i) => sum + sellPrice(i, save), 0);
+    const stones = targets.reduce((sum, i) => sum + decomposeStones(i), 0);
+    if (confirmDupArt !== action) {
+      setConfirmDupArt(action);
+      setPanelMsg(action === "sell"
+        ? `⚠️ 将卖掉 ${targets.length} 件重复神器（金币+${fmtNum(gold)}，每种保留穿戴中/最强一件，锁定跳过），再点一次「确认卖重复神器」执行`
+        : `⚠️ 将分解 ${targets.length} 件重复神器（强化石+${fmtNum(stones)}，每种保留穿戴中/最强一件，锁定跳过），再点一次「确认分解重复神器」执行`);
+      bump();
+      return;
+    }
+    const targetIds = new Set(targets.map((i) => i.id));
+    save.bag = save.bag.filter((i) => !targetIds.has(i.id));
+    let msg: string;
+    if (action === "sell") {
+      save.gold += gold;
+      save.counters.goldEarned += gold;
+      msg = `🪙 已卖掉 ${targets.length} 件重复神器，金币+${fmtNum(gold)}（背包 ${save.bag.length}/${BAG_CAP}）`;
+      playSound("coin", save.sound);
+    } else {
+      save.stones += stones;
+      save.counters.decomposed += targets.length;
+      dailyProg(save, "decompose", targets.length);
+      msg = `💎 已分解 ${targets.length} 件重复神器，强化石+${fmtNum(stones)}（背包 ${save.bag.length}/${BAG_CAP}）`;
+    }
+    setConfirmDupArt(null);
+    setBagPick(null);
+    setPanelMsg(msg); setEnhMsg(msg); setEnhKind("ok");
+    addLog(b, msg);
     persist(true);
     bump();
   };
@@ -2568,6 +2613,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     setPanelMsg("");
     setConfirmBag(null);
     setConfirmSellWorse(false);
+    setConfirmDupArt(null);
     setConfirmJob2(null);
     setTab("gear");
     setDexPick(null);
@@ -2639,7 +2685,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
           <span className="rounded-full bg-[#f2b93c]/25 px-2 py-0.5 text-xs font-black">战力 {fmtNum(gearScore(item))}</span>
           {isItemLocked(item) && (
             <span className="rounded-full bg-[#334155] px-2 py-0.5 text-xs font-black text-white">
-              🔒 {item.artifact ? "神器恒锁定" : "已锁定"}·不可卖/分解/自动出售
+              🔒 已锁定·不可卖/分解/自动出售
             </span>
           )}
         </div>
@@ -2971,10 +3017,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                   <><span className="block truncate">{save.realm === 2 ? "☁️ " : ""}{b.monster.zone}{b.monster.abyss ? ` · ${b.monster.abyss.name}` : ""} · {save.realm === 2 ? `二周目·第 ${save.stage} 关` : `第 ${save.stage} 关`}
                   {b.monster.boss ? " · BOSS" : b.monster.golden ? " · ✨黄金怪" : b.monster.elite ? " · 精英" : isBossStage(save.stage) ? " · Boss关" : isEliteStage(save.stage) ? " · 精英关" : ""}</span>
                   <span className="block truncate text-xs font-normal text-cyan-100">
-                    {save.stage < save.maxStage
-                      ? `🔒锁关中·${save.realm === 2 ? "天界" : ""}最高${save.maxStage}关·点 › 回最高关推进 · `
-                      : ""}
                     进度{save.progress}/{need}{save.stage >= save.maxStage ? "·自动推进" : ""}
+                    {save.stage < save.maxStage
+                      ? ` · 🔒锁关中·${save.realm === 2 ? "天界" : ""}最高${save.maxStage}关`
+                      : ""}
                     {save.stage < save.maxStage ? "" : b.monster.abyss ? ` · ${b.monster.abyss.desc}` : save.realm === 2 ? ` · 仙力${fmtNum(save.ng.xianli)}·血×8攻×3.2奖励×5` : ` · 推荐Lv${recLv(save.stage)}`}
                     {save.realm !== 2 && save.stage > MAX_STAGE ? ` · 最高${save.endlessBest}` : ""}
                     {rampageWarn ? ` · ⚠️暴走预警 ${b.rampageWarnT.toFixed(1)}秒后10倍伤害` : rampageSoon ? ` · ⚠️暴走${Math.ceil(b.rampageT)}秒后预警` : ""}
@@ -2992,6 +3038,16 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               )}
               </div>
               <div className="flex flex-wrap justify-end gap-1.5">
+                {/* v2.4.8 关闭锁关按钮：锁关=当前关<最高关，此前只有 › 前进一关，
+                    深渊 429→709 要点 280 次且文案误称回最高关；现一键直达最高关 */}
+                {save.stage < save.maxStage && !b.mons && (
+                  <button type="button"
+                    aria-label={`关闭锁关 回到${save.realm === 2 ? "天界" : ""}最高第${save.maxStage}关继续推进`}
+                    onClick={() => gotoStage(save.maxStage)}
+                    className="rounded-full border-2 border-[#ffd23e] bg-[#c2410c] px-3 text-[13px] font-black text-white shadow-[0_0_10px_rgba(255,122,69,.65)] active:scale-95">
+                    🔓 关闭锁关·回最高{save.maxStage}关
+                  </button>
+                )}
                 <button type="button" aria-label="上一关" disabled={save.stage <= 1 || b.dungeonIdx >= 0 || !!b.mons}
                   onClick={() => gotoStage(save.stage - 1)}
                   className="rounded-full bg-black/45 px-2.5 text-[13px] font-bold text-white disabled:opacity-40">‹</button>
@@ -3476,15 +3532,14 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     </>
                   )}
                   <button type="button"
-                    aria-label={item.artifact ? `神器${item.name}恒锁定不可解锁`
-                      : item.locked ? `解锁装备${item.name}` : `锁定装备${item.name} 防卖分解自动出售`}
+                    aria-label={item.locked ? `解锁装备${item.name}` : `锁定装备${item.name} 防卖分解自动出售`}
                     aria-pressed={isItemLocked(item)}
                     onClick={() => toggleItemLock(item)}
                     className={`mt-2 w-full rounded-full py-2 text-sm font-black ${isItemLocked(item) ? "bg-[#334155] text-white" : "bg-[var(--surface)]"}`}>
-                    {item.artifact
-                      ? "🔒 神器恒锁定（不可卖/分解/自动出售）"
-                      : item.locked
-                        ? "🔒 已锁定 · 点此解锁"
+                    {item.locked
+                      ? "🔒 已锁定 · 点此解锁"
+                      : item.artifact
+                        ? "🔓 锁定神器（防手动卖/分解；自动处理本就不碰神器）"
                         : "🔓 锁定装备（防卖/分解/自动出售）"}
                   </button>
                   <button type="button"
@@ -3533,17 +3588,39 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 ⚔️ 一键穿戴最强
               </button>
               <button type="button" onClick={decomposeLow}
-                disabled={!save.bag.some((i) => i.rarity <= 1 && !isItemLocked(i))}
+                disabled={!save.bag.some((i) => i.rarity <= 1 && !isAutoProtected(i))}
                 className="rounded-full bg-[var(--accent)] px-3 py-1.5 font-bold text-[var(--on-accent)] disabled:opacity-40">
                 一键分解普通+优秀
               </button>
               <button type="button" onClick={sellWorseBag}
                 aria-label={confirmSellWorse ? "确认卖掉背包里不如身上的装备" : "一键卖掉背包里不如身上的装备"}
-                disabled={!save.bag.some((i) => !isItemLocked(i) && gearScore(i) <= gearScore(save.gear[i.slot]))}
+                disabled={!save.bag.some((i) => !isAutoProtected(i) && gearScore(i) <= gearScore(save.gear[i.slot]))}
                 className={`rounded-full px-3 py-1.5 font-bold disabled:opacity-40 ${confirmSellWorse ? "bg-red-500 text-white" : "bg-[#334155] text-white"}`}>
                 {confirmSellWorse ? "确认卖不如身上的" : "🪙 一键卖不如身上的"}
               </button>
             </div>
+            {(() => {
+              const dupArts = duplicateArtifacts(save);
+              if (!dupArts.length) return null;
+              const dupGold = dupArts.reduce((sum, i) => sum + sellPrice(i, save), 0);
+              const dupStones = dupArts.reduce((sum, i) => sum + decomposeStones(i), 0);
+              return (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border-[1.5px] border-[#ff4757] bg-[rgba(255,71,87,.08)] px-3 py-2 text-sm">
+                  <span className="font-black text-[#ff4757]">🔥 重复神器 {dupArts.length} 件占着背包</span>
+                  <span className="text-xs text-[var(--dim)]">每种保留穿戴中/最强一件，锁定跳过</span>
+                  <button type="button" onClick={() => cleanDuplicateArtifacts("sell")}
+                    aria-label={confirmDupArt === "sell" ? `确认卖掉${dupArts.length}件重复神器` : `一键卖掉${dupArts.length}件重复神器`}
+                    className={`rounded-full px-3 py-1.5 font-bold text-white ${confirmDupArt === "sell" ? "bg-red-600" : "bg-[#334155]"}`}>
+                    {confirmDupArt === "sell" ? "确认卖重复神器" : `🪙 一键卖重复神器 +${fmtNum(dupGold)}`}
+                  </button>
+                  <button type="button" onClick={() => cleanDuplicateArtifacts("decompose")}
+                    aria-label={confirmDupArt === "decompose" ? `确认分解${dupArts.length}件重复神器` : `一键分解${dupArts.length}件重复神器`}
+                    className={`rounded-full px-3 py-1.5 font-bold text-white ${confirmDupArt === "decompose" ? "bg-red-600" : "bg-[#8e44ad]"}`}>
+                    {confirmDupArt === "decompose" ? "确认分解重复神器" : `💎 一键分解重复神器 +${fmtNum(dupStones)}石`}
+                  </button>
+                </div>
+              );
+            })()}
             {panelMsg && (
               <p aria-label="背包提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
@@ -3602,12 +3679,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                       <button type="button" aria-label={`穿戴${item.name}`} onClick={() => equipItem(item, true)}
                         className="rounded-full bg-[var(--accent)] px-3.5 py-1 text-sm font-bold text-[var(--on-accent)]">穿戴</button>
                       <button type="button"
-                        aria-label={item.artifact ? `神器${item.name}恒锁定不可解锁`
-                          : item.locked ? `解锁装备${item.name}` : `锁定装备${item.name} 防卖分解自动出售`}
+                        aria-label={item.locked ? `解锁装备${item.name}` : `锁定装备${item.name} 防卖分解自动出售`}
                         aria-pressed={isItemLocked(item)}
                         onClick={() => toggleItemLock(item)}
                         className={`rounded-full px-3 py-1 text-xs font-black ${isItemLocked(item) ? "bg-[#334155] text-white" : "bg-[var(--bg)]"}`}>
-                        {item.artifact ? "🔒神器锁定" : item.locked ? "🔒已锁定·解锁" : "🔓锁定"}
+                        {item.locked ? "🔒已锁定·解锁" : "🔓锁定"}
                       </button>
                       <button type="button"
                           aria-label={isItemLocked(item) ? `${item.name}已锁定不可卖`
@@ -3624,12 +3700,20 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                             }
                             if (item.rarity >= 4 && !(confirmBag?.id === item.id && confirmBag.action === "sell")) {
                               setConfirmBag({ id: item.id, action: "sell" });
-                              setPanelMsg(`⚠️ ${item.name} 是${RARITIES[item.rarity]?.name}装备，再点一次「确认卖」才会卖掉`);
+                              setPanelMsg(item.artifact
+                                ? artifactCopyCount(save, item.artifact) <= 1
+                                  ? `⚠️ 「${item.name}」是最后一件神器，卖掉后${item.artifact === "needle" ? "可再次参加定海神针试炼重新获得" : ARTIFACTS[item.artifact].costTide ? "可用潮晶重新兑换" : "可等专武掉落或10碎片兑换"}，再点一次「确认卖」执行`
+                                  : `⚠️ 神器「${item.name}」共 ${artifactCopyCount(save, item.artifact)} 件，卖掉这一件不影响保留件，再点一次「确认卖」执行`
+                                : `⚠️ ${item.name} 是${RARITIES[item.rarity]?.name}装备，再点一次「确认卖」才会卖掉`);
                               bump(); return;
                             }
                             setConfirmBag(null);
-                            save.gold += sellPrice(item, save);
+                            const price = sellPrice(item, save);
+                            save.gold += price;
+                            save.counters.goldEarned += price;
                             save.bag = save.bag.filter((i) => i.id !== item.id);
+                            setPanelMsg(`🪙 已卖掉 ${item.name}，金币+${fmtNum(price)}（背包 ${save.bag.length}/${BAG_CAP}）`);
+                            playSound("coin", save.sound);
                             persist(true); bump();
                           }}
                           className={`rounded-full px-2 py-1 text-xs font-semibold ${confirmBag?.id === item.id && confirmBag.action === "sell" ? "bg-red-500 text-white" : "bg-[var(--bg)]"}`}>
@@ -3650,7 +3734,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                             }
                             if (item.rarity >= 4 && !(confirmBag?.id === item.id && confirmBag.action === "decompose")) {
                               setConfirmBag({ id: item.id, action: "decompose" });
-                              setPanelMsg(`⚠️ ${item.name} 是${RARITIES[item.rarity]?.name}装备，再点一次「确认分解」才会分解`);
+                              setPanelMsg(item.artifact
+                                ? artifactCopyCount(save, item.artifact) <= 1
+                                  ? `⚠️ 「${item.name}」是最后一件神器，分解后${item.artifact === "needle" ? "可再次参加定海神针试炼重新获得" : ARTIFACTS[item.artifact].costTide ? "可用潮晶重新兑换" : "可等专武掉落或10碎片兑换"}，再点一次「确认分解」执行`
+                                  : `⚠️ 神器「${item.name}」共 ${artifactCopyCount(save, item.artifact)} 件，分解这一件不影响保留件，再点一次「确认分解」执行`
+                                : `⚠️ ${item.name} 是${RARITIES[item.rarity]?.name}装备，再点一次「确认分解」才会分解`);
                               bump(); return;
                             }
                             setConfirmBag(null);
@@ -4036,7 +4124,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
                   杀归墟异兽掉潮晶（普通+1、精英/Boss+2、黄金+2、首点亮图鉴+5；六海域每区 1 种，
                   龙宫樽链/不死水母祭司、无尽深渊、魔域都有），龙宫通关+6、裂缝+5、魔域奖励层+4。
-                  穿戴 2 件共鸣攻击/生命+5%，4 件再加技能伤害+10%、暴伤+20%。神器恒锁定不可卖/分解，每件限购 1 件。
+                  穿戴 2 件共鸣攻击/生命+5%，4 件再加技能伤害+10%、暴伤+20%。每件限购 1 件；神器可在背包手动卖/分解（自动处理不碰），卖掉后可再兑换。
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {RELIC_KEYS.map((key) => {
@@ -4080,7 +4168,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               </div>
               {save.needle.done && hasNeedle(save) ? (
                 <p aria-label="已获得定海神针" className="rounded-2xl bg-[rgba(255,71,87,.12)] px-3 py-2.5 text-center text-sm font-black text-[#ff4757]">
-                  🔥 已获得隐藏神器「定海神针」（对Boss/副本/秘境增伤+30%，每12秒定海一击500%；穿戴后技能区下方可主动释放群体晕眩3秒打断怪物暴走，冷却30秒；神器恒锁定不可卖/分解）
+                  🔥 已获得隐藏神器「定海神针」（对Boss/副本/秘境增伤+30%，每12秒定海一击500%；穿戴后技能区下方可主动释放群体晕眩3秒打断怪物暴走，冷却30秒；可在背包手动卖/分解，卖掉可再次试炼重新获得）
                   {b.mons || b.dungeonIdx >= 0 ? "" : "，可再次试炼刷珍珠+5 强化石+40"}
                 </p>
               ) : save.needle.done ? (
@@ -4164,7 +4252,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     {" "}· 仙力 {fmtNum(save.ng.xianli)}（下界反哺攻/命+{xianliBackPct(save).toFixed(1)}%）
                   </p>
                   <p className="mt-1 text-center text-xs text-[var(--dim)]">
-                    上下界进度分开存、养成全部保留；天界四区域（云海天门→瑶池→蟠桃园→凌霄宝殿）按 60+天界关强度血×8 攻×3.2 奖励×5，胜利攒仙力。天界换关：在天界最高关刷满进度（普通关 12 只、精英/Boss 关 9 只）自动进下一关；若点了 ‹ 回低关就是锁关刷怪、不会推进，舞台会标🔒，点 › 回天界最高关再刷
+                    上下界进度分开存、养成全部保留；天界四区域（云海天门→瑶池→蟠桃园→凌霄宝殿）按 60+天界关强度血×8 攻×3.2 奖励×5，胜利攒仙力。天界换关：在天界最高关刷满进度（普通关 12 只、精英/Boss 关 9 只）自动进下一关；若点了 ‹ 回低关就是锁关刷怪、不会推进，舞台会标🔒，点「关闭锁关」一键回天界最高关再刷
                   </p>
                   <button type="button"
                     aria-label={save.realm === 2 ? "回下界一周目" : "上瑶池仙宫二周目"}
@@ -4784,7 +4872,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               {job2 && <p className="mt-0.5 text-[var(--dim)]">二转被动：{job2.desc}（天赋面板可花 {JOB2_RESET_PEARLS} 珍珠重置重选）</p>}
               <p className="mt-1 text-[var(--dim)]">龙宫副本：已通关 {fmtNum(dungeon.clears)} 次 · 今日剩余 {dungeon.left} 次 · 🎫挑战券 {fmtNum(tickets)} 张</p>
               <p className="mt-1 text-[var(--dim)]">异次元海域：10 关后推关胜利 3% 刷空间裂缝，秘境数码怪兽 1-4 只，通关大奖、死了掉一关</p>
-              <p className="mt-1 text-[var(--dim)]">双神器：龙宫/裂缝通关掉职业专武或碎片（10 碎片兑换）；奇遇三线索集齐参加定海神针试炼，通关必得隐藏神器（神器恒锁定不可卖/分解，误卖可再次试炼重新获得）。怪物暴走：精英/Boss/小队每18秒预警1秒后10倍伤害，穿戴定海神针后手动点主动按钮群体晕眩3秒打断（冷却30秒）</p>
+              <p className="mt-1 text-[var(--dim)]">双神器：龙宫/裂缝通关掉职业专武或碎片（10 碎片兑换）；奇遇三线索集齐参加定海神针试炼，通关必得隐藏神器（神器可在背包手动卖/分解、自动出售不碰，误卖可再次试炼重新获得；重复专武可在背包一键卖/分解清理，背包上限 100 件）。怪物暴走：精英/Boss/小队每18秒预警1秒后10倍伤害，穿戴定海神针后手动点主动按钮群体晕眩3秒打断（冷却30秒）</p>
               <p className="mt-1 text-[var(--dim)]">归墟潮汐（v2.1.0）：8 种归墟异兽混入六海域/龙宫/深渊/魔域，图鉴每种攻速+0.75%；杀异兽掉归墟潮晶，龙宫面板兑换 4 件非武器神器（潮冠/鲸铠/潮靴/潮心，2件共鸣攻命+5%、4件技能+10%暴伤+20%），衣橱新增 4 套新装（星潮歌姬/鲸落守望/归墟祭司/混沌轮回，霓裳+潮晶双币）</p>
               <p className="mt-1 text-[var(--dim)]">装备锁定与自动出售：背包/已穿详情可锁定装备（防卖/分解/自动出售/一键处理）；自动出售新增「卖所有不如身上的」，不如已穿同部位的掉落全自动卖、比身上好的保留。低关刷装爆率衰减：低于最高关50关起衰减、差200关只剩10%（Boss必掉也衰减），回高关恢复</p>
               <p className="mt-1 text-[var(--dim)]">二周目：屠神话龙掉五行龙珠，集齐挑战通天神龟开启瑶池仙宫；天界推关攒仙力，回下界 10% 反哺攻/命</p>

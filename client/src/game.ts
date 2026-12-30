@@ -64,7 +64,7 @@ export interface Item {
   set: number | null; // 套装归属 = 区域序号 0..5，老存档装备为 null
   artifact?: ArtifactKey; // v8：职业专武/定海神针（神器品质，专属特效见 ARTIFACTS）
   icon?: string; // v8：神器专属图标 sprite 名（weapon-*）
-  locked?: boolean; // v2.0.16：玩家手动锁定，防卖/分解/自动出售/满包腾位误处理（神器恒锁定）
+  locked?: boolean; // v2.0.16：玩家手动锁定，防卖/分解/自动出售/满包腾位误处理（v2.4.8 神器也可手动锁定/解锁）
 }
 export interface Counters {
   bossKills: number; eliteKills: number; enhanceOk: number; legendFound: number;
@@ -145,7 +145,16 @@ export interface Monster {
 }
 
 // 版本号单一源（v2.4.1 单源码双产物）：空间徽标与 VPM 包版本都读这里，
-// 发版只改这一处。v2.4.7：事件扣金币性价比修复（主人截图流浪商人
+// 发版只改这一处。v2.4.8：背包扩容 40→100 + 神器可卖/可分解（主人
+// 背包 38 件龙王戟堵满）——神器取消恒锁定，手动卖/分解走两步确认
+// （最后一件明示重新获得途径），自动出售/一键处理/满包腾位仍永不
+// 碰神器与锁定装备；背包新增「一键卖/分解重复神器」（每种保留穿戴
+// 中或最强一件、锁定跳过）。同版修锁关无关闭按钮（主人截图 429 关
+// 锁关、最高 709 关找不到关闭锁关）：此前只有 › 前进一关、回最高关
+// 要点 280 次，现锁关时舞台控制栏常显「🔓 关闭锁关·回最高X关」
+// 一键直达最高关，舞台信息行进度优先不再截断。存档 v14 迁移：旧档神器被迫恒锁定的
+// locked 一次性清除（之后手动锁定正常保留），老档不重置。
+// v2.4.7：事件扣金币性价比修复（主人截图流浪商人
 // 428 关强化石包要 33.79B、神秘装备 67.58B）——事件/悬赏金币旧公式
 // 按 1.04^关卡涨、怪物金币收入只按 1.03^关卡涨，主线内接近、无尽
 // 深渊越深差距指数放大（428 关事件价=112 只怪收入、709 关=1689 只，
@@ -170,7 +179,7 @@ export interface Monster {
 // 条、小队怪卡片变矮但怪本体放大且按身份分大小（龙王/魔王最大、肉盾
 // 次之）、伤害飘字缩小收敛不再冲进顶部按钮、去掉与 buff 行重复的舞台
 // 连击大字。纯界面，不改数值与存档。
-export const VERSION = "2.4.7";
+export const VERSION = "2.4.8";
 export const EDITION = "每周悬赏";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
@@ -216,7 +225,7 @@ export function fmtNum(n: number): string {
   return `${sign}${v.toFixed(2)}${fmtUnit(tier)}`;
 }
 export const LV_CAP = 100; // v2.0.0 仙阶 81-100
-export const BAG_CAP = 40;
+export const BAG_CAP = 100; // v2.4.8 背包扩容 40→100
 export const ENH_CAP = 20; // v2.2.0 强化上限+15→+20（+16起另耗仙力，天界产出）
 
 export const CLASSES: Record<ClassKey, ClassDef> = {
@@ -467,15 +476,47 @@ export function artifactMods(save: Save): Required<ArtifactDef["mods"]> {
 /** 穿戴中的非武器神器件数（共鸣：2 件攻/命+5%，4 件技能+10%暴伤+20%） */
 export const relicWornCount = (save: Save) =>
   wornArtifacts(save).filter(({ key }) => RELIC_KEYS.includes(key)).length;
-/** 是否已拥有某件非武器神器（身上或背包，限购判定；神器恒锁定卖不掉，不会重复买） */
+/** 是否已拥有某件非武器神器（身上或背包，限购判定；v2.4.8 神器可手动卖/分解，卖掉后可再兑换） */
 export const hasRelic = (save: Save, key: ArtifactKey) =>
   [...SLOT_KEYS.map((slot) => save.gear?.[slot]), ...(save.bag ?? [])]
     .some((i) => i?.artifact === key);
 export const relicOwnedCount = (save: Save) => RELIC_KEYS.filter((k) => hasRelic(save, k)).length;
-/** 装备是否锁定（v2.0.16）：玩家手动锁定或神器恒锁定；锁定只防卖/分解/
- *  自动出售/满包腾位，不妨碍穿戴、强化与洗练。 */
+/** 装备是否手动锁定（v2.0.16，v2.4.8 神器取消恒锁定）：锁定防手动卖/分解，
+ *  不妨碍穿戴、强化与洗练；神器与普通装备一样可手动锁定/解锁。 */
 export const isItemLocked = (item: Item | null | undefined): boolean =>
+  !!item && !!item.locked;
+/** 自动处理保护（v2.4.8）：自动出售/一键分解/一键卖不如身上的/满包腾位
+ *  永不碰手动锁定装备与神器——神器只能玩家在背包里手动两步确认卖/分解，
+ *  重复神器另有一键清理（duplicateArtifacts，保留穿戴/最强一件）。 */
+export const isAutoProtected = (item: Item | null | undefined): boolean =>
   !!item && (!!item.locked || !!item.artifact);
+/** 某件神器在身上+背包的总件数（手动卖/分解确认时明示是不是最后一件） */
+export const artifactCopyCount = (save: Save, key: ArtifactKey): number =>
+  [...SLOT_KEYS.map((slot) => save.gear?.[slot]), ...(save.bag ?? [])]
+    .filter((i) => i?.artifact === key).length;
+/** 背包里的重复神器（v2.4.8 一键清理目标）：每种神器保留一件——身上穿着
+ *  的算保留件（背包同种全是重复），没穿则保留背包里最强（战力+强化）一件；
+ *  手动锁定的跳过不清理。解决专武反复掉落把背包堵满（如 38 件龙王戟）。 */
+export function duplicateArtifacts(save: Save): Item[] {
+  const worn = new Set(wornArtifacts(save).map(({ key }) => key));
+  const byKey = new Map<ArtifactKey, Item[]>();
+  for (const item of save.bag ?? []) {
+    if (!item.artifact) continue;
+    if (item.locked) { worn.add(item.artifact); continue; } // 锁定件算保留件
+    const list = byKey.get(item.artifact) ?? [];
+    list.push(item);
+    byKey.set(item.artifact, list);
+  }
+  const out: Item[] = [];
+  for (const [key, list] of byKey) {
+    if (worn.has(key)) { out.push(...list); continue; }
+    if (list.length <= 1) continue;
+    const keep = list.reduce((a, i) =>
+      gearScore(i) + i.enh * 1000 > gearScore(a) + a.enh * 1000 ? i : a);
+    out.push(...list.filter((i) => i.id !== keep.id));
+  }
+  return out;
+}
 /** 当前穿戴的武器神器定义（专武/定海神针），没穿返回 null；全部位合计见 artifactMods */
 export function artifactOf(save: Save): ArtifactDef | null {
   const kind = save.gear?.weapon?.artifact;
@@ -1465,11 +1506,11 @@ export function gearScore(item: Item | null, enhOverride?: number): number {
     g("critDmg") + g("lifesteal") * 4 + g("dodge") * 3 + g("spd") * 120);
 }
 
-/** 掉落是否自动出售（v2.0.16）：锁定/神器永不自动卖；品质档按品质阈值；
+/** 掉落是否自动出售（v2.0.16）：锁定/神器永不自动卖（isAutoProtected）；品质档按品质阈值；
  *  「卖所有不如身上的」档按装备战力与已穿同部位比——不比身上好（<=）就卖，
  *  比身上好或该部位为空则保留（弹窗/入包由调用方决定）。 */
 export function shouldAutoSell(save: Save, item: Item): boolean {
-  if (isItemLocked(item)) return false;
+  if (isAutoProtected(item)) return false;
   if (save.autoSell === AUTO_SELL_WORSE) {
     return gearScore(item) <= gearScore(save.gear[item.slot]);
   }
@@ -1797,7 +1838,7 @@ export function makeArtifact(save: Save, kind: ArtifactKey): Item {
     : { critDmg: 30, lifesteal: 4 };
   return {
     id: `art_${kind}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`,
-    slot: def.slot, rarity: 5, lv, enh: 0, set: 5, locked: true,
+    slot: def.slot, rarity: 5, lv, enh: 0, set: 5, // v2.4.8 神器不再恒锁定，可手动卖/分解
     name: def.name, artifact: kind, icon: def.icon,
     stats: {
       [main]: Math.round((mainBase[main] ?? 1) * mult * 10) / 10,
@@ -2106,7 +2147,7 @@ export function applyEvent(
         if (save.bag.length >= BAG_CAP) {
           // 满包不自动出售新装备（可能传说）：分解背包最差的未锁定非神器腾位
           // （v1.8.8；v2.0.16 锁定装备同样不作牺牲品）
-          const pool = save.bag.filter((i) => i.rarity < 5 && !isItemLocked(i));
+          const pool = save.bag.filter((i) => i.rarity < 5 && !isAutoProtected(i));
           if (pool.length) {
             const worst = pool.reduce((a, i) => (gearScore(i) < gearScore(a) ? i : a));
             const stones = decomposeStones(worst);
@@ -2142,7 +2183,7 @@ export function applyEvent(
 
 export function defaultSave(): Save {
   return {
-    v: 13, cls: null, job: null, job2: null, lv: 1, exp: 0, gold: 60, stones: 0,
+    v: 14, cls: null, job: null, job2: null, lv: 1, exp: 0, gold: 60, stones: 0,
     stage: 1, maxStage: 1, progress: 0,
     gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
     bag: [], auto: true, speed: 1, kills: 0,
@@ -2165,7 +2206,7 @@ export function parseSave(raw: string | null): Save {
   if (!raw) return defaultSave();
   try {
     const parsed = JSON.parse(raw) as Partial<Save>;
-    const s: Save = { ...defaultSave(), ...parsed, v: 13 }; // v12→v13：weekly/mastery 补字段清洗（v2.3.0）
+    const s: Save = { ...defaultSave(), ...parsed, v: 14 }; // v13→v14：神器取消恒锁定（v2.4.8），见 cleanItem
     // 字段级清洗（v1.7.3 试玩修复）：单个坏字段只修该字段，不整档重置丢进度
     const num = (v: unknown, min: number, max: number, dft: number) =>
       typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : dft;
@@ -2211,7 +2252,9 @@ export function parseSave(raw: string | null): Save {
         stats,
         name: typeof it.name === "string" && it.name.trim() ? it.name.slice(0, 40) : SLOTS[slot].name,
         set: typeof it.set === "number" && it.set >= 0 && it.set < ZONES.length ? Math.floor(it.set) : null,
-        ...(it.locked === true || artifact ? { locked: true } : {}), // v2.0.16 装备锁定入存档，神器恒锁定
+        // v2.4.8 存档 v14：旧档（v<14）神器 locked 是恒锁定强加的，一次性清除
+        // 让存量重复神器可卖/分解；v14 起神器手动锁定正常保留
+        ...(it.locked === true && !(artifact && (parsed.v ?? 1) < 14) ? { locked: true } : {}),
         ...(artifact ? { artifact } : {}),
         ...(typeof it.icon === "string" && it.icon ? { icon: it.icon.slice(0, 60) } : {}),
       };
