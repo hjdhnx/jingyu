@@ -7,21 +7,21 @@ import {
   PET_AWAKEN_LV, PET_EVO_COST, PET_MAX_STAR, RIFT, SIGNIN, SKINS, VERSION, DEMON, REINC_MAX, REINC_TIERS,
   FESTIVAL, FESTIVAL_GOALS, JOB2_RESET_PEARLS, JOB_RESET_COST, LOOT_PITY, LV_CAP, MASTERY_PCT_PER_POINT, MAX_STAGE, RARITIES, ROLE_NAMES, SLOTS, SLOT_KEYS, SPECIES,
   SPECIES_KEYS, STAT_NAMES, TALENTS, TALENT_MAX, ZONES, activePet, applyEvent, claimDaily,
-  claimDemonReward, claimFestivalGoal, claimFestivalLogin, claimSignin, claimWeekly, demonIsBossLayer, demonMilestoneReward, dailyQuestsFor, dailyReward, decomposeStones, demonRewardUsed, demonSquad, dungeonState, dungeonWave, ensureFestival, festivalActive, festivalClaimable, festivalDayIndex, festivalEndTime, festivalProg, festivalReward, festivalStartTime, festivalVisible, FINAL_BOSS, finalBossFor, finalCleared, finalReward, finalSummonFor,
+  claimDemonReward, claimFestivalGift, claimFestivalGoal, claimFestivalLogin, claimFestivalMilestone, claimSignin, claimWeekly, demonIsBossLayer, demonMilestoneReward, dailyQuestsFor, dailyReward, decomposeStones, demonRewardUsed, demonSquad, dungeonState, dungeonWave, ensureFestival, festivalActive, festivalClaimable, festivalDayIndex, festivalDungeonProg, festivalEndTime, festivalProg, festivalReward, festivalStartTime, festivalVisible, FESTIVAL_MILESTONES, FINAL_BOSS, finalBossFor, finalCleared, finalReward, finalSummonFor,
   defaultSave, dex2Count, dex3Count, dex4Count, dexCount, dragonKingOf, hasRelic, relicOwnedCount, relicWornCount, tideDropFor, enhanceGoldCost, ensureDaily,
   enhanceRate, enhanceStoneCost, enhanceXianliCost, ensureWeekly, eventOptions, expNeed, fmtNum, gainExp, gearScore, greedMult, investMastery, itemStatRows,
   immortalRank, isBossStage, isEliteStage, job2Of, jobOf, JOB2_LV, localDateStr, localWeekStr, localYesterdayStr, lowStageLootMult, masteryAvailable, monsterFor, offlineGains,
   maybePetShardGift, parseSave, petDamageMult, petMaxLv, petStarCost, petUnlocked, petUpgradeCost, powerScore, resetJob2,
   effectiveMaxStage, gearCapForReinc, gearReincMult, hasNeedle, isItemLocked, isAutoProtected, artifactCopyCount, duplicateArtifacts, makeArtifact, needleTrialSquad, orbCount, recLv, reincMarkPct, reincExpMult, reincMonsterMult, reincName, reincTitle, reincarnate, reincRewardMult, rerollCost, rewardStage, riftSquad, riftStage, rollEvent, rollLoot, rollRerollCandidate, sellPrice, setBonusText, setCounts, shouldAutoSell, STAT_ORDER, switchRealm, turtleSquad, xianliBackPct,
   artifactBossMult, artifactHealMult, skillMult, skinCount, skinUnlocked, stageLootChance, stageNeed, strike, talentPoints, totalStats, unlockedTalentsMaxed, weeklyQuestsFor, weeklyReward, wornSkin, zoneOf,
-  EXPEDITION_HOURS, EXPEDITION_ZONES, PATROL, claimExpedition, claimPatrol, expeditionOf, expeditionReadyCount,
+  EXPEDITION_HOURS, EXPEDITION_ZONES, PATROL, SWEEP, buySweepTickets, sweepDungeon, sweepUnlocked, claimExpedition, claimPatrol, expeditionOf, expeditionReadyCount,
   expeditionReward, expeditionSlots, expeditionZoneUnlocked, forgeGear, forgeGroups, patrolCost, patrolReward,
   patrolUsedToday, petExpeditionMult, recallExpedition, startExpedition, type ExpeditionReward,
   type ArtifactKey, type ClassKey, type GameEvent, type Item, type Monster, type Save, type Skill, type SlotKey,
   type StatKey,
 } from "./game";
 import bgReef from "./assets/bg-reef.webp";
-import festivalBanner from "./assets/festival-newyear.webp"; // v2.5.4 跨年活动宣传横幅（公告弹窗+活动入口/面板共用）
+import expansionBanner from "./assets/expansion-kuahai.webp"; // v2.7.0 资料片《跨海迎新》主视觉：鲸鱼娘举金色扫荡券+龙宫迎客（公告/横幅入口/活动区共用）
 import heroWarrior from "./assets/hero-warrior.webp";
 import heroMage from "./assets/hero-mage.webp";
 import heroArcher from "./assets/hero-archer.webp";
@@ -1322,6 +1322,11 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       save.silk = (save.silk || 0) + 4;
       save.tide = (save.tide || 0) + 5; // v2.1.0 裂缝通关潮晶+5
       addLog(b, `伙伴碎片+2（现有 ${fmtNum(save.petShards)}）霓裳碎片+4（现有 ${fmtNum(save.silk)}，衣橱兑换皮肤）潮晶+5（现有 ${fmtNum(save.tide)}，兑换归墟神器/新时装）`);
+      // v2.7.0 裂缝通关 20% 掉龙宫扫荡券
+      if (Math.random() < SWEEP.riftDropChance) {
+        save.sweepTickets = (save.sweepTickets || 0) + 1;
+        addLog(b, `🧹 秘境掉落龙宫扫荡券 ×1（现有 ${fmtNum(save.sweepTickets)} 张）`);
+      }
       artifactDrop(save, b, 0.1, 1); // 裂缝通关 10% 专武，否则碎片+1
     } else if (inDungeon) {
       // 龙宫五连战：不推进关卡；战间回复 30%，通关发大奖
@@ -1329,6 +1334,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         b.dungeonIdx = -1;
         save.dungeon.clears++;
         dailyProg(save, "dungeon");
+        festivalDungeonProg(save, localDateStr()); // v2.7.0 龙宫闹春里程碑计数（手动+扫荡）
         save.pearls = (save.pearls || 0) + DUNGEON.clearPearls;
         save.stones += DUNGEON.clearStones;
         b.banner = "🎉 龙宫通关！";
@@ -1342,6 +1348,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
         save.silk = (save.silk || 0) + 5;
         save.tide = (save.tide || 0) + 6; // v2.1.0 龙宫通关潮晶+6
         addLog(b, `伙伴碎片+3（现有 ${fmtNum(save.petShards)}）霓裳碎片+5（现有 ${fmtNum(save.silk)}，衣橱兑换皮肤）潮晶+6（现有 ${fmtNum(save.tide)}，本面板兑换归墟神器）`);
+        // v2.7.0 手动通关龙宫 25% 掉扫荡券（扫荡券常驻来源之一）
+        if (Math.random() < SWEEP.manualDropChance) {
+          save.sweepTickets = (save.sweepTickets || 0) + 1;
+          addLog(b, `🧹 龙宫掉落扫荡券 ×1（现有 ${fmtNum(save.sweepTickets)} 张，龙宫面板可扫荡）`);
+          setEnhMsg(`🎉 龙宫通关！还掉落🧹扫荡券×1（现有 ${fmtNum(save.sweepTickets)} 张）：下次不想手动打，在龙宫面板用扫荡券一键领整套通关奖励`);
+          setEnhKind("ok");
+        }
         artifactDrop(save, b, 0.2, 2); // 龙宫通关 20% 专武，否则碎片+2
       } else {
         b.dungeonIdx = (m.dungeonIdx ?? 0) + 1;
@@ -2014,6 +2027,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   // 属性面板共用同一 tickets 值，主循环每 100ms 重渲染，掉落/消耗后上下实时同步
   save.tickets = Math.max(0, Math.floor(save.tickets || 0));
   const tickets = save.tickets;
+  // v2.7.0 龙宫扫荡券单一数据源（同挑战券口径）：顶部/龙宫面板/属性面板共用
+  save.sweepTickets = Math.max(0, Math.floor(save.sweepTickets || 0));
+  const sweepTickets = save.sweepTickets;
   const claimable = ACHIEVEMENTS.filter((a) => !save.claimed.includes(a.id) && a.check(save));
   const pet = activePet(save);
   const todayQuests = dailyQuestsFor(save, localDateStr()); // 当日锁定，不中途换题（v1.8.8）
@@ -2667,9 +2683,31 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
   const claimFestivalLoginReward = () => {
     const r = claimFestivalLogin(save, localDateStr());
     if (r) {
-      setPanelMsg(`🧧 跨海迎新登录礼：珍珠+${r.pearls}（现有 ${fmtNum(save.pearls)}）伙伴碎片+${r.petShards}（现有 ${fmtNum(save.petShards)}），活动期间每天可领一次`);
-      addLog(b, `跨海迎新登录礼：珍珠+${r.pearls} 伙伴碎片+${r.petShards}`);
+      setPanelMsg(`🧧 跨海迎新登录礼：珍珠+${r.pearls}（现有 ${fmtNum(save.pearls)}）伙伴碎片+${r.petShards}（现有 ${fmtNum(save.petShards)}）🧹龙宫扫荡券+${r.sweep}（现有 ${fmtNum(save.sweepTickets ?? 0)} 张，龙宫面板扫荡），活动期间每天可领一次`);
+      addLog(b, `跨海迎新登录礼：珍珠+${r.pearls} 伙伴碎片+${r.petShards} 扫荡券+${r.sweep}`);
       playSound("loot", save.sound);
+    }
+    persist(true);
+    bump();
+  };
+  // v2.7.0 资料片礼包（只领一次）+龙宫闹春里程碑领取
+  const claimFestivalGiftReward = () => {
+    const r = claimFestivalGift(save, localDateStr());
+    if (r) {
+      setPanelMsg(`🎁 资料片《跨海迎新》礼包：🧹龙宫扫荡券+${r.sweep}（现有 ${fmtNum(save.sweepTickets ?? 0)} 张）珍珠+${r.pearls}（现有 ${fmtNum(save.pearls)}）伙伴碎片+${r.petShards}（现有 ${fmtNum(save.petShards)}）。手动通关过龙宫就能在龙宫面板用扫荡券一键领整套通关奖励`);
+      addLog(b, `资料片礼包：扫荡券+${r.sweep} 珍珠+${r.pearls} 伙伴碎片+${r.petShards}`);
+      playSound("levelup", save.sound);
+    }
+    persist(true);
+    bump();
+  };
+  const claimFestivalMilestoneReward = (milestoneId: string) => {
+    const m = FESTIVAL_MILESTONES.find((x) => x.id === milestoneId);
+    const r = claimFestivalMilestone(save, milestoneId, localDateStr());
+    if (r && m) {
+      setPanelMsg(`🐉 龙宫闹春里程碑【活动期间通关龙宫 ${m.need} 次】达成：珍珠+${r.pearls}（现有 ${fmtNum(save.pearls)}）🧹扫荡券+${r.sweep}（现有 ${fmtNum(save.sweepTickets ?? 0)} 张）${r.tide ? ` 🌊潮晶+${r.tide}（现有 ${fmtNum(save.tide)}）` : ""}${r.silk ? ` 👗霓裳碎片+${r.silk}（现有 ${fmtNum(save.silk)}）` : ""}`);
+      addLog(b, `龙宫闹春里程碑${m.need}次：珍珠+${r.pearls} 扫荡券+${r.sweep}${r.tide ? ` 潮晶+${r.tide}` : ""}${r.silk ? ` 霓裳+${r.silk}` : ""}`);
+      playSound("levelup", save.sound);
     }
     persist(true);
     bump();
@@ -2893,6 +2931,89 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     persist(true);
     bump();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // v2.7.0 龙宫扫荡：1 张扫荡券一键领整套通关奖励（可连扫 5 次），
+  // 不耗每日次数/挑战券，计入通关数/悬赏/活动里程碑；装备按自动
+  // 出售设置处理、其余入包（满包分解最差件腾位，神器永不自动卖）
+  const doSweep = (times: number) => {
+    const deny = (msg: string) => {
+      addLog(b, msg); setPanelMsg(msg); setEnhMsg(msg); setEnhKind("warn"); bump();
+    };
+    if (b.dungeonIdx >= 0 || b.mons) {
+      deny("🧹 正在小队战中，先打完这一场或点舞台右上角「🏳️ 撤退」回海面，再扫荡龙宫"); return;
+    }
+    if (b.demonLayer >= 1) {
+      deny(`👹 无尽魔域第 ${b.demonLayer} 层冲层中，不能扫荡龙宫；打不过点舞台右上角「🏳️ 撤退」结束冲层`); return;
+    }
+    if (!sweepUnlocked(save)) {
+      deny(`🧹 先手动通关龙宫 1 次解锁扫荡（当前已通关 ${fmtNum(save.dungeon.clears)} 次）：点「进入龙宫挑战」打过五波，之后就能用扫荡券一键领奖励`); return;
+    }
+    const n = Math.min(times, Math.max(0, Math.floor(save.sweepTickets || 0)));
+    if (n <= 0) {
+      deny(`🧹 没有扫荡券了：活动登录礼/资料片礼包/龙宫闹春里程碑、手动通关龙宫 25% 掉、裂缝通关 20% 掉，或在本面板 ${SWEEP.buyPearls} 珍珠购买`); return;
+    }
+    let pearls = 0, stones = 0, petShards = 0, silk = 0, tide = 0, gold = 0, exp = 0, ups = 0;
+    let soldCount = 0, soldGold = 0, artifactShards = 0, roomNotes = "";
+    const kept: Item[] = [];
+    const artifacts: Item[] = [];
+    for (let i = 0; i < n; i++) {
+      const r = sweepDungeon(save);
+      if (!r) break;
+      dailyProg(save, "dungeon"); // 悬赏龙宫进度（日/周）与手动通关同口径
+      festivalDungeonProg(save, localDateStr()); // 龙宫闹春里程碑
+      pearls += r.pearls; stones += r.stones; petShards += r.petShards;
+      silk += r.silk; tide += r.tide; gold += r.gold; exp += r.exp; ups += r.ups;
+      artifactShards += r.artifactShards;
+      for (const item of r.items) {
+        if (item.rarity === 4) save.counters.legendFound++;
+        if (shouldAutoSell(save, item)) {
+          const price = sellPrice(item, save);
+          save.gold += price;
+          save.counters.goldEarned += price;
+          soldCount++; soldGold += price;
+        } else {
+          roomNotes += makeBagRoom(save);
+          save.bag = [item, ...save.bag];
+          kept.push(item);
+        }
+      }
+      if (r.artifact) {
+        roomNotes += makeBagRoom(save);
+        save.bag = [r.artifact, ...save.bag];
+        artifacts.push(r.artifact);
+      }
+    }
+    if (ups > 0) b.heroHp = totalStats(save).hp;
+    b.banner = `🧹 龙宫扫荡×${n} 完成！`;
+    b.bannerUntil = Date.now() + 2400;
+    const best = kept.length
+      ? kept.reduce((a, i) => (gearScore(i) > gearScore(a) ? i : a)) : null;
+    const gearNote = kept.length
+      ? `装备 ${kept.length} 件入包${best ? `（最好 ${RARITIES[best.rarity]?.name}·${best.name} Lv${best.lv} 战力${fmtNum(gearScore(best))}）` : ""}`
+      : "装备全部自动出售";
+    const msg = `🧹 龙宫扫荡×${n} 完成（扫荡券剩 ${fmtNum(save.sweepTickets ?? 0)} 张，累计通关 ${fmtNum(save.dungeon.clears)} 次）：珍珠+${pearls}（现有 ${fmtNum(save.pearls)}）💎强化石+${fmtNum(stones)} 🐾伙伴碎片+${petShards} 👗霓裳碎片+${silk} 🌊潮晶+${tide} 🪙+${fmtNum(gold)} 经验+${fmtNum(exp)}${ups ? `，升到 Lv.${save.lv}` : ""}；${gearNote}${soldCount ? `，自动出售 ${soldCount} 件🪙+${fmtNum(soldGold)}` : ""}${artifacts.length ? `；🔥专武「${artifacts.map((a) => a.name).join("、")}」掉落入包` : ""}${artifactShards ? `；专武碎片+${artifactShards}（现有 ${fmtNum(save.shards)}/10）` : ""}${roomNotes}`;
+    setPanelMsg(msg);
+    setEnhSlot(null);
+    setEnhMsg(msg);
+    setEnhKind("ok");
+    addLog(b, `🧹 龙宫扫荡×${n}：珍珠+${pearls} 强化石+${fmtNum(stones)} 装备入包${kept.length}件${artifacts.length ? ` 专武「${artifacts.map((a) => a.name).join("、")}」` : ""}`);
+    playSound("levelup", save.sound);
+    persist(true);
+    bump();
+  };
+  const buySweep = (count: number) => {
+    const r = buySweepTickets(save, count);
+    if (!r) {
+      setPanelMsg(`🧹 珍珠不足：扫荡券 ${SWEEP.buyPearls} 珍珠/张，买 ${count} 张需 ${SWEEP.buyPearls * count} 珍珠（现有 ${fmtNum(save.pearls)}）。扫荡一次珍珠回 25，净耗珍珠换强化石/霓裳/潮晶/装备；珍珠来源：悬赏/龙宫/裂缝/魔域/签到/活动`);
+      bump();
+      return;
+    }
+    setPanelMsg(`🧹 购买扫荡券×${r.count}（珍珠-${r.cost}，现有珍珠 ${fmtNum(save.pearls)}，扫荡券共 ${fmtNum(save.sweepTickets ?? 0)} 张）`);
+    addLog(b, `🧹 珍珠-${r.cost} 购买龙宫扫荡券×${r.count}（现有 ${fmtNum(save.sweepTickets ?? 0)} 张）`);
+    playSound("coin", save.sound);
+    persist(true);
+    bump();
   };
 
   const enterTrial = () => {
@@ -3583,22 +3704,22 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
 
         {/* v2.5.4 跨年活动横幅入口：预告日+活动期主界面顶部常显（吸取
             图鉴/锁关找不到的教训，入口不藏），点开直达悬赏页活动区；
-            1月3日后自动隐藏。可领时红色角标提醒。 */}
+            1月7日后自动隐藏。可领时红色角标提醒。 */}
         {festShow && (
           <button type="button" onClick={openFestival}
             aria-label={festOn
-              ? `跨年活动跨海迎新 第${festivalDayIndex(festToday)}天 剩余${festCountdown}${festClaimable ? ` ${festClaimable}件可领` : ""} 点击查看`
-              : `跨年活动跨海迎新 12月31日开启 还剩${festCountdown} 点击预览`}
+              ? `资料片跨海迎新 第${festivalDayIndex(festToday)}天 剩余${festCountdown}${festClaimable ? ` ${festClaimable}件可领` : ""} 点击查看`
+              : `资料片跨海迎新 12月31日开启 还剩${festCountdown} 点击预览`}
             className="relative mt-3 block w-full overflow-hidden rounded-3xl text-left shadow-lg active:scale-[.99]">
-            <img src={festivalBanner} alt="跨海迎新活动宣传图：鲸鱼娘与伙伴们在挂满红灯笼的龙宫前迎新年"
+            <img src={expansionBanner} alt="资料片《跨海迎新》宣传图：鲸鱼娘举着金色龙宫扫荡券，伙伴们抱着礼物，龙宫大门敞开白龙迎客"
               className="h-24 w-full object-cover object-[center_32%] sm:h-28" />
             <span className="absolute inset-0 bg-gradient-to-r from-[rgba(120,10,20,.55)] via-transparent to-transparent" aria-hidden="true" />
             <span className="absolute inset-y-0 left-0 flex flex-col justify-center px-4 text-white [text-shadow:0_1px_6px_rgba(0,0,0,.65)]">
-              <span className="text-lg font-black leading-tight">🎆 跨海迎新</span>
+              <span className="text-lg font-black leading-tight">🎆 资料片《跨海迎新》</span>
               <span className="text-xs font-bold">
                 {festOn
-                  ? `12月31日-1月3日 · 第${festivalDayIndex(festToday)}天 · 每日3目标+登录礼 · 剩${festCountdown}`
-                  : `12月31日-1月3日 · 每日3目标+登录礼 · ${festCountdown}后开启`}
+                  ? `12月31日-1月7日 · 第${festivalDayIndex(festToday)}天 · 龙宫扫荡券+每日目标登录礼 · 剩${festCountdown}`
+                  : `12月31日-1月7日 · 龙宫扫荡券+每日目标登录礼 · ${festCountdown}后开启`}
               </span>
             </span>
             {festClaimable > 0 && (
@@ -3739,7 +3860,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                           : "龙宫今日次数已用完且没有挑战券"}
                   onClick={enterDungeon}
                   className={`rounded-full px-2.5 text-[13px] font-black text-white active:scale-95 ${dungeon.left > 0 || tickets > 0 ? "border-2 border-[#ffd23e] bg-[#c2410c] shadow-[0_0_10px_rgba(255,122,69,.65)]" : "bg-black/45"}`}>
-                  🎫 龙宫券×{fmtNum(tickets)}{dungeon.left > 0 ? ` · 剩${dungeon.left}次` : ""}
+                  🎫 龙宫券×{fmtNum(tickets)}{dungeon.left > 0 ? ` · 剩${dungeon.left}次` : ""}{sweepTickets > 0 ? ` · 🧹扫荡×${fmtNum(sweepTickets)}` : ""}
                 </button>
                 <button type="button"
                   aria-label={`打开海洋生物图鉴 已点亮${dexCount(save)}/${SPECIES_KEYS.length}`}
@@ -4754,20 +4875,22 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             {/* v2.5.4 跨年活动区：悬赏页最上方，横幅入口点开滚动定位到这里 */}
             {festShow && (
               <div ref={festivalRef} className="jy-scroll-anchor mt-3 overflow-hidden rounded-2xl ring-2 ring-[#ff4757]/60">
-                <img src={festivalBanner} alt="跨海迎新活动宣传图：鲸鱼娘与伙伴们在挂满红灯笼的龙宫前迎新年"
+                <img src={expansionBanner} alt="资料片《跨海迎新》宣传图：鲸鱼娘举着金色龙宫扫荡券，伙伴们抱着礼物，龙宫大门敞开白龙迎客"
                   className="w-full object-cover" />
                 <div className="bg-[rgba(255,71,87,.07)] p-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h4 className="font-black text-[#d63031]">🎆 跨海迎新 · 跨年活动</h4>
+                    <h4 className="font-black text-[#d63031]">🎆 资料片《跨海迎新》· 龙宫闹春</h4>
                     <span className="text-xs font-bold text-[var(--dim)]">
                       {festOn
-                        ? `12月31日-1月3日 · 第${festivalDayIndex(festToday)}/4天 · 活动剩${festCountdown}`
+                        ? `12月31日-1月7日 · 第${festivalDayIndex(festToday)}/8天 · 活动剩${festCountdown}`
                         : `12月31日 0点开启 · 还剩${festCountdown} · 先看好目标`}
                     </span>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
-                    每天 3 个迎新目标+登录礼，进度与悬赏同时累计（免打扰跳过的奇遇也计深海烟火）。
-                    4 天全勤珍珠约 152、伙伴碎片约 40；任意 1 天 3 目标全完成解锁纪念成就【跨海迎新】。
+                    资料片活动延长到 1 月 7 日共 8 天：每天 3 个迎新目标+登录礼（登录礼含🧹龙宫扫荡券+1），
+                    进度与悬赏同时累计（免打扰跳过的奇遇也计深海烟火）。活动期间龙宫每日次数+2（3→5），
+                    通关龙宫（手动+扫荡）累计 5/15/30 次领龙宫闹春大奖。8 天全勤珍珠约 304、伙伴碎片约 80、扫荡券约 17；
+                    任意 1 天 3 目标全完成解锁纪念成就【跨海迎新】。里程碑请在活动结束前领取。
                     {(save.festival?.fullDays ?? 0) > 0 ? `已全勤 ${save.festival?.fullDays} 天🎆` : ""}
                   </p>
                   {(() => {
@@ -4781,7 +4904,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                             <div className="font-bold">{loginClaimed ? "✅ " : "🧧 "}每日登录礼
                               <span className="ml-2 text-sm font-semibold text-[var(--dim)]">{festOn ? (loginClaimed ? "今日已领" : "今日可领") : "12月31日开启"}</span>
                             </div>
-                            <div className="text-xs text-[var(--dim)]">活动期间每天进游戏领一次 · 珍珠+{FESTIVAL.loginPearls} 🐾伙伴碎片+{FESTIVAL.loginPetShards}</div>
+                            <div className="text-xs text-[var(--dim)]">活动期间每天进游戏领一次 · 珍珠+{FESTIVAL.loginPearls} 🐾伙伴碎片+{FESTIVAL.loginPetShards} 🧹龙宫扫荡券+{FESTIVAL.loginSweep}</div>
                           </div>
                           <button type="button" aria-label={loginClaimed ? "跨海迎新登录礼今日已领取" : "领取跨海迎新登录礼"}
                             disabled={!festOn || loginClaimed} onClick={claimFestivalLoginReward}
@@ -4789,6 +4912,49 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                             {loginClaimed ? "已领取" : festOn ? "领取" : "未开启"}
                           </button>
                         </div>
+                        {(() => {
+                          const giftClaimed = !!fest?.giftClaimed;
+                          return (
+                            <div className={`flex items-center gap-3 rounded-2xl bg-[rgba(242,185,60,.16)] p-3 ring-1 ring-[#f2b93c]/60 ${giftClaimed ? "opacity-55" : ""}`}>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold">{giftClaimed ? "✅ " : "🎁 "}资料片礼包
+                                  <span className="ml-2 text-sm font-semibold text-[var(--dim)]">{festOn ? (giftClaimed ? "已领取" : "可领取 · 只领一次") : "12月31日开启"}</span>
+                                </div>
+                                <div className="text-xs text-[var(--dim)]">🧹龙宫扫荡券+{FESTIVAL.giftSweep} 珍珠+{FESTIVAL.giftPearls} 🐾伙伴碎片+{FESTIVAL.giftPetShards} · 扫荡券在龙宫面板一键领整套通关奖励</div>
+                              </div>
+                              <button type="button" aria-label={giftClaimed ? "资料片礼包已领取" : "领取资料片礼包 扫荡券2珍珠18伙伴碎片6"}
+                                disabled={!festOn || giftClaimed} onClick={claimFestivalGiftReward}
+                                className="shrink-0 rounded-full bg-[#f2b93c] px-4 py-1.5 font-black text-[#7a4d00] disabled:opacity-40">
+                                {giftClaimed ? "已领取" : festOn ? "领取" : "未开启"}
+                              </button>
+                            </div>
+                          );
+                        })()}
+                        {FESTIVAL_MILESTONES.map((m) => {
+                          const prog = fest?.dungeonClears ?? 0;
+                          const claimed = !!fest?.milestoneClaimed?.[m.id];
+                          const done = festOn && prog >= m.need;
+                          return (
+                            <div key={m.id} className={`flex items-center gap-3 rounded-2xl bg-[var(--surface)] p-3 ${claimed ? "opacity-55" : ""}`}>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold">{claimed ? "✅ " : done ? "🎁 " : "🐉 "}龙宫闹春 · 通关龙宫 {m.need} 次
+                                  <span className="ml-2 text-sm font-semibold text-[var(--dim)]">{Math.min(prog, m.need)}/{m.need}</span>
+                                </div>
+                                <div className="text-xs text-[var(--dim)]">
+                                  活动期间手动+扫荡通关累计 · 奖励 珍珠+{m.pearls} 🧹扫荡券+{m.sweep}{m.tide ? ` 🌊潮晶+${m.tide}` : ""}{m.silk ? ` 👗霓裳碎片+${m.silk}` : ""}
+                                </div>
+                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--border)]" aria-hidden="true">
+                                  <div className="h-full bg-[#f2b93c] transition-all" style={{ width: `${Math.min(100, (prog / m.need) * 100)}%` }} />
+                                </div>
+                              </div>
+                              <button type="button" aria-label={`领取龙宫闹春里程碑通关${m.need}次 ${Math.min(prog, m.need)}/${m.need}`}
+                                disabled={!done || claimed} onClick={() => claimFestivalMilestoneReward(m.id)}
+                                className="shrink-0 rounded-full bg-[#ff7a45] px-4 py-1.5 font-bold text-white disabled:opacity-40">
+                                {claimed ? "已领取" : done ? "领取" : festOn ? "进行中" : "未开启"}
+                              </button>
+                            </div>
+                          );
+                        })}
                         {FESTIVAL_GOALS.map((g) => {
                           const prog = fest ? Math.min(g.need, fest.prog[g.id] ?? 0) : 0;
                           const claimed = !!fest?.claimed[g.id];
@@ -4951,8 +5117,8 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
           <section aria-label="龙宫副本面板" className="mt-3 rounded-2xl bg-[var(--surface)] p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-black">🐉 神魔岛·龙宫副本</h3>
-              <span aria-label={`今日剩余${dungeon.left}次 挑战券${fmtNum(tickets)}张 已通关${fmtNum(dungeon.clears)}次`} className="text-sm font-bold text-[#c98a1b]">
-                今日剩余 {dungeon.left}/{DUNGEON.attemptsPerDay} 次 · 🎫挑战券 {fmtNum(tickets)} 张 · 已通关 {fmtNum(dungeon.clears)} 次
+              <span aria-label={`今日剩余${dungeon.left}次 挑战券${fmtNum(tickets)}张 扫荡券${fmtNum(sweepTickets)}张 已通关${fmtNum(dungeon.clears)}次`} className="text-sm font-bold text-[#c98a1b]">
+                今日剩余 {dungeon.left}/{DUNGEON.attemptsPerDay + (festOn ? FESTIVAL.dungeonBonus : 0)} 次{festOn ? "（活动+2）" : ""} · 🎫挑战券 {fmtNum(tickets)} 张 · 🧹扫荡券 {fmtNum(sweepTickets)} 张 · 已通关 {fmtNum(dungeon.clears)} 次
               </span>
             </div>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--dim)]">
@@ -4967,6 +5133,43 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
             {panelMsg && (
               <p aria-label="龙宫提示" className="jy-sticky-tip sticky z-10 mt-2 rounded-2xl border-[1.5px] border-[#43d17c] bg-[var(--surface)] px-3 py-2 text-[13px] font-semibold shadow-md">{panelMsg}</p>
             )}
+            {/* v2.7.0 龙宫扫荡券：手动通关1次解锁，1张一键领整套通关奖励 */}
+            <div className="mt-3 rounded-2xl bg-[rgba(242,185,60,.14)] p-3 ring-1 ring-[#f2b93c]/60">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <b className="text-sm">🧹 龙宫扫荡券 ×{fmtNum(sweepTickets)}</b>
+                <span className="text-xs font-bold text-[var(--dim)]">
+                  {sweepUnlocked(save) ? `已扫荡 ${fmtNum(save.counters.sweepCount ?? 0)} 次` : "手动通关龙宫 1 次后解锁扫荡"}
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+                1 张扫荡券一键领整套龙宫通关奖励：珍珠+{DUNGEON.clearPearls + SWEEP.wavePearls} 💎强化石+{DUNGEON.clearStones}
+                🐾伙伴碎片+3 👗霓裳碎片+5 🌊潮晶+6、五波必掉装备 5 件、20% 掉专武（否则碎片+2），
+                不耗每日次数/挑战券，计入通关数与悬赏进度。扫荡不点亮图鉴、不掉龙珠，想刷图鉴/龙珠请手动打。
+                扫荡券来源：资料片活动登录礼/礼包/龙宫闹春里程碑、手动通关龙宫 25% 掉、裂缝通关 20% 掉，或 {SWEEP.buyPearls} 珍珠购买。
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => doSweep(1)}
+                  aria-label={sweepUnlocked(save) ? `扫荡龙宫1次 消耗1张扫荡券 现有${fmtNum(sweepTickets)}张` : "扫荡龙宫 未解锁 先手动通关龙宫1次"}
+                  className={`rounded-full px-4 py-1.5 font-black ${sweepUnlocked(save) && sweepTickets >= 1 ? "bg-[#f2b93c] text-[#7a4d00]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                  🧹 扫荡 1 次
+                </button>
+                <button type="button" onClick={() => doSweep(5)}
+                  aria-label={`连扫龙宫5次 消耗5张扫荡券 现有${fmtNum(sweepTickets)}张`}
+                  className={`rounded-full px-4 py-1.5 font-black ${sweepUnlocked(save) && sweepTickets >= 5 ? "bg-[#ff7a45] text-white" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                  🧹 连扫 ×5
+                </button>
+                <button type="button" onClick={() => buySweep(1)}
+                  aria-label={`购买扫荡券1张 需${SWEEP.buyPearls}珍珠 现有珍珠${fmtNum(save.pearls)}`}
+                  className={`rounded-full px-4 py-1.5 font-bold ${save.pearls >= SWEEP.buyPearls ? "bg-[var(--surface)] text-[#c98a1b] ring-1 ring-[#f2b93c]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                  买 1 张 · {SWEEP.buyPearls}珍珠
+                </button>
+                <button type="button" onClick={() => buySweep(5)}
+                  aria-label={`购买扫荡券5张 需${SWEEP.buyPearls * 5}珍珠 现有珍珠${fmtNum(save.pearls)}`}
+                  className={`rounded-full px-4 py-1.5 font-bold ${save.pearls >= SWEEP.buyPearls * 5 ? "bg-[var(--surface)] text-[#c98a1b] ring-1 ring-[#f2b93c]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                  买 5 张 · {SWEEP.buyPearls * 5}珍珠
+                </button>
+              </div>
+            </div>
             <div className="mt-3 space-y-1.5">
               {dungeonWavesDisplay.map((wave, i) => (
                 <div key={i}
@@ -5823,6 +6026,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 <dd className="text-right font-bold tabular-nums">🎫 {fmtNum(tickets)} 张</dd>
               </div>
               <div className="flex justify-between gap-3">
+                <dt className="shrink-0 text-[var(--dim)]">龙宫扫荡券</dt>
+                <dd className="text-right font-bold tabular-nums">🧹 {fmtNum(sweepTickets)} 张 · 已扫荡 {fmtNum(save.counters.sweepCount ?? 0)} 次</dd>
+              </div>
+              <div className="flex justify-between gap-3">
                 <dt className="shrink-0 text-[var(--dim)]">装备总战力</dt>
                 <dd className="text-right font-bold tabular-nums">{fmtNum(SLOT_KEYS.reduce((sum, s) => sum + gearScore(save.gear[s]), 0))}</dd>
               </div>
@@ -5850,7 +6057,7 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 二次转职：{job2 ? `【${job2.name}】` : save.lv >= JOB2_LV ? "可二次转职（见天赋面板）" : `${JOB2_LV}级二次转职（还差${JOB2_LV - save.lv}级）`}
               </div>
               {job2 && <p className="mt-0.5 text-[var(--dim)]">二转被动：{job2.desc}（天赋面板可花 {JOB2_RESET_PEARLS} 珍珠重置重选）</p>}
-              <p className="mt-1 text-[var(--dim)]">龙宫副本：已通关 {fmtNum(dungeon.clears)} 次 · 今日剩余 {dungeon.left} 次 · 🎫挑战券 {fmtNum(tickets)} 张</p>
+              <p className="mt-1 text-[var(--dim)]">龙宫副本：已通关 {fmtNum(dungeon.clears)} 次 · 今日剩余 {dungeon.left} 次 · 🎫挑战券 {fmtNum(tickets)} 张 · 🧹扫荡券 {fmtNum(sweepTickets)} 张（手动通关1次后解锁扫荡，1张一键领整套通关奖励；来源活动/手动通关25%掉/裂缝20%掉/30珍珠购买）</p>
               <p className="mt-1 text-[var(--dim)]">异次元海域：10 关后推关胜利 3% 刷空间裂缝，秘境数码怪兽 1-4 只，通关大奖、死了掉一关</p>
               <p className="mt-1 text-[var(--dim)]">双神器：龙宫/裂缝通关掉职业专武或碎片（10 碎片兑换）；奇遇三线索集齐参加定海神针试炼，通关必得隐藏神器（神器可在背包手动卖/分解、自动出售不碰，误卖可再次试炼重新获得；重复专武可在背包一键卖/分解清理，背包上限 100 件）。怪物暴走：精英/Boss/小队每18秒预警1秒后10倍伤害，穿戴定海神针后手动点主动按钮群体晕眩3秒打断（冷却30秒）</p>
               <p className="mt-1 text-[var(--dim)]">归墟潮汐（v2.1.0）：8 种归墟异兽混入六海域/龙宫/深渊/魔域，图鉴每种攻速+0.75%；杀异兽掉归墟潮晶，龙宫面板兑换 4 件非武器神器（潮冠/鲸铠/潮靴/潮心，2件共鸣攻命+5%、4件技能+10%暴伤+20%），衣橱新增 4 套新装（星潮歌姬/鲸落守望/归墟祭司/混沌轮回，霓裳+潮晶双币）</p>
@@ -6000,27 +6207,33 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       {(noticeOpen || (noticeUnread && !!save.cls)) && !pendingLoot && !pendingEvent && !pendingRift && !story && !offline && !showJobModal && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 p-4 pb-safe sm:items-center">
           <div className="jy-pop max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-[var(--surface)] text-[var(--text)] shadow-2xl" role="dialog" aria-label="游戏公告">
-            <img src={festivalBanner} alt="跨海迎新活动宣传图：鲸鱼娘与伙伴们在挂满红灯笼的龙宫前迎新年"
+            <img src={expansionBanner} alt="资料片《跨海迎新》宣传图：鲸鱼娘举着金色龙宫扫荡券，伙伴们抱着礼物，龙宫大门敞开白龙迎客"
               className="w-full rounded-t-3xl object-cover" />
             <div className="p-5 pt-4">
-              <h2 className="text-center text-lg font-black">📢《鲸语》v{VERSION}《{EDITION}》更新公告</h2>
+              <h2 className="text-center text-lg font-black">📢《鲸语》v{VERSION} 资料片《{EDITION}》开启！</h2>
               <div className="mt-3 space-y-3 text-sm leading-relaxed">
                 <div>
-                  <p className="font-black text-[#0b6fa4]">🧭 新玩法《潮汐远征》：借鉴同类放置游戏的好玩法</p>
+                  <p className="font-black text-[#c98a1b]">🧹 新系统《龙宫扫荡券》：龙宫一键扫荡</p>
                   <ul className="mt-0.5 list-disc space-y-1 pl-5 text-[var(--dim)]">
-                    <li><b>伙伴远征</b>（伙伴页下方）：闲置伙伴派往六海域 1/4/8 小时，离线照常走表。浅滩金币经验、珊瑚林珍珠、沉船强化石、深渊伙伴碎片、熔岩潮晶、圣殿霓裳碎片；伙伴越强倍率越高。</li>
-                    <li><b>装备熔炼</b>（背包页）：3 件同部位同品质熔炼成 1 件高一品质，自动消耗战力最低 3 件，锁定/神器/传说不参与；重复装备多一条升品路。</li>
-                    <li><b>快速巡海</b>（悬赏页）：每日第 1 次免费即领 2 小时收益，之后珍珠 5/10/20/40 续购，每天上限 5 次。</li>
-                    <li><b>轮回平衡</b>：倍速模拟轮回 15 档全程无卡关墙；经验倍率与金币分离（每档经验×1.28、金币仍×1.5），高档轮回不再瞬间满级，仙阶保留过程感。</li>
+                    <li>手动通关龙宫 1 次后解锁：1 张扫荡券在龙宫面板一键领整套通关奖励（珍珠+25、强化石+80、伙伴碎片+3、霓裳碎片+5、潮晶+6、五波装备 5 件、20% 专武否则碎片+2），不耗每日次数/挑战券，还能连扫 ×5。</li>
+                    <li>扫荡券来源：资料片活动登录礼每天+1、资料片礼包+2、龙宫闹春里程碑、手动通关龙宫 25% 掉、裂缝通关 20% 掉，也可 30 珍珠购买。</li>
+                    <li>扫荡不点亮图鉴、不掉龙珠——想刷图鉴龙珠还是手动打龙宫，两种打法各有收获。</li>
                   </ul>
                 </div>
                 <div>
-                  <p className="font-black text-[#d63031]">🎆 跨年活动《跨海迎新》（12月31日-1月3日）</p>
+                  <p className="font-black text-[#d63031]">🎆 资料片活动《跨海迎新·龙宫闹春》（12月31日-1月7日，共8天）</p>
+                  <ul className="mt-0.5 list-disc space-y-1 pl-5 text-[var(--dim)]">
+                    <li>活动延长到 1 月 7 日：每天 3 个迎新目标（击杀 88/精英Boss 3/奇遇 2）+登录礼（珍珠+8、伙伴碎片+4、扫荡券+1），8 天全勤珍珠约 304、碎片约 80、扫荡券约 17。</li>
+                    <li><b>资料片礼包</b>只领一次：扫荡券+2、珍珠+18、伙伴碎片+6，悬赏页活动区领取。</li>
+                    <li><b>龙宫闹春</b>：活动期间龙宫每日次数+2（3→5）；通关龙宫（手动+扫荡）累计 5/15/30 次领珍珠/扫荡券/潮晶/霓裳大奖，活动结束前记得领取。</li>
+                    <li>任意 1 天 3 目标全完成解锁纪念成就【跨海迎新】；主界面顶部资料片横幅点开直达活动区。</li>
+                  </ul>
+                </div>
+                <div>
+                  <p className="font-black text-[#0b6fa4]">🧭 上版回顾《潮汐远征》</p>
                   <p className="mt-0.5 text-[var(--dim)]">
-                    每天 3 个小目标：击杀 88 只怪物、击败 3 只精英/Boss、触发 2 次深海奇遇，
-                    每个目标珍珠+10、金币、强化石、伙伴碎片+2；每天进游戏再领登录礼珍珠+8、碎片+4。
-                    4 天全勤珍珠约 152、碎片约 40，任意 1 天全完成解锁纪念成就。
-                    主界面顶部横幅点开直达活动区，进度与悬赏同时累计。
+                    伙伴远征派遣（闲置伙伴派往六海域离线产出）、装备 3 合 1 熔炼、快速巡海（每日首免 2 小时收益）；
+                    轮回 15 档倍速模拟无卡关墙，经验倍率与金币分离高档不再瞬间满级。
                   </p>
                 </div>
                 <div>
@@ -6036,10 +6249,10 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
               </div>
               <div className="mt-5 space-y-2">
                 {festShow && (
-                  <button type="button" aria-label="去参加跨海迎新活动"
+                  <button type="button" aria-label="去参加资料片跨海迎新活动领礼包"
                     onClick={() => { closeNotice(); openFestival(); }}
                     className="w-full rounded-full bg-[#ff4757] py-2.5 text-sm font-black text-white active:scale-[.98]">
-                    🎆 去参加跨海迎新
+                    🎆 去参加资料片《跨海迎新》领礼包
                   </button>
                 )}
                 <button type="button" aria-label="知道了 关闭公告" onClick={closeNotice}

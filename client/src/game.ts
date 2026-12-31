@@ -1,3 +1,20 @@
+// 《鲸语》v2.7.0 资料片《跨海迎新》：主人要求「搞搞活动，龙宫扫荡券
+// 安排上，让玩家热闹起来」+把跨海迎新做成新资料片端给玩家。①龙宫
+// 扫荡券（常驻新系统）：手动通关龙宫 1 次后解锁，1 张扫荡券一键领
+// 整套龙宫通关奖励（珍珠25=通关15+五波10、强化石80、伙伴碎片3、
+// 霓裳碎片5、潮晶6、五波必掉装备5件、20%专武否则碎片+2、经验金币
+// 按五波结算），不耗每日次数/挑战券，计入通关数与悬赏龙宫进度；
+// 扫荡不点亮图鉴/不掉龙珠/不刷归墟击杀（手动打保留独有收益）。
+// 来源：活动登录礼/礼包/里程碑、手动通关龙宫 25% 掉、裂缝通关
+// 20% 掉、龙宫面板 30 珍珠购买（扫荡珍珠回 25，净耗珍珠换材料
+// 装备，防买扫循环刷珍珠）。②跨海迎新资料片活动延长：12-31 至
+// 1-07 共 8 天（原 4 天），每日登录礼加扫荡券+1，一次性资料片
+// 礼包（扫荡券2+珍珠18+伙伴碎片6），活动期间龙宫每日次数+2
+// （3→5，更新当天也补发），龙宫通关（手动+扫荡）累计里程碑
+// 5/15/30 次领珍珠/扫荡券/潮晶/霓裳大奖；新资料片主视觉横幅
+// （鲸鱼娘举金色扫荡券+龙宫迎客）公告弹窗/活动横幅/活动区可见。
+// 新增成就【龙宫扫荡】。存档新增 sweepTickets/counters.sweepCount/
+// festival 礼包里程碑字段/dungeon.bonus，老档默认空不重置，结构 v15。
 // 《鲸语》v2.6.0《潮汐远征》借鉴同类放置打宝 RPG 成熟玩法、
 // 与现有系统无缝融合（主人要求「借鉴类似游戏的好玩法，完美
 // 融合、一点不违和」）：①伙伴远征派遣（借鉴《剑与远征》悬赏
@@ -133,6 +150,7 @@ export interface Counters {
   expeditionClaims: number; // v2.6.0：伙伴远征累计领取（成就）
   forgeCount: number; // v2.6.0：装备熔炼累计次数（成就）
   patrolClaims: number; // v2.6.0：快速巡海累计次数（成就）
+  sweepCount: number; // v2.7.0：龙宫扫荡累计次数（成就）
 }
 /** 深海奇遇临时增益：按击杀数倒计时 */
 export interface Buff {
@@ -165,9 +183,10 @@ export interface Save {
   weekly: { week: string; prog: Record<string, number>; claimed: Record<string, number>; questIds?: string[] }; // v13：每周悬赏（week=本周周一日期，周一刷新，锁定本周3任务）
   mastery: number; // v13：天赋溢出精通层数（已解锁天赋全满后投入，每点攻/血/防+0.5% 技能+0.25%）
   signin: { last: string; streak: number }; // v6：七日签到（断签重置）
-  dungeon: { date: string; left: number; clears: number }; // v7：龙宫副本每日次数/通关数
+  dungeon: { date: string; left: number; clears: number; bonus?: string }; // v7：龙宫每日次数/通关数；bonus=v2.7.0 活动每日+2次数已发日期
   dex2: Record<string, number>; // v7：异次元数码图鉴，sprite -> 击杀数（>0 已点亮）
   tickets: number; // v7：龙宫挑战券（普通怪 1.5%/数码怪兽 15% 掉落，次数用完可用券进龙宫）
+  sweepTickets?: number; // v2.7.0：龙宫扫荡券（手动通关1次后解锁扫荡，1张一键领整套通关奖励）
   shards: number; // v8：专武碎片（龙宫/裂缝通关产出，10 个兑换本职业专武）
   needle: { clues: string[]; done: boolean }; // v8：定海神针奇遇线索（whale/altar/chest）与试炼通关
   dex3: Record<string, number>; // v8：神话龙图鉴（第三套），sprite -> 击杀数（>0 已点亮）
@@ -206,6 +225,9 @@ export interface Expedition {
 export interface FestivalSave {
   date: string; prog: Record<string, number>; claimed: Record<string, number>;
   loginClaimed: string[]; fullDays: number;
+  giftClaimed?: boolean; // v2.7.0 资料片礼包是否已领（扫荡券2+珍珠18+伙伴碎片6，只领一次）
+  dungeonClears?: number; // v2.7.0 活动期间龙宫通关累计（手动+扫荡，里程碑判定）
+  milestoneClaimed?: Record<string, number>; // v2.7.0 已领里程碑 id -> 1
 }
 export interface Monster {
   name: string; sprite: string; zone: string; filter: string;
@@ -299,8 +321,8 @@ export interface Monster {
 // 实力+运气）；首胜珍珠/潮晶+当档上限传说装备保底，失败无惩罚
 // 可重试。存档 v15 新增 finalWinTier（已战胜的最高档，老档未战胜）。
 // 含 v2.5.0《轮回装备》全部内容（VPM 未单独发 2.5.0，三处同发 2.5.1）。
-export const VERSION = "2.6.0";
-export const EDITION = "潮汐远征";
+export const VERSION = "2.7.0";
+export const EDITION = "跨海迎新";
 
 /** 怪物暴走（v2.0.15）：精英/Boss/小队战每 18 秒进入 1 秒预警，预警结束时
  *  所有存活怪物各造成 10 倍攻击伤害（必中、护盾可吸收）；预警内晕眩可打断。
@@ -1351,8 +1373,12 @@ export function claimWeekly(
 export const FESTIVAL = {
   name: "跨海迎新",
   previewDate: "2026-12-30",
-  days: ["2026-12-31", "2027-1-1", "2027-1-2", "2027-1-3"],
-  loginPearls: 8, loginPetShards: 4,
+  // v2.7.0 资料片延长：原 12-31 至 1-03 共 4 天，延长到 1-07 共 8 天
+  days: ["2026-12-31", "2027-1-1", "2027-1-2", "2027-1-3",
+    "2027-1-4", "2027-1-5", "2027-1-6", "2027-1-7"],
+  loginPearls: 8, loginPetShards: 4, loginSweep: 1, // v2.7.0 登录礼加扫荡券+1
+  giftSweep: 2, giftPearls: 18, giftPetShards: 6, // v2.7.0 资料片礼包（只领一次）
+  dungeonBonus: 2, // v2.7.0 活动期间龙宫每日次数+2（3→5）
 } as const;
 export interface FestivalGoal { id: string; name: string; desc: string; need: number }
 export const FESTIVAL_GOALS: FestivalGoal[] = [
@@ -1365,12 +1391,12 @@ export const festivalActive = (dateStr: string) =>
 /** 横幅入口可见：预告日（12-30）+活动 4 天，过期自动隐藏 */
 export const festivalVisible = (dateStr: string) =>
   dateStr === FESTIVAL.previewDate || festivalActive(dateStr);
-/** 活动第几天（1-4），非活动日为 0 */
+/** 活动第几天（1-8），非活动日为 0 */
 export const festivalDayIndex = (dateStr: string) =>
   (FESTIVAL.days as readonly string[]).indexOf(dateStr) + 1;
 /** 活动开始/结束的本地时间戳（倒计时用）：12-31 00:00 开、1-04 00:00 关 */
 export const festivalStartTime = () => new Date(2026, 11, 31).getTime();
-export const festivalEndTime = () => new Date(2027, 0, 4).getTime();
+export const festivalEndTime = () => new Date(2027, 0, 8).getTime(); // v2.7.0 延长到 1-07，1-08 00:00 关
 export function ensureFestival(save: Save, dateStr: string): FestivalSave {
   if (!save.festival || typeof save.festival !== "object") {
     save.festival = { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0 };
@@ -1415,21 +1441,67 @@ export function claimFestivalGoal(
 }
 export function claimFestivalLogin(
   save: Save, dateStr: string,
-): { pearls: number; petShards: number } | null {
+): { pearls: number; petShards: number; sweep: number } | null {
   if (!festivalActive(dateStr)) return null;
   const f = ensureFestival(save, dateStr);
   if (f.loginClaimed.includes(dateStr)) return null; // 按日期防重复领
   f.loginClaimed.push(dateStr);
   save.pearls = (save.pearls || 0) + FESTIVAL.loginPearls;
   save.petShards = (save.petShards || 0) + FESTIVAL.loginPetShards;
-  return { pearls: FESTIVAL.loginPearls, petShards: FESTIVAL.loginPetShards };
+  save.sweepTickets = (save.sweepTickets || 0) + FESTIVAL.loginSweep; // v2.7.0 登录礼扫荡券+1
+  return { pearls: FESTIVAL.loginPearls, petShards: FESTIVAL.loginPetShards, sweep: FESTIVAL.loginSweep };
+}
+/** 资料片礼包（v2.7.0）：活动期间只领一次，扫荡券2+珍珠18+伙伴碎片6，
+ *  更新当天已领过登录礼的玩家也不错过扫荡券开局 */
+export function claimFestivalGift(
+  save: Save, dateStr: string,
+): { pearls: number; petShards: number; sweep: number } | null {
+  if (!festivalActive(dateStr)) return null;
+  const f = ensureFestival(save, dateStr);
+  if (f.giftClaimed) return null;
+  f.giftClaimed = true;
+  save.pearls = (save.pearls || 0) + FESTIVAL.giftPearls;
+  save.petShards = (save.petShards || 0) + FESTIVAL.giftPetShards;
+  save.sweepTickets = (save.sweepTickets || 0) + FESTIVAL.giftSweep;
+  return { pearls: FESTIVAL.giftPearls, petShards: FESTIVAL.giftPetShards, sweep: FESTIVAL.giftSweep };
+}
+/** 龙宫闹春里程碑（v2.7.0）：活动期间龙宫通关（手动+扫荡）累计
+ *  5/15/30 次领大奖，活动结束前在活动区领取 */
+export const FESTIVAL_MILESTONES = [
+  { id: "dungeon5", need: 5, pearls: 20, sweep: 2, tide: 0, silk: 0 },
+  { id: "dungeon15", need: 15, pearls: 40, sweep: 2, tide: 10, silk: 0 },
+  { id: "dungeon30", need: 30, pearls: 80, sweep: 3, tide: 0, silk: 30 },
+] as const;
+/** 活动龙宫通关计数（手动通关与扫荡共用）：非活动日不计 */
+export function festivalDungeonProg(save: Save, dateStr: string) {
+  if (!festivalActive(dateStr)) return;
+  const f = ensureFestival(save, dateStr);
+  f.dungeonClears = (f.dungeonClears ?? 0) + 1;
+}
+export function claimFestivalMilestone(
+  save: Save, milestoneId: string, dateStr: string,
+): { pearls: number; sweep: number; tide: number; silk: number } | null {
+  if (!festivalActive(dateStr)) return null;
+  const m = FESTIVAL_MILESTONES.find((x) => x.id === milestoneId);
+  if (!m) return null;
+  const f = ensureFestival(save, dateStr);
+  if (f.milestoneClaimed?.[m.id] || (f.dungeonClears ?? 0) < m.need) return null;
+  f.milestoneClaimed = { ...(f.milestoneClaimed ?? {}), [m.id]: 1 };
+  save.pearls = (save.pearls || 0) + m.pearls;
+  save.sweepTickets = (save.sweepTickets || 0) + m.sweep;
+  save.tide = (save.tide || 0) + m.tide;
+  save.silk = (save.silk || 0) + m.silk;
+  return { pearls: m.pearls, sweep: m.sweep, tide: m.tide, silk: m.silk };
 }
 /** 今日可领件数（横幅角标/悬赏页签计数）：目标达成未领+登录礼未领 */
 export function festivalClaimable(save: Save, dateStr: string): number {
   if (!festivalActive(dateStr)) return 0;
   const f = ensureFestival(save, dateStr);
   return FESTIVAL_GOALS.filter((g) => !f.claimed[g.id] && (f.prog[g.id] ?? 0) >= g.need).length
-    + (f.loginClaimed.includes(dateStr) ? 0 : 1);
+    + (f.loginClaimed.includes(dateStr) ? 0 : 1)
+    + (f.giftClaimed ? 0 : 1) // v2.7.0 资料片礼包
+    + FESTIVAL_MILESTONES.filter((m) => !f.milestoneClaimed?.[m.id] &&
+        (f.dungeonClears ?? 0) >= m.need).length; // v2.7.0 龙宫闹春里程碑
 }
 
 // —— 无尽深渊赛季词缀：每 10 层轮换一种，改变打法与收益 ——
@@ -1582,7 +1654,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "final14", name: "终焉主宰", desc: "战胜混沌4档的魔化鲸鱼娘（打通全部轮回门槛）", gold: 8000000, stones: 20000,
     check: (s) => (s.finalWinTier ?? -1) >= 14 },
   // v2.5.4 跨年活动纪念成就（纯纪念，无战力）
-  { id: "festival1", name: "跨海迎新", desc: "跨年活动期间任意 1 天完成全部 3 个迎新目标（12月31日-1月3日）", gold: 88888, stones: 188,
+  { id: "festival1", name: "跨海迎新", desc: "资料片活动期间任意 1 天完成全部 3 个迎新目标（12月31日-1月7日）", gold: 88888, stones: 188,
     check: (s) => (s.festival?.fullDays ?? 0) >= 1 },
   // v2.6.0《潮汐远征》新系统成就
   { id: "expedition10", name: "远征队长", desc: "领取 10 次伙伴远征奖励（闲置伙伴派往六海域）", gold: 100000, stones: 400,
@@ -1591,6 +1663,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (s) => (s.counters.forgeCount ?? 0) >= 10 },
   { id: "patrol7", name: "巡海人", desc: "快速巡海 7 次（每日第 1 次免费，即领 2 小时收益）", gold: 60000, stones: 250,
     check: (s) => (s.counters.patrolClaims ?? 0) >= 7 },
+  // v2.7.0 资料片《跨海迎新》龙宫扫荡券成就
+  { id: "sweep10", name: "龙宫扫荡", desc: "用扫荡券扫荡龙宫 10 次（手动通关1次后解锁扫荡）", gold: 100000, stones: 400,
+    check: (s) => (s.counters.sweepCount ?? 0) >= 10 },
 ];
 
 /** 成就完成度（v2.0.5）：当前/目标/百分比，未达成页签按完成度从高到低排序，
@@ -1646,6 +1721,7 @@ export function achievementProgress(
     expedition10: [s.counters.expeditionClaims ?? 0, 10],
     forge10: [s.counters.forgeCount ?? 0, 10],
     patrol7: [s.counters.patrolClaims ?? 0, 7],
+    sweep10: [s.counters.sweepCount ?? 0, 10],
   };
   const [curRaw, need] = table[a.id] ?? [a.check(s) ? 1 : 0, 1];
   const cur = Math.max(0, Math.min(need, curRaw));
@@ -1753,7 +1829,7 @@ export function reincarnate(save: Save): boolean {
   save.lv = 1; save.exp = 0;
   save.stage = 1; save.maxStage = 1; save.progress = 0; save.stageLock = false;
   // v2.4.9 明示：轮回不动任何货币——gold/stones/pearls/tide/silk/
-  // tickets/shards/petShards/essence 全部原样保留，金币不会因轮回丢失
+  // tickets/sweepTickets/shards/petShards/essence 全部原样保留，金币不会因轮回丢失
   // （只是回第 1 关后单只怪金币变少，靠每档金币×1.5、经验×1.28 补）
   save.job = null; save.job2 = null; save.talents = {};
   save.cleared = false; save.endlessBest = 0;
@@ -2107,6 +2183,12 @@ export function dungeonState(save: Save, today: string) {
     save.dungeon.date = today;
     save.dungeon.left = DUNGEON.attemptsPerDay;
   }
+  // v2.7.0 资料片活动期间龙宫每日次数+2（3→5）：bonus 记已发日期，
+  // 更新当天（次数可能已用掉）也补发+2，同一天不重复发
+  if (festivalActive(today) && save.dungeon.bonus !== today) {
+    save.dungeon.bonus = today;
+    save.dungeon.left += FESTIVAL.dungeonBonus;
+  }
   return save.dungeon;
 }
 /** 龙宫第 idx 波小队（3 只）：以最高关怪物为基准按职业缩放，基准关卡封顶 95
@@ -2145,6 +2227,69 @@ export function dungeonWave(save: Save, idx: number, today?: string): Monster[] 
       spd: rs.spd, scale: b.role === "boss" ? 1.3 : b.role === "tank" ? 1.15 : 1,
     };
   });
+}
+
+/** 龙宫扫荡券（v2.7.0 资料片《跨海迎新》常驻新系统）：手动通关
+ *  龙宫 1 次后解锁，1 张一键领整套通关奖励，不耗每日次数/挑战券。
+ *  奖励与手动通关同口径：珍珠25（通关15+五波各2）、强化石80、
+ *  伙伴碎片3、霓裳碎片5、潮晶6、五波必掉装备5件（等级按龙宫
+ *  基准关封顶95、带轮回倍率）、20% 专武否则碎片+2、经验金币按
+ *  五波结算（含贪婪/伙伴/皮肤加成）。扫荡不点亮图鉴、不掉龙珠、
+ *  不刷归墟异兽击杀——手动打保留独有收益。来源：活动登录礼/
+ *  礼包/里程碑、手动通关龙宫 25% 掉、裂缝通关 20% 掉、30 珍珠
+ *  购买（扫荡珍珠回 25，净耗珍珠换材料装备，防买扫循环）。 */
+export const SWEEP = {
+  wavePearls: 10, gearDrops: 5, buyPearls: 30,
+  manualDropChance: 0.25, riftDropChance: 0.2,
+} as const;
+export const sweepUnlocked = (save: Save) => (save.dungeon?.clears ?? 0) >= 1;
+export interface SweepResult {
+  pearls: number; stones: number; petShards: number; silk: number; tide: number;
+  gold: number; exp: number; ups: number;
+  items: Item[]; artifact: Item | null; artifactShards: number;
+}
+export function sweepDungeon(save: Save, rng: () => number = Math.random): SweepResult | null {
+  if (!save.cls || !sweepUnlocked(save) || (save.sweepTickets ?? 0) < 1) return null;
+  save.sweepTickets = (save.sweepTickets ?? 0) - 1;
+  if (!save.dungeon) save.dungeon = { date: "", left: 0, clears: 0 };
+  save.dungeon.clears++;
+  save.counters.sweepCount = (save.counters.sweepCount ?? 0) + 1;
+  const baseStage = Math.min(DUNGEON.baseCap,
+    Math.max(DUNGEON.unlockStage, effectiveMaxStage(save)));
+  const waveMon = dungeonWave(save, 0)[0];
+  const exp = Math.round((waveMon?.exp ?? 0) * DUNGEON.waves.length * greedMult(save));
+  const gold = Math.round((waveMon?.gold ?? 0) * DUNGEON.waves.length * greedMult(save));
+  save.gold += gold;
+  save.counters.goldEarned += gold;
+  const ups = gainExp(save, exp);
+  const pearls = DUNGEON.clearPearls + SWEEP.wavePearls;
+  save.pearls = (save.pearls || 0) + pearls;
+  save.stones += DUNGEON.clearStones;
+  save.petShards = (save.petShards || 0) + 3;
+  save.silk = (save.silk || 0) + 5;
+  save.tide = (save.tide || 0) + 6;
+  const items: Item[] = [];
+  for (let i = 0; i < SWEEP.gearDrops; i++) {
+    items.push(rollLoot(baseStage, rng, 0, { reinc: save.reinc ?? 0 }));
+  }
+  let artifact: Item | null = null;
+  let artifactShards = 0;
+  if (rng() < 0.2) artifact = makeArtifact(save, save.cls);
+  else { artifactShards = 2; save.shards = (save.shards || 0) + artifactShards; }
+  return {
+    pearls, stones: DUNGEON.clearStones, petShards: 3, silk: 5, tide: 6,
+    gold, exp, ups, items, artifact, artifactShards,
+  };
+}
+/** 珍珠购买扫荡券（30 珍珠/张）：扫荡珍珠回 25，净耗珍珠换
+ *  强化石/霓裳/潮晶/装备/专武机会，珍珠不足返回 null 不扣费 */
+export function buySweepTickets(save: Save, n = 1): { cost: number; count: number } | null {
+  const count = Math.max(1, Math.floor(n) || 1);
+  const cost = SWEEP.buyPearls * count;
+  if ((save.pearls || 0) < cost) return null;
+  save.pearls -= cost;
+  save.sweepTickets = (save.sweepTickets || 0) + count;
+  return { cost, count };
 }
 
 /** 异次元裂缝秘境：随机 1-4 只数码怪兽小队（种类不限可重复，随机肉盾/奶妈/刺客/输出配合），
@@ -2857,18 +3002,18 @@ export function defaultSave(): Save {
     gear: { weapon: null, helm: null, armor: null, boots: null, charm: null },
     bag: [], auto: true, speed: 1, kills: 0,
     talents: {}, seenStory: [], claimed: [],
-    counters: { bossKills: 0, eliteKills: 0, enhanceOk: 0, legendFound: 0, decomposed: 0, deaths: 0, goldEarned: 0, skillsCast: 0, events: 0, goldenKills: 0, riftClears: 0, weeklyClaims: 0, expeditionClaims: 0, forgeCount: 0, patrolClaims: 0 },
+    counters: { bossKills: 0, eliteKills: 0, enhanceOk: 0, legendFound: 0, decomposed: 0, deaths: 0, goldEarned: 0, skillsCast: 0, events: 0, goldenKills: 0, riftClears: 0, weeklyClaims: 0, expeditionClaims: 0, forgeCount: 0, patrolClaims: 0, sweepCount: 0 },
     autoSell: -1, sound: true, lastSeen: 0, cleared: false, endlessBest: 0,
     buff: null, eventIn: 12, dex: {}, pearls: 0,
     pet: { id: null, lv: {}, star: {}, evo: {} }, petShards: 0, petShardGift: true, daily: { date: "", prog: {}, claimed: {} },
     weekly: { week: "", prog: {}, claimed: {} }, mastery: 0,
     signin: { last: "", streak: 0 },
     dungeon: { date: "", left: 0, clears: 0 },
-    dex2: {}, tickets: 0,
+    dex2: {}, tickets: 0, sweepTickets: 0,
     shards: 0, needle: { clues: [], done: false }, dex3: {}, dex4: {}, tide: 0, skins: {}, skin: null, silk: 0,
     orbs: {}, essence: 0, realm: 1, ng: { unlocked: false, stage: 1, maxStage: 1, xianli: 0 },
     demon: { best: 0, clears: 0, rewardDate: "", rewardLayers: 0, milestones: [] }, reinc: 0, pendingReroll: null, rev: 0, finalWinTier: -1,
-    festival: { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0 }, noticeSeen: "",
+    festival: { date: "", prog: {}, claimed: {}, loginClaimed: [], fullDays: 0, giftClaimed: false, dungeonClears: 0, milestoneClaimed: {} }, noticeSeen: "",
     expeditions: [], patrol: { date: "", used: 0 },
   };
 }
@@ -3046,8 +3191,11 @@ export function parseSave(raw: string | null): Save {
         typeof s.dungeon.left !== "number" || typeof s.dungeon.clears !== "number") {
       s.dungeon = { date: "", left: 0, clears: 0 };
     } else {
-      s.dungeon.left = int(s.dungeon.left, 0, DUNGEON.attemptsPerDay, 0); // 每日次数上限（挑战券另计）
+      // 每日次数上限=基础3+活动加成2（v2.7.0，挑战券/扫荡券另计）
+      s.dungeon.left = int(s.dungeon.left, 0, DUNGEON.attemptsPerDay + FESTIVAL.dungeonBonus, 0);
       s.dungeon.clears = int(s.dungeon.clears, 0, Number.MAX_SAFE_INTEGER, 0);
+      s.dungeon.bonus = typeof s.dungeon.bonus === "string" && festivalActive(s.dungeon.bonus)
+        ? s.dungeon.bonus : undefined;
     }
     // v7 异次元数码图鉴补字段，只保留已知数码怪兽的正整数击杀数，老存档不重置
     const rawDex2 = (parsed.dex2 && typeof parsed.dex2 === "object") ? parsed.dex2 : {};
@@ -3059,6 +3207,7 @@ export function parseSave(raw: string | null): Save {
       if (typeof n === "number" && Math.floor(n) >= 1) s.dex2[k] = int(n, 1, Number.MAX_SAFE_INTEGER, 1);
     }
     s.tickets = int(s.tickets, 0, Number.MAX_SAFE_INTEGER, 0); // v2.5.2 钳制防 1e999 变 Infinity
+    s.sweepTickets = int(s.sweepTickets, 0, Number.MAX_SAFE_INTEGER, 0); // v2.7.0 龙宫扫荡券清洗
     // v7→v8 迁移：专武碎片/定海神针线索补字段并清洗，老存档不重置
     s.shards = int(s.shards, 0, Number.MAX_SAFE_INTEGER, 0); // v2.5.2 钳制防 1e999 变 Infinity
     if (!s.needle || typeof s.needle !== "object") s.needle = { clues: [], done: false };
@@ -3207,6 +3356,16 @@ export function parseSave(raw: string | null): Save {
           ? [...new Set(rawFest.loginClaimed.filter((d) => typeof d === "string" && festivalActive(d)))]
           : [];
         fest.fullDays = int(rawFest.fullDays, 0, FESTIVAL.days.length, 0);
+        // v2.7.0 资料片礼包/龙宫闹春里程碑清洗：礼包只认布尔真，
+        // 通关累计夹到里程碑最高档，里程碑已领只留已知 id
+        fest.giftClaimed = rawFest.giftClaimed === true;
+        fest.dungeonClears = int(rawFest.dungeonClears, 0, 999, 0);
+        fest.milestoneClaimed = {};
+        for (const m of FESTIVAL_MILESTONES) {
+          if ((rawFest.milestoneClaimed as Record<string, unknown> | undefined)?.[m.id]) {
+            fest.milestoneClaimed[m.id] = 1;
+          }
+        }
       }
       s.festival = fest;
       s.noticeSeen = typeof parsed.noticeSeen === "string" ? parsed.noticeSeen.slice(0, 16) : "";
